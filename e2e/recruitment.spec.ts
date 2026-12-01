@@ -375,6 +375,7 @@ test('developer range table bulk shortlist reaches the admin scheduling queue', 
   await page.getByRole('option',{name:'Recruitment Platform Engineer',exact:true}).click();
   const table=page.getByRole('table',{name:'Candidate assessments'});
   await expect(table.getByRole('row')).toHaveCount(7);
+  await page.getByLabel('Score to filter').selectOption('assessment');
   const minimum=page.getByRole('slider',{name:'Minimum assessment score'});
   await minimum.focus();
   await minimum.press('ArrowRight');

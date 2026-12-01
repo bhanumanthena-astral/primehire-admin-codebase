@@ -1,3 +1,4 @@
+import {apiErrorMessage} from './requestFeedback';
 import { AssessmentProfile, Candidate } from '../types';
 import { authFetch } from './authFetch';
 
@@ -33,28 +34,9 @@ export class ApiError extends Error {
 async function getJson<T>(path: string): Promise<T> {
   const res = await authFetch(`${API_BASE}${path}`);
   if (!res.ok) {
-    throw new ApiError(res.status, await apiErrorMessage(res, `GET ${path}`));
+    throw new ApiError(res.status, await apiErrorMessage(res));
   }
   return res.json() as Promise<T>;
-}
-
-async function apiErrorMessage(res: Response, fallback: string): Promise<string> {
-  let detail: unknown = null;
-  try {
-    const body = await res.json();
-    detail = (body as any)?.detail ?? body;
-  } catch {
-    try { detail = await res.text(); } catch { detail = null; }
-  }
-  if (typeof detail === 'string' && detail) return `FastAPI ${res.status}: ${detail}`;
-  if (Array.isArray(detail)) {
-    const first = detail.map((d: any) => d.msg || d.message || JSON.stringify(d)).join(', ');
-    if (first) return `FastAPI ${res.status}: ${first}`;
-  } else if (detail && typeof detail === 'object') {
-    const d = detail as any;
-    if (d.message || d.code) return `FastAPI ${res.status}: ${d.message || d.code}`;
-  }
-  return `FastAPI ${res.status} on ${fallback}`;
 }
 
 async function sendJson<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -64,7 +46,7 @@ async function sendJson<T>(method: string, path: string, body?: unknown): Promis
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) {
-    throw new ApiError(res.status, await apiErrorMessage(res, `${method} ${path}`));
+    throw new ApiError(res.status, await apiErrorMessage(res));
   }
   return res.json() as Promise<T>;
 }

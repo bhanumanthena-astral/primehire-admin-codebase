@@ -1,3 +1,4 @@
+import {publicFetch} from '@/src/lib/requestFeedback';
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { AuthContextType, User } from './authTypes';
 import { authFetch, getAccessToken, setAccessToken, setAuthFailureHandler } from './authFetch';
@@ -109,7 +110,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (email: string, password: string, orgId?: string) => {
     authEpoch.current++;
-    const res = await fetch('/api/auth/login', {
+    const res = await publicFetch('/api/auth/login', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -136,7 +137,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const verifyMfa = async (mfaToken: string, code: string) => {
     authEpoch.current++;
-    const res = await fetch('/api/auth/mfa/verify', {
+    const res = await publicFetch('/api/auth/mfa/verify', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -157,7 +158,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const completeGoogleSignIn = useCallback(async (signal?:AbortSignal) => {
     const epoch=++authEpoch.current;
     const result=await withGoogleTimeout(async requestSignal=>{
-      const response=await fetch('/api/auth/google/complete',{method:'POST',signal:requestSignal,credentials:'include',headers:{'Content-Type':'application/json'}});
+      const response=await publicFetch('/api/auth/google/complete',{method:'POST',signal:requestSignal,credentials:'include',headers:{'Content-Type':'application/json'}});
       const data=await response.json().catch(()=>({detail:'Google sign-in failed'}));
       if(!response.ok)throw new Error(data.detail||'Google sign-in failed');return data;
     },signal);

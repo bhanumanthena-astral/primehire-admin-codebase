@@ -1,3 +1,4 @@
+import {publicFetch} from '@/src/lib/requestFeedback';
 import {Input} from '@/components/ui/input';
 import React, {useEffect, useState} from 'react';
 import {Link} from 'react-router-dom';
@@ -18,7 +19,7 @@ export function AcceptInvitePage() {
     if (password !== confirm) { setError('Passwords do not match.'); return; }
     setBusy(true);
     try {
-      const response = await fetch('/api/auth/accept-invite', {
+      const response = await publicFetch('/api/auth/accept-invite', {
         method:'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({token,newPassword:password}),
       });

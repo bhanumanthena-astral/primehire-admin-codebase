@@ -3,7 +3,7 @@ import { jsPDF } from 'jspdf';
 import type { RefObject } from 'react';
 import type { NormalizedReport, Insights, NormalizedQuestion } from './normalizeReport';
 import { getGrade, formatDate } from './normalizeReport';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 
 export interface ExportReportOptions {
   report: NormalizedReport;

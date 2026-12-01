@@ -91,12 +91,13 @@ export function RecruitmentWorkspace({
         : role === "hr"
           ? "HR Interview Portal"
           : "Recruitment workspace";
-  const [view, setView] = useState(initialRound ? "interviews" : externalSearch?.trim() ? "candidates" : "tracker");
+  const [view, setView] = useState(initialRound ? "interviews" : externalSearch?.trim() ? "candidates" : standalone && role === "technical_interviewer" ? "assessments" : "tracker");
   const [caps, setCaps] = useState<Capabilities | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [jobPage, setJobPage] = useState(0);
   const [jobTotal, setJobTotal] = useState(0);
   const [job, setJob] = useState(scopedJobId || "");
+  const assessmentJob = jobs.find(row => row.jobId === job) ?? (!job ? jobs.find(row => caps?.reviewJobIds?.includes(row.jobId)) : undefined);
   const [tracker, setTracker] = useState<Tracker | null>(null);
   const [apps, setApps] = useState<Page<Application>>({ items: [], total: 0 });
   const [interviews, setInterviews] = useState<Page<Interview>>({
@@ -356,7 +357,7 @@ export function RecruitmentWorkspace({
     }
   }
   const tabs: [string, string, LucideIcon][] = [
-    ...(role==='technical_interviewer' ? [["assessments", "Jobs & assessments", Briefcase] as [string,string,LucideIcon]] : []),
+    ...(role==='technical_interviewer' ? [["assessments", "Shortlist candidates", Briefcase] as [string,string,LucideIcon]] : []),
     ["tracker", reviewer ? "Overview" : "Recruitment tracker", Activity],
     ["interviews", reviewer ? "My interviews" : "Interviews", Users],
     ["candidates", "Candidates", Users],
@@ -673,10 +674,10 @@ export function RecruitmentWorkspace({
             Job scope
             <AppSelect
               aria-label="Recruitment job scope"
-              value={job}
+              value={view === "assessments" ? assessmentJob?.jobId || "" : job}
               onValueChange={setJob}
             >
-              <option value="">All accessible jobs</option>
+              {view === "assessments" ? <option value="" disabled>Choose an assigned job</option> : <option value="">All accessible jobs</option>}
               {jobs.map((j) => (
                 <option key={j.jobId} value={j.jobId}>
                   {j.title}
@@ -722,7 +723,7 @@ export function RecruitmentWorkspace({
       ) : (
         <>
           {view === "talent" && caps?.canManage && <TalentPool jobId={job} onReused={refresh}/>}
-          {view === 'assessments' && role === 'technical_interviewer' && <DeveloperAssessments job={jobs.find(row=>row.jobId===job)} canShortlist={!!caps?.reviewJobIds?.includes(job)} readOnly={!!impersonatingUser} onChanged={refresh}/>}
+          {view === 'assessments' && role === 'technical_interviewer' && <DeveloperAssessments job={assessmentJob} canShortlist={!!assessmentJob && !!caps?.reviewJobIds?.includes(assessmentJob.jobId)} readOnly={!!impersonatingUser} onChanged={refresh}/>}
           {view === "candidates" && (loading ? <Skeleton aria-label="Loading recruitment candidates" className="h-64"/> : candidatePipeline)}
           {view === "tracker" && reviewer && (
             <ReviewerDashboard

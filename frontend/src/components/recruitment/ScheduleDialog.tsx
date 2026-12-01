@@ -1,7 +1,7 @@
 import {workflowRequest,templatePreview,type HiringTemplate} from '../../lib/hiringWorkflow';
 import React, { useEffect, useRef, useState } from "react";
 import { CalendarPlus, Loader2 } from "lucide-react";
-import {toast} from 'sonner';
+import {toast} from '@/components/ui/toast';
 import {googleRequest,CalendarAvailability} from '../../lib/googleApi';
 import { Modal } from "../ui/Modal";
 import { Button } from "@/components/ui/button";

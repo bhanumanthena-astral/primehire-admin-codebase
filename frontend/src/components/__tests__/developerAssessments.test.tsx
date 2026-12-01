@@ -42,21 +42,21 @@ it('sorts each data column on the server and reverses its direction',async()=>{
  }
 });
 it('uses two accessible range handles and selects matching candidates across all pages',async()=>{
- const matches=Array.from({length:101},(_,index)=>({...candidate,applicationId:`app${index}`,candidate:{name:`Candidate ${index}`}}));
+ const matches=Array.from({length:101},(_,index)=>({...candidate,currentStage:'PARSED',assessment:undefined,applicationId:`app${index}`,candidate:{name:`Candidate ${index}`}}));
  vi.mocked(recruitmentRequest).mockImplementation(async(path,body)=>{
   if(path==='/applications/shortlist-bulk')return {shortlistedIds:(body as any).applicationIds,failed:[]} as any;
   const query=new URLSearchParams(path.split('?')[1]);
   return {items:matches.slice(Number(query.get('skip')),Number(query.get('skip'))+Number(query.get('limit'))),total:101} as any;
  });
  show();await screen.findByRole('checkbox',{name:'Select Candidate 0'});
- expect(screen.getByRole('slider',{name:'Minimum assessment score'})).toBeVisible();
- expect(screen.getByRole('slider',{name:'Maximum assessment score'})).toBeVisible();
+ expect(screen.getByRole('slider',{name:'Minimum ATS score'})).toBeVisible();
+ expect(screen.getByRole('slider',{name:'Maximum ATS score'})).toBeVisible();
  fireEvent.change(screen.getByLabelText('Minimum score percentage'),{target:{value:'60'}});
  fireEvent.change(screen.getByLabelText('Maximum score percentage'),{target:{value:'90'}});
  fireEvent.click(screen.getByRole('button',{name:'Select all in range'}));
  const shortlist=await screen.findByRole('button',{name:'Shortlist selected (101)'});
  await waitFor(()=>expect(shortlist).toBeEnabled());
- expect(vi.mocked(recruitmentRequest).mock.calls.some(([path])=>path.includes('minimum=60&maximum=90&stage=ASSESSMENT_COMPLETED')&&path.includes('skip=100'))).toBe(true);
+ expect(vi.mocked(recruitmentRequest).mock.calls.some(([path])=>path.includes('scoreField=ats&minimum=60&maximum=90')&&path.includes('skip=100'))).toBe(true);
  fireEvent.click(shortlist);
  await screen.findByText(/101 candidates shortlisted/);
  expect(vi.mocked(recruitmentRequest).mock.calls.filter(([path])=>path==='/applications/shortlist-bulk').map(([,body])=>(body as any).applicationIds.length)).toEqual([100,1]);

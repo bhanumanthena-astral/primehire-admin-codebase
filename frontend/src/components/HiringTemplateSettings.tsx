@@ -1,4 +1,4 @@
-import {toast} from 'sonner';
+import {toast} from '@/components/ui/toast';
 import {CheckCircle2,Loader2} from 'lucide-react';
 import {useEffect,useState} from 'react';
 import {Button} from '@/components/ui/button';

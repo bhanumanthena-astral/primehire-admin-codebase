@@ -10,7 +10,7 @@ import {Textarea} from '@/components/ui/textarea';
 import React, { useState } from 'react';
 import { MailTemplate } from '../types';
 import { Mail, Plus, Edit2, Save, Eye, Sparkles, CheckCheck, Clock3, FilePenLine, CheckCircle2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 import { SectionHeader, Panel, PanelTitle, Pill, PAButton, IconSquare, EmptyNote } from './ui/primitives';
 import { cn } from '@/lib/utils';
 

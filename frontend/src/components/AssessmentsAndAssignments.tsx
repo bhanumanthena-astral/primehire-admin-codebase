@@ -78,7 +78,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { SectionHeader, Panel, PanelTitle, Pill, PAButton, IconSquare, EmptyNote, Bar } from './ui/primitives';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 import { AssessmentLibrary } from './assessments/AssessmentLibrary';
 import {AssessmentAssignmentStatuses} from './candidates/AssessmentAssignmentStatuses';
 import {legacyScreensAllowed} from '../lib/deploymentMode';

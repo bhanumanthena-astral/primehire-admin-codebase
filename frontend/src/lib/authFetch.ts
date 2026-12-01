@@ -1,3 +1,4 @@
+import {withRequestFeedback} from './requestFeedback';
 /**
  * Authenticated Fetch wrapper.
  * Injects memory-held Bearer access token and automatically handles 401 token rotation.
@@ -53,7 +54,7 @@ async function refreshAccessToken(): Promise<string | null> {
   return _refreshPromise;
 }
 
-export async function authFetch(
+async function authenticatedRequest(
   input: RequestInfo | URL,
   init: RequestInit = {}
 ): Promise<Response> {
@@ -93,3 +94,5 @@ export async function authFetch(
 
   return response;
 }
+
+export const authFetch = withRequestFeedback(authenticatedRequest);

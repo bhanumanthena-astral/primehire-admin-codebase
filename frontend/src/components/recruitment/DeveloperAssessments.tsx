@@ -10,7 +10,7 @@ type Props={job?:Job; canShortlist:boolean; readOnly:boolean; onChanged:()=>void
 type Sort='name'|'ats'|'stage'|'status'|'score';
 type BulkResult={shortlistedIds:string[];failed:{applicationId:string;message:string}[]};
 const columns:[Sort,string][]=[['name','Candidate'],['ats','ATS score'],['stage','Pipeline stage'],['status','Assessment status'],['score','Assessment score']];
-const eligible=(row:Application)=>row.currentStage==='ASSESSMENT_COMPLETED'&&!row.developerShortlist&&!!row.assessment;
+const eligible=(row:Application)=>!row.developerShortlist&&(row.currentStage==='PARSED'||row.currentStage==='ASSESSMENT_COMPLETED');
 
 export function DeveloperAssessments(props:Props){
   return <DeveloperAssessmentTable key={props.job?.jobId||'none'} {...props}/>;
@@ -20,7 +20,7 @@ function DeveloperAssessmentTable({job,canShortlist,readOnly,onChanged}:Props){
   const [page,setPage]=useState(0),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false);
   const [result,setResult]=useState<Page<Application>>({items:[],total:0}),[error,setError]=useState(''),[loading,setLoading]=useState(false);
   const [sort,setSort]=useState<Sort>('name'),[descending,setDescending]=useState(false);
-  const [scoreField,setScoreField]=useState<'assessment'|'ats'>('assessment'),[range,setRange]=useState([0,100]);
+  const [scoreField,setScoreField]=useState<'assessment'|'ats'>('ats'),[range,setRange]=useState([0,100]);
   const [filter,setFilter]=useState(''),[selected,setSelected]=useState<Map<string,string>>(new Map());
   const [message,setMessage]=useState('');
   const action=useRef<AbortController|null>(null);
@@ -46,7 +46,7 @@ function DeveloperAssessmentTable({job,canShortlist,readOnly,onChanged}:Props){
     try{
       const matches=new Map<string,string>();
       for(let skip=0;;skip+=100){
-        const rows=await recruitmentRequest<Page<Application>>(`/applications?jobId=${encodeURIComponent(job.jobId)}&${rangeQuery}&stage=ASSESSMENT_COMPLETED&sortBy=name&skip=${skip}&limit=100`,undefined,'GET',controller.signal);
+        const rows=await recruitmentRequest<Page<Application>>(`/applications?jobId=${encodeURIComponent(job.jobId)}&${rangeQuery}&sortBy=name&skip=${skip}&limit=100`,undefined,'GET',controller.signal);
         if(controller.signal.aborted)return;
         rows.items.filter(eligible).forEach(row=>matches.set(row.applicationId,row.candidate.name));
         if(skip+rows.items.length>=rows.total||!rows.items.length)break;
@@ -89,6 +89,8 @@ function DeveloperAssessmentTable({job,canShortlist,readOnly,onChanged}:Props){
       <details><summary className="cursor-pointer font-semibold">Job description</summary><p className="mt-3 max-h-80 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed">{job.jdText||'No job description available.'}</p></details>
     </article>
     <header><h2 className="text-xl font-bold">Candidate assessments</h2><p className="text-sm text-muted-foreground">Compare scores, review reports, and shortlist candidates for an administrator to schedule your developer round.</p></header>
+    {!canShortlist&&<p className="text-sm">To shortlist candidates for this job, ask an administrator to assign you to review its assessments.</p>}
+    {canShortlist&&readOnly&&<p className="text-sm">This view-as session is read-only. Sign in as the assigned developer to shortlist candidates.</p>}
     <section aria-label="Candidate score range" className="space-y-4 rounded-2xl border bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><label className="text-sm font-medium">Score to filter <select aria-label="Score to filter" className="ml-2 rounded-md border bg-background px-3 py-2" value={scoreField} disabled={busy} onChange={event=>setScoreField(event.target.value as 'ats'|'assessment')}><option value="assessment">Assessment score</option><option value="ats">ATS score</option></select></label><output className="text-xl font-semibold tabular-nums">{range[0]}–{range[1]}%</output></div>
       <ElasticRangeSlider value={range} onChange={setRange} disabled={busy} label={`${scoreField==='ats'?'ATS':'assessment'} score`}/>
@@ -99,7 +101,7 @@ function DeveloperAssessmentTable({job,canShortlist,readOnly,onChanged}:Props){
         {canShortlist&&<Button variant="outline" disabled={busy||readOnly} onClick={()=>void selectRange()}>Select all in range</Button>}
         {filter&&<Button variant="ghost" disabled={busy} onClick={()=>applyRange('')}>Clear range filter</Button>}
       </div>
-      <p className="text-xs text-muted-foreground">Both endpoints are included. Candidates without a score are excluded from range results. Only completed assessments awaiting developer review can be selected.</p>
+      <p className="text-xs text-muted-foreground">Both endpoints are included. Candidates without a score are excluded from range results. You can select parsed candidates and candidates who have completed their assessment.</p>
       {filter&&<p className="text-xs font-medium">Applied: {new URLSearchParams(filter).get('scoreField')==='ats'?'ATS':'Assessment'} score {new URLSearchParams(filter).get('minimum')}–{new URLSearchParams(filter).get('maximum')}%</p>}
     </section>
     {canShortlist&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4"><p className="text-sm font-medium">{selected.size} selected across all pages</p><div className="flex gap-2"><Button variant="ghost" disabled={!selected.size||busy} onClick={()=>setSelected(new Map())}>Clear selection</Button><Button disabled={!selected.size||busy||readOnly} onClick={()=>void shortlist([...selected.keys()])}>{busy?<Loader2 className="size-4 animate-spin"/>:<CheckCheck className="size-4"/>}Shortlist selected{selected.size?` (${selected.size})`:''}</Button></div></div>}

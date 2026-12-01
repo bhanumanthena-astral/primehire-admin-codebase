@@ -12,6 +12,7 @@ import EmptyReportState from './EmptyReportState';
 import ReportPrintView from './print/ReportPrintView';
 import ShareModal from './ShareModal';
 import type { Candidate, AssessmentProfile } from '../../types';
+import type {NormalizedQuestion} from '../../utils/normalizeReport';
 
 /**
  * Shared report shell: header + tab nav + round-aware renderer + print view.
@@ -24,6 +25,8 @@ export default function ReportShell({
   onClose,
   onRegenerate,
   regenerating = false,
+  renderVideo,
+  canExport = true,
 }: {
   candidate: Candidate;
   assessment: AssessmentProfile;
@@ -31,6 +34,8 @@ export default function ReportShell({
   onClose: () => void;
   onRegenerate?: () => void;
   regenerating?: boolean;
+  renderVideo?: (question: NormalizedQuestion) => React.ReactNode;
+  canExport?: boolean;
 }) {
   const normalized = useMemo(() => normalizeReport(typeof data==='object'&&data!==null?{...data,assessmentQuestions:assessment.questions}:data), [data,assessment.questions]);
   const report =
@@ -119,6 +124,7 @@ export default function ReportShell({
       <div className="w-full space-y-4">
         <div className="rounded-2xl border border-border bg-card px-5 py-4 shadow-sm dark:border-border dark:bg-card">
           <ReportHeader
+            canExport={canExport}
             name={candidate.name}
             email={candidate.email}
             jobTitle={assessment.jobTitle}
@@ -139,7 +145,7 @@ export default function ReportShell({
           <EmptyReportState status={report.meta.status} />
         ) : (
           <>
-            <RoundReport report={report} insights={insights}/>
+            <RoundReport report={report} insights={insights} renderVideo={renderVideo}/>
             <p className="pt-2 text-center text-[0.6875rem] text-muted-foreground">
               Job {report.meta.jobId ?? 'N/A'} · Candidate {report.meta.candidateId ?? 'N/A'} ·{' '}
               {report.meta.roundType} · Status {report.meta.status ?? 'N/A'}
@@ -156,13 +162,13 @@ export default function ReportShell({
       </div>
 
       {/* Share Modal Dialog */}
-      <ShareModal
+      {canExport && <ShareModal
         isOpen={isShareOpen}
         onClose={() => setIsShareOpen(false)}
         candidate={candidate}
         assessment={assessment}
         report={report}
-      />
+      />}
     </div>
   );
 }

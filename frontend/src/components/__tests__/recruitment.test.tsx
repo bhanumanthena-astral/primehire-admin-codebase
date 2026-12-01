@@ -42,6 +42,23 @@ beforeEach(() => {
   });
 });
 describe("Recruitment workspace", () => {
+  it("opens the assigned job with working shortlist controls on developer sign-in", async () => {
+    const request = vi.mocked(recruitmentRequest);
+    const fallback = request.getMockImplementation()!;
+    request.mockImplementation(async (path, ...args) => {
+      if (path === "/capabilities") return {...await fallback(path, ...args) as object, reviewJobIds: ["job"]};
+      if (path.startsWith("/jobs?")) return {items: [{jobId: "job", title: "Engineer"}], total: 1} as any;
+      if (path.startsWith("/applications?jobId=job&")) return {items: [{
+        applicationId: "a", candidate: {name: "Taylor"}, currentStage: "ASSESSMENT_COMPLETED", assessment: {score: 85},
+      }], total: 1} as any;
+      if (path === "/applications/shortlist-bulk") return {shortlistedIds: ["a"], failed: []} as any;
+      return fallback(path, ...args);
+    });
+    render(<RecruitmentWorkspace standalone />);
+    fireEvent.click(await screen.findByRole("button", {name: "Select all in range"}));
+    fireEvent.click(await screen.findByRole("button", {name: "Shortlist selected (1)"}));
+    await waitFor(() => expect(request).toHaveBeenCalledWith("/applications/shortlist-bulk", {applicationIds: ["a"]}, "POST", expect.any(AbortSignal)));
+  });
   it('opens the selected report candidate directly in the existing scheduling dialog',async()=>{
     vi.mocked(useAuth).mockReturnValue({user:{role:'admin'},logout:vi.fn()} as any);
     vi.mocked(recruitmentRequest).mockImplementation(async path=>{
@@ -71,6 +88,8 @@ describe("Recruitment workspace", () => {
   });
   it("shows an assigned interviewer workspace without scheduling or admin controls", async () => {
     render(<RecruitmentWorkspace standalone />);
+    expect(await screen.findByRole("button", {name: "Shortlist candidates"})).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("button", {name: "Overview"}));
     expect(
       await screen.findByText(
         "No interviews in this view. Scheduled candidates will appear here.",

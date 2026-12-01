@@ -14,7 +14,7 @@ import {
   Sparkles,
   Smartphone,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 import type { NormalizedReport } from '../../utils/normalizeReport';
 import { getGrade } from '../../utils/normalizeReport';
 

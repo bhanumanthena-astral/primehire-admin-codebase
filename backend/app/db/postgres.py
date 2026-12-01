@@ -125,11 +125,26 @@ def apply_update(document, update, *, inserted=False):
     for operator, changes in update.items():
         if operator == "$setOnInsert" and not inserted:
             continue
-        if operator not in {"$set", "$setOnInsert", "$inc", "$unset"}:
+        if operator not in {"$set", "$setOnInsert", "$inc", "$unset", "$addToSet", "$pull"}:
             raise NotImplementedError("Unsupported PostgreSQL update " + operator)
         for key, value in changes.items():
             if operator == "$inc":
                 value = get_path(result, key, 0) + value
+            elif operator in {"$addToSet", "$pull"}:
+                missing = object()
+                items = get_path(result, key, missing)
+                if items is missing and operator == "$pull":
+                    continue
+                if items is missing:
+                    items = []
+                if not isinstance(items, list):
+                    raise ValueError(f"{operator} requires an array at {key}")
+                if isinstance(value, dict):
+                    raise NotImplementedError(f"Unsupported {operator} expression")
+                if operator == "$pull":
+                    value = [item for item in items if item != value]
+                else:
+                    value = items if value in items else [*items, value]
             set_path(result, key, value, unset=operator == "$unset")
     if result.get("_id") != document.get("_id"):
         raise ValueError("Document identity cannot change")

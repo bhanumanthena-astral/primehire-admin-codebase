@@ -10,6 +10,7 @@ async def reviewer(db):
 
 async def test_bulk_shortlist_partial_results_and_admin_handoff(client, db):
     await reviewer(db)
+    await db.applications.update_one({'applicationId': 'app0'}, {'$set': {'currentStage': 'PARSED'}, '$unset': {'assessment': ''}})
     await db.applications.update_one({'applicationId': 'app2'}, {'$set': {'currentStage': 'REJECTED'}})
     response = await client.post('/api/recruitment/applications/shortlist-bulk',
         headers=headers('technical_interviewer'), json={'applicationIds': ['app0', 'app1', 'app0', 'app2', 'unknown']})

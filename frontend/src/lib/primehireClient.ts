@@ -1,3 +1,4 @@
+import {publicFetch} from '@/src/lib/requestFeedback';
 import { AssessmentProfile, Candidate, Question } from '../types';
 import { JobId, LocalCandidateId, VerifiedCandidateUUID, InterviewId, ResponseId, PASSWORD_RESET_ENABLED, generate32BitId } from './primehireIds';
 
@@ -51,7 +52,7 @@ async function apiRequest<T = any>(method: string, path: string, body?: any): Pr
 
   console.log(`[API Client] ${method} ${url}`, body);
 
-  const response = await fetch(url, options);
+  const response = await publicFetch(url, options);
 
   // Log response status
   const statusIcon = response.ok ? '✓' : '✗';

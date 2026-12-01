@@ -13,6 +13,17 @@ from app.db.postgres import apply_update
 from app.db.postgres_query import Query, decode, encode, identifier
 
 
+def test_developer_review_job_array_updates_can_be_retried():
+    assignment = {'$addToSet': {'reviewJobIds': 'job'}}
+    profile = apply_update({'_id': 'developer'}, assignment, inserted=True)
+    assert profile['reviewJobIds'] == ['job']
+    assert apply_update(profile, assignment) == profile
+    profile = apply_update(profile, {'$addToSet': {'reviewJobIds': 'other'}})
+    removed = apply_update(profile, {'$pull': {'reviewJobIds': 'job'}})
+    assert removed['reviewJobIds'] == ['other']
+    assert profile['reviewJobIds'] == ['job', 'other']
+
+
 def test_codec_preserves_ids_dates_binary_and_encrypted_fields():
     row = {'_id': ObjectId(), 'at': datetime(2026, 11, 4, 12, 0, tzinfo=timezone.utc),
            'nested': [{'score': 0, 'ciphertext': 'unchanged-encrypted-value', 'data': b'abc'}]}

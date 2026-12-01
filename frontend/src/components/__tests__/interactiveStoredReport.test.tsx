@@ -1,41 +1,44 @@
-import {fireEvent,render,screen,waitFor} from '@testing-library/react';
-import {expect,it,vi} from 'vitest';
-import {InteractiveStoredReport,storedPercentage} from '../report/InteractiveStoredReport';
-vi.mock('../report/StoredReportEvidence',async importOriginal=>({...await importOriginal<typeof import('../report/StoredReportEvidence')>(),StoredReportEvidence:()=>null,QuestionVideo:({reportId,version,reference}:any)=><div data-testid="question-video">{reportId}:{version}:{reference}</div>}));
-it('switches views and components while keeping source scales and transcripts',async()=>{
- const metric={label:'Technical',value:0,maximum:100,grade:null,applicable:true};
- const content:any={schemaSupported:true,overview:metric,feedback:[metric],skillProfile:[metric,{...metric,label:'Reasoning',value:80}],communication:[{...metric,label:'Fluency',value:70}],questions:[{reference:'q',question:'Explain indexes',score:0,maximum:10,transcript:'An index speeds up reads.',strengths:[],areasForImprovement:[],recommendations:[]}],aiSummary:null};
- render(<InteractiveStoredReport content={content} metadata={{jobTitle:'Engineer',candidateName:'Asha',roundType:'TECHNICAL',reportId:'r',version:1} as any}/>);
- expect(screen.getAllByRole('button',{name:'Technical 0 / 100'})[0]).toBeVisible();
- fireEvent.click(screen.getByRole('button',{name:'Next component'}));
- expect(screen.getByRole('heading',{name:'Reasoning'})).toBeVisible();
- fireEvent.click(screen.getByRole('button',{name:/HR readiness/}));
- expect(screen.getByRole('heading',{name:'Fluency'})).toBeVisible();
- fireEvent.click(screen.getByRole('button',{name:/Question by question/}));
- expect(screen.getByRole('region',{name:'Round summary'})).toBeVisible();
- fireEvent.click(screen.getByRole('tab',{name:'Transcript'}));
- await waitFor(()=>expect(screen.getAllByText('An index speeds up reads.')[0]).toBeVisible());
- fireEvent.click(screen.getByRole('button',{name:'pending'}));
- expect(screen.getByText('No questions match this filter.')).toBeVisible();
- expect(storedPercentage({...metric,maximum:null})).toBeNull();
- expect(storedPercentage(metric)).toBe(0);
+import {fireEvent,render,screen,waitFor,within} from '@testing-library/react';
+import {beforeEach,expect,it,vi} from 'vitest';
+import {InteractiveStoredReport} from '../report/InteractiveStoredReport';
+import ReportShell from '../report/ReportShell';
+import {reportingResponse} from '../../lib/reportingApi';
+vi.mock('../../lib/reportingApi',()=>({reportingResponse:vi.fn()}));
+const source={interviewDetails:{roundType:'TECHNICAL',jobId:'job',candidateId:'candidate'},report:{
+ overallResult:{technicalAnalysis:{overallScore:73},interviewAnalysis:{confidenceScore:82},communicationAnalysis:{overallScore:62,fluency:65}},
+ questionWiseResult:[1,2].map(i=>({id:'q'+i,question:'Question '+i,obtainedScore:7,maxScore:10,isResultGenerated:true,
+ result:{transcript:'Response '+i,technicalAnalysis:{overallScore:71},interviewAnalysis:{confidenceScore:84},communicationAnalysis:{fluency:68}}}))}};
+const content:any={schemaSupported:true,viewReport:source,assessmentQuestions:[],questions:[1,2].map(i=>({reference:'q'+i,mediaReference:'q'+i}))};
+const metadata:any={reportId:'preserved',candidateName:'Asha',candidateId:'candidate',jobId:'job',jobTitle:'Engineer',roundId:'round',roundType:'TECHNICAL',version:3,status:'Completed'};
+beforeEach(()=>{
+ vi.stubGlobal('IntersectionObserver',class {observe(){} disconnect(){}});
+ vi.mocked(reportingResponse).mockReset().mockImplementation(async path=>new Response(JSON.stringify({url:'https://media.example/'+(path.includes('/q2?')?'q2':'q1')+'.webm'})));
+ URL.createObjectURL=vi.fn();
 });
-
-it('uses the selected question and preserved version for authorized videos',()=>{
- const metric={label:'Overall',value:73,maximum:null,grade:null,applicable:null};
- const question={score:0,maximum:null,status:'Completed',transcript:'Recorded response',strengths:[],areasForImprovement:[],recommendations:[]};
- const content:any={schemaSupported:true,overview:metric,feedback:[],skillProfile:[],communication:[],questions:[
-  {...question,reference:'q1',question:'First question',mediaReference:'q1'},
-  {...question,reference:'q2',question:'Second question',mediaReference:'q2'},
- ],aiSummary:null};
- render(<InteractiveStoredReport content={content} metadata={{roundType:'BASIC',reportId:'preserved-report',version:3} as any}/>);
- expect(screen.getByRole('region',{name:'Round summary'})).toHaveTextContent('73');
- expect(screen.queryByText('73/100')).not.toBeInTheDocument();
+it('uses the same Admin report summary and controls without opening any videos',()=>{
+ const admin=render(<ReportShell candidate={{name:'Asha',email:'',reportStatus:'GENERATED'} as any} assessment={{roundType:'TECHNICAL',jobTitle:'Engineer',questions:[]} as any} data={source} onClose={()=>{}}/>);
+ const summary=screen.getByRole('region',{name:'Round summary'}).textContent;
+ const controls=screen.getByRole('navigation',{name:'Report views'}).textContent;
+ admin.unmount();
+ render(<InteractiveStoredReport content={content} metadata={metadata}/>);
+ expect(screen.getByRole('region',{name:'Round summary'}).textContent).toBe(summary);
+ expect(screen.getByRole('navigation',{name:'Report views'}).textContent).toBe(controls);
+ expect(reportingResponse).not.toHaveBeenCalled();
+ expect(screen.queryByRole('button',{name:'Download PDF'})).not.toBeInTheDocument();
+ expect(screen.queryByText('Stored evidence and question recordings')).not.toBeInTheDocument();
+});
+it('preserves question analysis and loads only the selected question URL for this version',async()=>{
+ render(<InteractiveStoredReport content={content} metadata={metadata}/>);
  fireEvent.click(screen.getByRole('button',{name:/Question by question/}));
- expect(screen.getByTestId('question-video')).toHaveTextContent('preserved-report:3:q1');
- fireEvent.click(screen.getByRole('button',{name:/Q2 Second question/}));
- expect(screen.getByTestId('question-video')).toHaveTextContent('preserved-report:3:q2');
- expect(screen.getAllByTestId('question-video')).toHaveLength(1);
- expect(screen.queryByText('0 / 100')).not.toBeInTheDocument();
- expect(screen.queryByText('0 / 0')).not.toBeInTheDocument();
+ expect(await screen.findByLabelText('Authorized question video')).toHaveAttribute('src','https://media.example/q1.webm');
+ expect(reportingResponse).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByRole('tab',{name:'Evaluation'}));
+ expect(screen.getByText('Technical:').parentElement).toHaveTextContent('71');
+ expect(screen.getByText('Confidence:').parentElement).toHaveTextContent('84');
+ fireEvent.click(screen.getByRole('button',{name:/Q2 Question 2/}));
+ await waitFor(()=>expect(screen.getByLabelText('Authorized question video')).toHaveAttribute('src','https://media.example/q2.webm'));
+ expect(reportingResponse).toHaveBeenCalledTimes(2);
+ expect(reportingResponse).toHaveBeenLastCalledWith('/reports/preserved/media-url/q2?version=3',undefined,expect.any(AbortSignal));
+ expect(screen.getAllByLabelText('Authorized question video')).toHaveLength(1);
+ expect(URL.createObjectURL).not.toHaveBeenCalled();
 });

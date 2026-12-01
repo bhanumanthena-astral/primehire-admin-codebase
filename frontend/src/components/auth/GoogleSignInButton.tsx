@@ -1,3 +1,4 @@
+import {publicFetch} from '@/src/lib/requestFeedback';
 import {useEffect,useId,useState} from 'react';
 import {useGoogleRedirect} from './useGoogleRedirect';
 import {recentSignInMethod,SIGN_IN_METHOD_EVENT,withGoogleTimeout} from '../../lib/googleConnection';
@@ -13,14 +14,14 @@ export function GoogleSignInButton({returnTo,onError,disabled=false}:{returnTo:s
   },[]);
   useEffect(()=>{const controller=new AbortController();
     setEnabled(null);setConfigError('');
-    void withGoogleTimeout(async signal=>{const response=await fetch('/api/auth/google/config',{signal,credentials:'include'});
+    void withGoogleTimeout(async signal=>{const response=await publicFetch('/api/auth/google/config',{signal,credentials:'include'});
       if(!response.ok)throw new Error('Google sign-in could not be checked. Please retry.');return response.json();
     },controller.signal).then(result=>{if(!controller.signal.aborted)setEnabled(!!result.enabled);})
       .catch(error=>{if(!controller.signal.aborted){setEnabled(false);setConfigError(error instanceof Error?error.message:'Google sign-in could not be checked. Please retry.');}});
     return()=>controller.abort();
   },[retry]);
   async function signIn(){await start(async signal=>{
-    const response=await fetch('/api/auth/google/start',{method:'POST',signal,credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnTo})});
+    const response=await publicFetch('/api/auth/google/start',{method:'POST',signal,credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnTo})});
     const result=await response.json();
     if(!response.ok)throw new Error(result.detail||'Google sign-in could not start');
     return result.authorizationUrl;

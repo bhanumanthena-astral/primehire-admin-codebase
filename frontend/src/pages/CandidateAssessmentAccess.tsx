@@ -1,3 +1,4 @@
+import {publicFetch} from '@/src/lib/requestFeedback';
 import React,{useEffect,useState} from 'react';
 import {Button} from '@/components/ui/button';
 
@@ -6,7 +7,7 @@ export function CandidateAssessmentAccess(){
   const [token]=useState(()=>window.location.hash.slice(1));
   useEffect(()=>{document.title='Assessment access';const meta=document.createElement('meta');meta.name='referrer';meta.content='no-referrer';document.head.append(meta);return()=>meta.remove();},[]);
   async function open(){if(busy)return;setBusy(true);setError('');try{
-    const response=await fetch('/api/candidate-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token}),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+    const response=await publicFetch('/api/candidate-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token}),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
     const body=await response.json();if(!response.ok)throw new Error(typeof body.detail==='string'?body.detail:'This assessment link is invalid or unavailable.');
     const url=new URL(body.url);if(url.protocol!=='https:')throw new Error('Assessment destination is unavailable.');setReady(true);window.location.replace(url.href);
   }catch(cause:any){setError(cause.message);}finally{setBusy(false);}}

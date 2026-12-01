@@ -11,6 +11,48 @@ from tests.test_recruitment import client,headers
 BASE='/api/reporting'
 
 
+async def test_media_url_is_authorized_scoped_validated_and_does_not_download(client,db,monkeypatch):
+    from app.api import reporting as api
+    row=await capture(db,source(),report_available=True)
+    validate=AsyncMock()
+    monkeypatch.setattr(api,'validate_media_url',validate)
+    def no_download(*args,**kwargs):raise AssertionError('URL lookup must not download the recording')
+    monkeypatch.setattr(api.httpx,'AsyncClient',no_download)
+    path=BASE+'/reports/'+row['reportId']+'/media-url/q1?version=1'
+    assert (await client.get(path)).status_code==401
+    assert (await client.get(path,headers=headers(org='other'))).status_code==404
+    assert (await client.get(path,headers=headers('technical_interviewer',uid='unassigned'))).status_code==404
+    response=await client.get(path,headers=headers('technical_interviewer'))
+    assert response.status_code==200
+    assert response.json()=={'url':'https://media.example.test/answer.webm'}
+    assert response.headers['cache-control']=='no-store'
+    validate.assert_awaited_once()
+    assert (await client.get(path.replace('version=1','version=99'),headers=headers())).status_code==404
+    assert (await client.get(path.replace('/q1?','/q9?'),headers=headers())).status_code==404
+    from fastapi import HTTPException
+    validate.side_effect=HTTPException(409,'Unsupported media origin')
+    assert (await client.get(path,headers=headers())).status_code==409
+
+
+async def test_admin_view_source_preserves_question_analysis_and_selected_version(client,db):
+    payload=source()
+    question=payload['report']['question_wise_result'][0]
+    question['result'].update(technical_analysis={'overall_score':71},
+        interview_analysis={'confidence_score':82},communication_analysis={'fluency':63})
+    question['password']='do-not-expose'
+    row=await capture(db,payload,report_available=True)
+    payload['report']['question_wise_result'][0]['result']['technical_analysis']['overall_score']=99
+    await capture(db,payload,report_available=True)
+    response=await client.get(BASE+'/reports/'+row['reportId']+'?version=1',headers=headers('technical_interviewer'))
+    assert response.status_code==200
+    view=response.json()['content']['viewReport']
+    result=view['report']['questionWiseResult'][0]['result']
+    assert result['technicalAnalysis']['overallScore']==71
+    assert result['interviewAnalysis']['confidenceScore']==82
+    assert result['communicationAnalysis']['fluency']==63
+    assert 'videoUrl' not in str(view) and 'do-not-expose' not in str(view)
+
+
 @pytest.mark.parametrize('url,mime,expected',[
     ('https://storage.example/answer.webm?signature=private','application/octet-stream','video/webm'),
     ('https://storage.example/answer.mp4','binary/octet-stream','video/mp4'),

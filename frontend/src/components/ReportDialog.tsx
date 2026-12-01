@@ -15,7 +15,7 @@ import {
   ChevronDown, ChevronUp, Play, Pause, Volume2, Maximize2, ShieldAlert,
   User, Mail, Briefcase, Calendar, CheckCircle2, ShieldCheck, Copy, Sparkles
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 import ReportShell from './report/ReportShell';
 
 // ─────────────────────────────────────────────────────────────────────────────

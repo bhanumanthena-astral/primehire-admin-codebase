@@ -18,6 +18,7 @@ export default function ReportHeader({
   onPrint,
   onShare,
   onClose,
+  canExport = true,
 }: {
   name: string;
   email: string;
@@ -32,6 +33,7 @@ export default function ReportHeader({
   onPrint?: () => void;
   onShare: () => void;
   onClose: () => void;
+  canExport?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -83,7 +85,7 @@ export default function ReportHeader({
         </span>
 
         {/* Download & Export Group */}
-        <div className="relative inline-flex items-center" ref={menuRef}>
+        {canExport && <div className="relative inline-flex items-center" ref={menuRef}>
           <Button variant="ghost"
             type="button"
             onClick={onExport}
@@ -157,17 +159,17 @@ export default function ReportHeader({
               )}
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Share Button (opens ShareModal with Gmail, LinkedIn, WhatsApp) */}
-        <Button variant="ghost"
+        {canExport && <Button variant="ghost"
           type="button"
           onClick={onShare}
           className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-background hover:text-accent dark:border-border dark:bg-card dark:text-foreground dark:hover:bg-muted"
         >
           <Share2 size={13} className="text-accent" />
           Share
-        </Button>
+        </Button>}
 
         {/* Close Button */}
         <Button variant="ghost"

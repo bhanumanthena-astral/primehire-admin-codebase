@@ -268,13 +268,37 @@ async def detail(db,user,key,version=None):
     content['assessmentQuestions']=[{key:q.get(key) for key in ['id','questionId','question_id','text','question','options','correctOption','correct_option']}
         for q in (original or {}).get('questions',[]) if isinstance(q,dict)]
     if metadata['status'] in {'Not Started','Processing','Failed'}:content=None
-    if content:content=project_management_profile(content)
+    if content:
+        content=project_management_profile(content)
+        if content.get('schemaSupported'):content['viewReport']=report_view_source(row.get('source'))
     await audit(db,user,'viewed',key,{'version':selected,'applicationId':app['applicationId']})
     return {'metadata':metadata,'versions':versions,'content':content,
         'summaryId':stable(key,selected,'summary'),'canExport':'reports.export' in user.permissions,
         'canRefresh':'reports.refresh' in user.permissions and not user.impersonating,
         'canManageVersions':'reports.manage_versions' in user.permissions and not user.impersonating,
         'versionCount':await db.report_versions.count_documents({'orgId':user.org_id,'reportId':key})}
+
+
+def report_view_source(source):
+    """Keep the Admin report's evidence shape without exposing provider credentials or media URLs."""
+    from .report_normalize import deep_camel
+    source=deep_camel(obj(source))
+    source=obj(source.get('data')) or source
+    block=obj(source.get('report')) or source
+    report={key:block[key] for key in ['overallScore','overallResult','communicationAnalysis','status'] if key in block}
+    report['questionWiseResult']=[]
+    for question in block.get('questionWiseResult',[]):
+        if not isinstance(question,dict):continue
+        row={key:question[key] for key in ['id','question','type','optionId','correctOptionId','options',
+            'isResultGenerated','isAttempted','message','maxScore','obtainedScore','weightage'] if key in question}
+        analysis=obj(question.get('result'))
+        row['result']={key:analysis[key] for key in ['technicalAnalysis','interviewAnalysis',
+            'communicationAnalysis','transcript','relevancy'] if key in analysis}
+        report['questionWiseResult'].append(row)
+    details=obj(source.get('interviewDetails'))
+    return project_management_profile({'report':report,'interviewDetails':{
+        key:details[key] for key in ['jobId','candidateId','roundType','submittedAt','status'] if key in details},
+        'faceapiViolations':source.get('faceapiViolations') or source.get('faceapiAttributes')})
 
 
 async def application_history(db,user,key):

@@ -134,7 +134,7 @@ function QuestionDetail({ q, qkey, delay = 0, renderVideo }: { q: NormalizedQues
 
       {tab === 'Response' && (
         <div className="space-y-2.5">
-          <ScoreBar label="Obtained score" value={q.percentage} right={q.scoreLabel ?? (q.isGenerated ? `${q.obtainedScore} / ${q.maxScore}` : undefined)} />
+          <ScoreBar label="Obtained score" value={q.percentage} right={q.isGenerated ? `${q.obtainedScore} / ${q.maxScore}` : undefined} />
           {q.weightage !== null && (
             <p className="text-xs text-muted-foreground">
               Weightage: <b className="text-foreground">{q.weightage}%</b>

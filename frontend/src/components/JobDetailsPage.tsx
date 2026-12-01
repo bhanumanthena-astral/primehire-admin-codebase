@@ -464,12 +464,27 @@ export default function JobDetailsPage({
               )}
             </div>
           )}
-          {developerAssigning&&isJobAdmin(user)&&<form className="mt-3 flex flex-wrap items-center gap-2" onSubmit={async event=>{event.preventDefault();try{const updated=await assignJobDeveloper(job.jobId,developerId||null);onChanged(updated);setDeveloperAssigning(false);await load()}catch(error){setActionError(error instanceof Error?error.message:'Developer assignment failed.')}}}>
+          {developerAssigning&&isJobAdmin(user)&&<form className="mt-3 flex flex-wrap items-center gap-2" onSubmit={async event => {
+            event.preventDefault();
+            if (busy) return;
+            setBusy(true);
+            setActionError(null);
+            try {
+              const updated = await assignJobDeveloper(job.jobId, developerId || null);
+              onChanged(updated);
+              setDeveloperAssigning(false);
+              await load();
+            } catch (error) {
+              setActionError(error instanceof Error ? error.message : 'Developer assignment failed.');
+            } finally {
+              setBusy(false);
+            }
+          }}>
             <label className="text-sm font-semibold" htmlFor="job-developer">Assigned developer</label>
             <select id="job-developer" value={developerId} onChange={event=>setDeveloperId(event.target.value)} className="ehr-input rounded-md px-3 py-2">
               <option value="">Unassigned</option>{developers.map(person=><option key={person.userId} value={person.userId}>{person.name} · {person.email}</option>)}
             </select>
-            <PAButton type="submit">Save developer</PAButton>
+            <PAButton type="submit" disabled={busy}>{busy ? "Saving…" : "Save developer"}</PAButton>
           </form>}
         </div>
         {actionError && (

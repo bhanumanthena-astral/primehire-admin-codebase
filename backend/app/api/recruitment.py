@@ -139,19 +139,20 @@ async def _shortlist_application(db, user, key):
             raise HTTPException(403, 'Only the assigned developer can shortlist this candidate')
         if 'assessment' not in await fields_for(db, user):
             raise HTTPException(403, 'Assessment evidence access has been removed')
-        if application['currentStage'] != 'ASSESSMENT_COMPLETED':
-            raise HTTPException(409, 'Only a completed assessment awaiting review can be shortlisted')
+        stage = application['currentStage']
+        if stage not in {'PARSED', 'ASSESSMENT_COMPLETED'} or application.get('developerShortlist'):
+            raise HTTPException(409, 'Select a parsed candidate or a candidate with a completed assessment awaiting review')
         decision = {'userId': user.user_id, 'at': now()}
         result = await db.applications.update_one(
-            {'orgId': user.org_id, 'applicationId': key, 'currentStage': 'ASSESSMENT_COMPLETED'},
+            {'orgId': user.org_id, 'applicationId': key, 'currentStage': stage},
             {'$set': {'currentStage': 'ROUND1_PENDING_ASSIGNMENT', 'developerShortlist': decision,
                       'stageEnteredAt': now(), 'updatedAt': now(), 'status': 'ACTIVE'}})
         if not result.modified_count:
             raise HTTPException(409, 'Application changed; refresh first')
         from ..models.hiring import StageHistoryRepository
-        await StageHistoryRepository(db).record_transition(application_id=key, from_stage='ASSESSMENT_COMPLETED',
+        await StageHistoryRepository(db).record_transition(application_id=key, from_stage=stage,
             to_stage='ROUND1_PENDING_ASSIGNMENT', actor_user_id=user.user_id,
-            reason='Developer shortlisted after assessment review', metadata=decision)
+            reason='Developer shortlisted for interview', metadata=decision)
         await service.audit(db, user, 'assessment_shortlisted', key, decision)
     return {'shortlisted': True}
 

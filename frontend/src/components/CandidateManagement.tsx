@@ -10,7 +10,7 @@ import React, { useState } from 'react';
 import { Candidate, AssessmentProfile } from '../types';
 import { mockGetInterviewStatus, mockResetCandidatePassword, mockRegenerateReport } from '../mockData';
 import { syncCandidateToServer } from '../lib/mongoApi';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { 
   Search, 

@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {Slider} from '@/components/ui/slider';
+import {ElasticRangeSlider} from './ElasticRangeSlider';
 import {Input} from '@/components/ui/input';
 import {SlidersHorizontal, Loader2} from 'lucide-react';
 import {IntakeBatch, intakeMutate} from '../lib/resumeIntakeApi';
@@ -28,8 +28,7 @@ export function ResumeAtsRange({batch, onSaved}: {batch: IntakeBatch; onSaved: (
       <h3 className="flex items-center gap-2 text-base font-bold"><SlidersHorizontal size={18} className="text-primary"/>{batch.atsRange ? 'ATS range for this upload' : 'Choose your ATS range'}</h3>
       <p className="mt-2 max-w-2xl text-xs leading-relaxed text-muted-foreground">Set the scores you want to consider before creating candidates. Both endpoints are included. You can lower the minimum to 50% or any score from 0 to 100.</p>
     </div><output aria-live="polite" className="rounded-xl border border-primary/30 bg-card px-4 py-2 text-xl font-bold tabular-nums">{values[0]}–{values[1]}<span className="ml-1 text-sm text-muted-foreground">%</span></output></div>
-    <Slider className="my-5" value={values} min={0} max={100} step={1} minStepsBetweenValues={0}
-      disabled={busy || !allowed} onValueChange={setValues} getAriaLabel={index => index === 0 ? 'Minimum ATS score' : 'Maximum ATS score'} getAriaValueText={(_, value) => `${value}%`}/>
+    <ElasticRangeSlider value={values} disabled={busy || !allowed} onChange={setValues} label="ATS score"/>
     <div className="flex flex-wrap items-end gap-3">
       <label className="flex flex-col gap-1.5 text-xs font-semibold">Minimum (%)<Input aria-label="Minimum ATS percentage" type="number" min={0} max={values[1]} step={1} value={values[0]} disabled={busy || !allowed} className="w-28 bg-card" onChange={e => {if(e.target.value !== '')setValues([Math.max(0,Math.min(values[1],Math.round(Number(e.target.value)))), values[1]]);}}/></label>
       <label className="flex flex-col gap-1.5 text-xs font-semibold">Maximum (%)<Input aria-label="Maximum ATS percentage" type="number" min={values[0]} max={100} step={1} value={values[1]} disabled={busy || !allowed} className="w-28 bg-card" onChange={e => {if(e.target.value !== '')setValues([values[0],Math.min(100,Math.max(values[0],Math.round(Number(e.target.value))))]);}}/></label>

@@ -12,7 +12,7 @@ import {
   ClipboardList,
   Sparkles,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 import type { NormalizedReport, Insights } from '../../utils/normalizeReport';
 import { getCoverage, formatScore } from '../../utils/reportMetrics';
 

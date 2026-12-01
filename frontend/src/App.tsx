@@ -31,7 +31,7 @@ import {FreeTierAlert} from './components/FreeTierAlert';
 import MailTemplates from './components/MailTemplates';
 import ReportDialog from './components/ReportDialog';
 import ReportsWorkspace from './components/ReportsWorkspace';
-import { Toaster } from '@/components/ui/sonner';
+import { Toaster } from '@/components/ui/toast';
 import {
   ModeToggle,
 } from './components/ui/primitives';
@@ -67,7 +67,7 @@ import {
   SlidersHorizontal,
   ChevronRight,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { fetchAssessments, fetchCandidates, updateCandidate, ApiError } from './lib/mongoApi';
 import {LoadingState} from './components/ui/LoadingState';
@@ -683,7 +683,7 @@ export default function App() {
             }
           />
         </Routes>
-        <Toaster position="bottom-right" />
+        <Toaster />
       </AuthProvider>
     </BrowserRouter>
   );

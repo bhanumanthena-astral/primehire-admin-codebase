@@ -1,6 +1,6 @@
 import { AssessmentProfile, Candidate, MailTemplate, Question } from './types';
 import { primehireClient } from './lib/primehireClient';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/toast';
 import { JobId, LocalCandidateId, VerifiedCandidateUUID, InterviewId, ResponseId, asJobId, asLocalCandidateId, asInterviewId, asResponseId, toVerifiedCandidateUUID, generate32BitId } from './lib/primehireIds';
 
 // Helper to generate IDs

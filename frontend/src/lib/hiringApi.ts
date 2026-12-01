@@ -1,3 +1,4 @@
+import {apiErrorMessage} from './requestFeedback';
 import { setJobTimezone } from './jobTimezone';
 import { authFetch } from './authFetch';
 
@@ -214,16 +215,6 @@ export interface ResumeBatch {
   updatedAt: string;
 }
 
-async function apiErrorMessage(res: Response, fallback: string): Promise<string> {
-  try {
-    const body: any = await res.json();
-    const detail = body?.detail ?? body;
-    if (typeof detail === 'string' && detail) return detail;
-    if (Array.isArray(detail)) return detail.map((d) => d.msg || JSON.stringify(d)).join(', ');
-  } catch { /* fall through */ }
-  return `${res.status} on ${fallback}`;
-}
-
 export interface JobRules {
   timezone?: string;
   jdMinChars: number;
@@ -246,7 +237,7 @@ export interface JobRules {
 
 export async function fetchRules(): Promise<JobRules> {
   const res = await hiringFetch(`${API_BASE}/api/jobs/rules`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET /api/jobs/rules'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   const rules = await res.json();
   setJobTimezone(rules.timezone || 'Asia/Kolkata');
   return rules;
@@ -254,7 +245,7 @@ export async function fetchRules(): Promise<JobRules> {
 
 export async function fetchJobs(): Promise<Job[]> {
   const res = await hiringFetch(`${API_BASE}/api/jobs?limit=100`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET /api/jobs'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -268,14 +259,14 @@ export async function fetchJobsPage(query: JobQuery = {}): Promise<JobPage> {
   }
   const qs = params.toString();
   const res = await hiringFetch(`${API_BASE}/api/jobs${qs ? `?${qs}` : ''}`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET /api/jobs'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   const items = (await res.json()) as Job[];
   return { items, total: Number(res.headers.get('X-Total-Count') ?? items.length) };
 }
 
 export async function fetchJobDetail(jobId: string, applicationsSkip = 0): Promise<JobDetail> {
   const res = await hiringFetch(`${API_BASE}/api/jobs/${encodeURIComponent(jobId)}/detail?applicationsSkip=${applicationsSkip}&applicationsLimit=20`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, `GET /api/jobs/${jobId}/detail`));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -293,7 +284,7 @@ export interface AuditEntry {
 
 export async function fetchJobActivity(jobId: string): Promise<{ jobId: string; items: AuditEntry[]; count: number }> {
   const res = await hiringFetch(`${API_BASE}/api/jobs/${encodeURIComponent(jobId)}/activity`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, `GET /api/jobs/${jobId}/activity`));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -313,7 +304,7 @@ export interface JobNotification {
 
 export async function fetchJobNotifications(jobId: string): Promise<{ jobId: string; items: JobNotification[]; count: number }> {
   const res = await hiringFetch(`${API_BASE}/api/jobs/${encodeURIComponent(jobId)}/notifications`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, `GET /api/jobs/${jobId}/notifications`));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -321,7 +312,7 @@ export async function fetchApplicationCounts(jobIds?: string[]): Promise<Record<
   const params = new URLSearchParams();
   jobIds?.forEach(id => params.append('jobIds', id));
   const res = await hiringFetch(`${API_BASE}/api/jobs/application-counts${params.size ? `?${params}` : ''}`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET /api/jobs/application-counts'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   const body = await res.json();
   return (body?.counts ?? {}) as Record<string, number>;
 }
@@ -332,7 +323,7 @@ export async function closeJob(jobId: string, reason?: string): Promise<Job> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ reason: reason ?? null }),
   });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, `POST /api/jobs/${jobId}/close`));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -342,7 +333,7 @@ export async function reopenJob(jobId: string, closesAt: string): Promise<Job> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ closesAt }),
   });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, `POST /api/jobs/${jobId}/reopen`));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -350,7 +341,7 @@ export async function archiveJob(jobId: string): Promise<Job> {
   const res = await hiringFetch(`${API_BASE}/api/jobs/${encodeURIComponent(jobId)}/archive`, {
     method: 'POST',
   });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, `POST /api/jobs/${jobId}/archive`));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -358,7 +349,7 @@ export async function deleteJob(jobId: string): Promise<{ deleted: string }> {
   const res = await hiringFetch(`${API_BASE}/api/jobs/${encodeURIComponent(jobId)}`, {
     method: 'DELETE',
   });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, `DELETE /api/jobs/${jobId}`));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -368,7 +359,7 @@ export async function assignJob(jobId: string, email: string): Promise<Job> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email }),
   });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, `POST /api/jobs/${jobId}/assign`));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -376,7 +367,7 @@ export async function assignJobDeveloper(jobId: string, userId: string | null): 
   const res = await hiringFetch(`${API_BASE}/api/jobs/${encodeURIComponent(jobId)}/developer-assignment`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId }),
   });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, `PUT /api/jobs/${jobId}/developer-assignment`));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -392,7 +383,7 @@ export async function checkDuplicate(input: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'POST /api/jobs/check-duplicate'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -441,13 +432,13 @@ export async function parseJd(file: File, mode: JdParseMode = 'template'): Promi
 
 export async function downloadJdTemplate(): Promise<Blob> {
   const res = await hiringFetch(`${API_BASE}/api/jobs/jd-template`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET /api/jobs/jd-template'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.blob();
 }
 
 export async function fetchUserDirectory(): Promise<DirectoryUser[]> {
   const res = await hiringFetch(`${API_BASE}/api/users/directory`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET /api/users/directory'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -457,7 +448,7 @@ export async function createJob(input: CreateJobInput, requestKey?: string): Pro
     headers: { 'Content-Type': 'application/json', ...(requestKey ? { 'Idempotency-Key': requestKey } : {}) },
     body: JSON.stringify(input),
   });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'POST /api/jobs'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -472,19 +463,19 @@ export async function uploadResumes(
   for (const f of files) form.append('files', f, f.name);
   // NOTE: no Content-Type header â€” the browser sets multipart boundary.
   const res = await hiringFetch(`${API_BASE}/api/resumes/upload`, { method: 'POST', body: form });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'POST /api/resumes/upload'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
 export async function fetchBatches(): Promise<ResumeBatch[]> {
   const res = await hiringFetch(`${API_BASE}/api/resumes/batches?limit=50`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET /api/resumes/batches'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
 export async function fetchBatch(batchId: string): Promise<{ batch: ResumeBatch; files: ResumeFile[] }> {
   const res = await hiringFetch(`${API_BASE}/api/resumes/batches/${batchId}`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET batch'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -546,7 +537,7 @@ export interface TimelineEntry {
 export async function fetchApplicants(query?: string): Promise<Applicant[]> {
   const qs = query ? `?q=${encodeURIComponent(query)}&limit=100` : '?limit=100';
   const res = await hiringFetch(`${API_BASE}/api/applicants${qs}`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET /api/applicants'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -556,7 +547,7 @@ export async function fetchApplicantProfile(applicantId: string): Promise<{
   timeline: TimelineEntry[];
 }> {
   const res = await hiringFetch(`${API_BASE}/api/applicants/${applicantId}/profile`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET profile'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -566,7 +557,7 @@ export async function revealPii(applicantId: string, fields: string[]): Promise<
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ fields }),
   });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'POST reveal'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return (await res.json()).revealed;
 }
 
@@ -580,13 +571,13 @@ export async function transitionApplication(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ toStage, reason }),
   });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'POST transition'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
 export async function downloadResumeFile(fileId: string, fileName: string): Promise<void> {
   const res = await hiringFetch(`${API_BASE}/api/resumes/files/${fileId}/download`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET download'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -604,7 +595,7 @@ export async function updateJob(jobId: string, patch: Record<string, unknown>): 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(patch),
   });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'PUT /api/jobs'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -625,13 +616,13 @@ export async function sendAssessments(applicationIds: string[], generateOnly = f
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ applicationIds, generateOnly, ...(template && {template: {subject: template.subject, body: template.body}}) }),
   });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'POST send-assessments'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
 export async function fetchEmailMode(): Promise<{ dryRun: boolean }> {
   const res = await hiringFetch(`${API_BASE}/api/email-mode`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET email-mode'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -671,23 +662,23 @@ export interface Diagnostics {
 
 export async function fetchDiagnostics(): Promise<Diagnostics> {
   const res = await hiringFetch(`${API_BASE}/api/diagnostics`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET diagnostics'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
 export async function retryOutboxMessage(messageId: string): Promise<void> {
   const res = await hiringFetch(`${API_BASE}/api/diagnostics/outbox/${messageId}/retry`, { method: 'POST' });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'POST outbox retry'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
 }
 
 export async function retryJob(jobId: string): Promise<void> {
   const res = await hiringFetch(`${API_BASE}/api/diagnostics/jobs/${jobId}/retry`, { method: 'POST' });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'POST job retry'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
 }
 
 export async function retryFailedLlmJobs(): Promise<{ retried: number; cap: number }> {
   const res = await hiringFetch(`${API_BASE}/api/diagnostics/llm/retry-failed`, { method: 'POST' });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'POST LLM retry'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
@@ -695,19 +686,19 @@ export async function setJobLifecycle(jobId: string, status: 'OPEN' | 'ON_HOLD')
   const res = await hiringFetch(`${API_BASE}/api/jobs/${jobId}/lifecycle`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }),
   });
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'Change job status'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }
 
 
 export async function syncJobAssessmentResults(jobId: string): Promise<{queued:number;checked?:number;failed?:number}> {
   const response = await hiringFetch(`${API_BASE}/api/job-assessments/${encodeURIComponent(jobId)}/sync`, {method:'POST'});
-  if (!response.ok) throw new Error(await apiErrorMessage(response,'Sync assessment results'));
+  if (!response.ok) throw new Error(await apiErrorMessage(response));
   return response.json();
 }
 
 export async function fetchCapacity(): Promise<{enabled: boolean; capacity: CapacityReport | null}> {
   const res = await hiringFetch(`${API_BASE}/api/diagnostics/capacity`);
-  if (!res.ok) throw new Error(await apiErrorMessage(res, 'GET capacity'));
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();
 }

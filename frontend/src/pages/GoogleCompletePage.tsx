@@ -1,3 +1,4 @@
+import {publicFetch} from '@/src/lib/requestFeedback';
 import {useEffect,useRef,useState} from 'react';
 import {Link,useNavigate} from 'react-router-dom';
 import {useAuth} from '../lib/authContext';
@@ -30,7 +31,7 @@ export function GoogleCompletePage(){
   },[loading,completeGoogleSignIn,navigate]);
   async function reconnect(){await redirect.start(async signal=>{
     if(user){const result=await googleRequest<{authorizationUrl:string}>('/connect',{returnTo:'/'},'POST',signal);return result.authorizationUrl;}
-    const response=await fetch('/api/auth/google/start',{method:'POST',signal,credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnTo:'/'})});
+    const response=await publicFetch('/api/auth/google/start',{method:'POST',signal,credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnTo:'/'})});
     const result=await response.json();if(!response.ok)throw new Error(result.detail||'Google sign-in could not start');return result.authorizationUrl;
   });}
   return <main className="flex min-h-dvh items-center justify-center bg-background p-6"><section className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-card p-8">
