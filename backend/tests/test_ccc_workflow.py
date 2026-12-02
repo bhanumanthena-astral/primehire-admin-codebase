@@ -488,6 +488,8 @@ async def test_share_finalized_reports_preview_and_durable_idempotent_queue(clie
     )
     assert preview.status_code == 200, preview.text
     assert "Strong evidence" in preview.json()["html"]
+    assert "{{" not in preview.json()["subject"] + preview.json()["body"]
+    payload.update(subject="Reviewed reports", body="Please review.\n" + preview.json()["body"])
     assert (
         await db.recruit_email_outbox.count_documents({"kind": "workflow_share"}) == 0
     )
@@ -500,6 +502,7 @@ async def test_share_finalized_reports_preview_and_durable_idempotent_queue(clie
         await db.recruit_email_outbox.count_documents({"kind": "workflow_share"}) == 1
     )
     message = await db.recruit_email_outbox.find_one({"kind": "workflow_share"})
+    assert message["subject"] == "Reviewed reports"
     assert await service.delivery_allowed(db, message)
     await db.users.update_one({"userId": "admin"}, {"$set": {"isActive": False}})
     assert not await service.delivery_allowed(db, message)

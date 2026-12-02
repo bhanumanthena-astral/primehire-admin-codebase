@@ -4,8 +4,10 @@ import {MemoryRouter} from 'react-router-dom';
 import ReportsWorkspace from '../ReportsWorkspace';
 import {StoredReportEvidence} from '../report/StoredReportEvidence';
 import {reportingRequest} from '../../lib/reportingApi';
+import {useAuth} from '../../lib/authContext';
 import {chooseSelect} from '../../test-select';
 vi.mock('../../lib/reportingApi',()=>({reportingRequest:vi.fn(),reportingResponse:vi.fn(),exportStoredReport:vi.fn()}));
+vi.mock('../../lib/authContext',()=>({useAuth:vi.fn()}));
 const metadata:any={reportId:'r1',candidateName:'Asha Rao',candidateId:'person1',applicationId:'app1',jobId:'job1',jobTitle:'Backend Engineer',roundId:'round1',roundType:'TECHNICAL',attemptId:'attempt1',version:1,status:'Completed',generationStatus:'Completed',isCurrent:true,isOfficialAttempt:true,canView:true,generatedAt:'2026-11-02T04:30:00Z'};
 const metric={label:'Technical',value:0,maximum:null,grade:null,applicable:null};
 const content:any={schemaSupported:true,overview:metric,feedback:[metric],skillProfile:[],communication:[],distribution:[],questions:[{reference:'q1',id:'question1',question:'Source question',score:0,maximum:null,status:'Completed',transcript:null,relevancy:null,weightage:0,aiAnalysis:null,feedback:null,strengths:[],areasForImprovement:[],recommendations:[],mediaReference:null}],proctoring:null,aiSummary:null,missingSections:[]};
@@ -13,7 +15,23 @@ content.viewReport={interviewDetails:{roundType:'TECHNICAL'},report:{overallResu
 const capabilities={enabled:true,canRefresh:false,canExport:false,canManageVersions:false,timezone:'Asia/Kolkata'};
 function setup({items=[metadata],detail={metadata,content,versions:[metadata],versionCount:1}}:any={}){vi.mocked(reportingRequest).mockImplementation(async path=>path==='/capabilities'?capabilities:path.startsWith('/reports/r1')?detail:{items,total:30,skip:0,limit:25});}
 function renderWorkspace(path='/reports'){return render(<MemoryRouter initialEntries={[path]}><ReportsWorkspace/></MemoryRouter>);}
-beforeEach(()=>{vi.resetAllMocks();vi.stubGlobal('IntersectionObserver',class {observe(){} disconnect(){}});});
+beforeEach(()=>{vi.resetAllMocks();vi.mocked(useAuth).mockReturnValue({user:{role:'admin'}} as any);vi.stubGlobal('IntersectionObserver',class {observe(){} disconnect(){}});});
+it('hides version export and management from admins but preserves report PDF download',async()=>{
+ setup({detail:{metadata,content,versions:[metadata],versionCount:1,canExport:true,canManageVersions:true}});
+ renderWorkspace('/reports/r1');
+ expect((await screen.findAllByRole('button',{name:'Download PDF'})).length).toBeGreaterThan(0);
+ expect(screen.queryByRole('button',{name:'Export this version'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Archive version'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Invalidate version'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Restore version'})).not.toBeInTheDocument();
+});
+it('preserves version controls for super admins',async()=>{
+ vi.mocked(useAuth).mockReturnValue({user:{role:'super_admin'}} as any);
+ setup({detail:{metadata,content,versions:[metadata],versionCount:1,canExport:true,canManageVersions:true}});
+ renderWorkspace('/reports/r1');
+ expect(await screen.findByRole('button',{name:'Export this version'})).toBeVisible();
+ expect(screen.getByRole('button',{name:'Archive version'})).toBeVisible();
+});
 it('lists context and preserves server filters when paginating',async()=>{
  setup();renderWorkspace('/reports?status=Completed');
  await screen.findByText('Asha Rao');

@@ -60,8 +60,10 @@ def render_assessment_invite(
     template: dict | None = None,
     context: dict | None = None,
     company_name: str | None = None,
+    contact_email: str | None = None,
 ) -> dict[str, str]:
     company_name = company_name or settings.email_from_name
+    contact = f'<p>Need help? Contact your recruiter at <a href="mailto:{escape(contact_email, quote=True)}">{escape(contact_email)}</a>.</p>' if contact_email else ''
     if template:
         values = {**(context or {}), "candidate_name": candidate_name, "job_title": job_title,
                   "company": company_name, "link": link, "password": password}
@@ -74,7 +76,7 @@ def render_assessment_invite(
             body += "\nPassword: {{password}}"
         public = {key: value for key, value in values.items() if key not in ("password", "link")}
         return {"subject": " ".join(fill(template["subject"], public).splitlines()),
-                "html": escape(fill(body, values)).replace("\n", "<br>")}
+                "html": escape(fill(body, values)).replace("\n", "<br>") + contact}
     subject = f"Your assessment invitation — {job_title}"
     access = (
         f"<p>Access password: <strong>{password}</strong></p>"
@@ -87,6 +89,7 @@ def render_assessment_invite(
         f"<p>Start here: <a href=\"{link}\">{link}</a></p>"
         f"{access}"
         f"<p>{window_text}</p>"
+        f"{contact}"
         f"<p>Good luck,<br>{escape(company_name)}</p>"
     )
     return {"subject": subject, "html": html}
@@ -106,12 +109,14 @@ async def queue_assessment_invite(
     template: dict | None = None,
     context: dict | None = None,
     assessment_id: str | None = None,
+    contact_email: str | None = None,
 ) -> dict[str, Any]:
     """Render + encrypt + enqueue (idempotent on dedupe). Never sends here."""
     rendered = render_assessment_invite(
         candidate_name=to_name, link=link, password=password,
         job_title=job_title, window_text=window_text, template=template, context=context,
         company_name=await company_sender_name(db, org_id),
+        contact_email=contact_email,
     )
     body = json.dumps({"to": to_email, "subject": rendered["subject"], "html": rendered["html"]})
     repo = EmailOutboxRepository(db)

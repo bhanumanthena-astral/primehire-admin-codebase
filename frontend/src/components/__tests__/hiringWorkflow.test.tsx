@@ -1,3 +1,4 @@
+import {savedMailTemplates} from '../../mockData';
 import {render,screen,fireEvent,waitFor} from '@testing-library/react';
 import {expect,it,vi,beforeEach} from 'vitest';
 import userEvent from '@testing-library/user-event';
@@ -42,19 +43,26 @@ it('previews selected finalized reports before queueing an HR email',async()=>{
   if(path==='/settings')return {templates:[{id:'share',name:'HR handoff',category:'report_share'}]} as any;
   if(path==='/integration-status')return {connected:false,gmailAuthorized:false} as any;
   if(path.endsWith('/messages'))return {items:[]} as any;
-  if(path.endsWith('/share-preview'))return {to:'hr@example.test',subject:'Finalized reports',html:'<p>Technical and Managerial</p>'} as any;
+  if(path.endsWith('/share-preview'))return {to:'hr@example.test',subject:'Finalized reports',body:'Technical and Managerial'} as any;
   return {status:'pending'} as any;
  });
  render(<ShareReports applicationId="app"/>);
  await userEvent.click(screen.getByText('Share Reports with HR'));
  await screen.findByText(/technical ·/);
+ const writeText=vi.fn().mockResolvedValue(undefined);
+ Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText}});
+ fireEvent.click(screen.getByRole('button',{name:'Copy Report Summary'}));
+ await waitFor(()=>expect(writeText).toHaveBeenCalledWith('Technical evidence\n\nManagerial evidence'));
+ fireEvent.click(screen.getByRole('button',{name:'Copy Secure Report Link'}));
+ await waitFor(()=>expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/reports/applications/app\n\n${window.location.origin}/reports/applications/app`));
  fireEvent.change(screen.getByLabelText('Company-side report template'),{target:{value:'share'}});
  fireEvent.click(screen.getByRole('button',{name:'Email Reports'}));
  expect(await screen.findByText('Confirm report email')).toBeVisible();
  expect(request.mock.calls.some(([path])=>path.endsWith('/share'))).toBe(false);
  expect(screen.getByRole('button',{name:'Send via Gmail'})).toBeDisabled();
+ fireEvent.change(screen.getByLabelText('Email body'),{target:{value:'Please review both reports.'}});
  fireEvent.click(screen.getByRole('button',{name:'Confirm email'}));
- await waitFor(()=>expect(request).toHaveBeenCalledWith('/applications/app/share',expect.objectContaining({reportIds:['technical','managerial'],recipientUserId:'hr',templateId:'share'})));
+ await waitFor(()=>expect(request).toHaveBeenCalledWith('/applications/app/share',expect.objectContaining({reportIds:['technical','managerial'],recipientUserId:'hr',templateId:'share',body:'Please review both reports.'})));
 });
 
 it('lets an assigned portal reviewer save traits on the interview route',async()=>{
@@ -95,4 +103,34 @@ it('shows a failed hiring-template save without claiming success',async()=>{
  fireEvent.click(screen.getByRole('button',{name:'Save hiring templates'}));
  expect(await screen.findByRole('alert')).toHaveTextContent('Backend unavailable');
  expect(screen.queryByText('Hiring email templates saved successfully.')).not.toBeInTheDocument();
+});
+
+it('saves a new report-sharing template and persists its deletion',async()=>{
+ const empty={revision:1,templates:[],defaultRejectionId:null};
+ vi.mocked(workflowRequest).mockImplementation(async(path,body)=>body?{...(body as object),revision:(body as any).expectedRevision+1}:empty);
+ render(<HiringTemplateSettings/>);
+ await screen.findByRole('button',{name:'Add hiring template'});
+ fireEvent.click(screen.getByRole('button',{name:'Add hiring template'}));
+ await userEvent.click(screen.getByText(/New hiring template · Rejection Email/));
+ fireEvent.change(screen.getByLabelText('Category'),{target:{value:'report_share'}});
+ fireEvent.click(screen.getByRole('button',{name:'Save hiring templates'}));
+ await waitFor(()=>expect(workflowRequest).toHaveBeenCalledWith('/settings',expect.objectContaining({templates:[expect.objectContaining({category:'report_share'})]}),'PUT'));
+ fireEvent.click(screen.getByRole('button',{name:'Delete template'}));
+ fireEvent.click(screen.getByRole('button',{name:'Save hiring templates'}));
+ await waitFor(()=>expect(workflowRequest).toHaveBeenLastCalledWith('/settings',expect.objectContaining({templates:[],expectedRevision:2}),'PUT'));
+});
+
+it('keeps assessment templates and deletions within the selected company',()=>{
+ const template = {...savedMailTemplates('fresh')[0], name:'PrimeHire invitation'};
+ localStorage.setItem('primehire_templates', JSON.stringify([template]));
+ localStorage.setItem('primehire_templates:primehire', JSON.stringify([template]));
+ try {
+  expect(savedMailTemplates('primehire')).toEqual([template]);
+  expect(savedMailTemplates('ccc')).not.toContainEqual(template);
+  localStorage.setItem('primehire_templates:ccc','[]');
+  expect(savedMailTemplates('ccc')).toEqual([]);
+  expect(savedMailTemplates('primehire')).toEqual([template]);
+ } finally {
+  for(const key of ['primehire_templates','primehire_templates:primehire','primehire_templates:ccc']) localStorage.removeItem(key);
+ }
 });

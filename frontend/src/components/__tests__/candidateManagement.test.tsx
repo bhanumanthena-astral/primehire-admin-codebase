@@ -3,9 +3,15 @@ import {beforeEach,expect,it,vi} from 'vitest';
 import {fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {CandidateProfileForm} from '../candidates/CandidateProfileForm';
 import {CandidateDirectory} from '../candidates/CandidateDirectory';
-import {candidateRequest,CandidateManagementError,isoIST,inputIST} from '../../lib/candidateManagementApi';
+import {candidateRequest,CandidateManagementError,isoIST,inputIST,experienceText} from '../../lib/candidateManagementApi';
 vi.mock('../../lib/candidateManagementApi',async original=>({...await original<any>(),candidateRequest:vi.fn()}));
 beforeEach(()=>{vi.mocked(candidateRequest).mockReset();});
+
+it('shows fractional years as months in the candidate list',()=>{
+  expect(experienceText(0.67)).toBe('8 months');
+  expect(experienceText(0.17)).toBe('2 months');
+  expect(experienceText(2)).toBe('2 years');
+});
 
 it('submits the edit form, preserves values on a revision conflict, and never sends the candidate ID as an editable field',async()=>{
   vi.mocked(candidateRequest).mockRejectedValue(new CandidateManagementError('Candidate changed; refresh before saving',409));

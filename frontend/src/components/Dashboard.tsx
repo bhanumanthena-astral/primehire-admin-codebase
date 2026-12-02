@@ -63,12 +63,23 @@ interface ActivityItem {
 }
 
 export default function Dashboard({
-  assessments,
-  candidates,
+  assessments: allAssessments,
+  candidates: allCandidates,
+  filterRound = 'ALL',
+  filterStatus = 'ALL',
+  searchQuery = '',
   onNavigate,
 }: DashboardProps) {
   const { user } = useAuth();
   const firstName = (user?.name || 'there').split(' ')[0];
+  const assessments = allAssessments.filter(a => filterRound === 'ALL' || a.roundType === filterRound);
+  const matchingIds = new Set(assessments.map(a => a.id));
+  const query = searchQuery.trim().toLowerCase();
+  const candidates = allCandidates.filter(c =>
+    (filterRound === 'ALL' || matchingIds.has(c.assessmentId)) &&
+    (filterStatus === 'ALL' || (filterStatus === 'PENDING' ? !c.reportStatus : c.reportStatus === filterStatus)) &&
+    (!query || c.name.toLowerCase().includes(query) || c.email.toLowerCase().includes(query))
+  );
 
   // ── Metrics (same source data as before) ──
   const activeAssessments = assessments.filter(a => a.isActive);
@@ -164,6 +175,10 @@ export default function Dashboard({
 
   return (
     <div className="space-y-6 text-foreground font-sans">
+      {(filterRound !== 'ALL' || filterStatus !== 'ALL' || query) && <section aria-label="Overview filter results" className="rounded-xl border border-border bg-card p-4 text-sm">
+        <p>{candidates.length} of {allCandidates.length} candidates match the selected filters.</p>
+        {query && <ul className="mt-2 space-y-1">{candidates.map(c => <li key={c.id}>{c.name} · {jobOf(c)}</li>)}</ul>}
+      </section>}
       {/* ── Greeting ── */}
       <div className="ehr-rise flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -188,7 +203,7 @@ export default function Dashboard({
         <div className="ehr-rise ehr-rise-1">
           <Stat
             label="Open roles"
-            value={assessments.length}
+            value={activeAssessments.length}
             unit="profiles"
             pill={<Pill tone="accent">{activeAssessments.length} Active</Pill>}
             footer="Accepting submissions"
@@ -198,7 +213,7 @@ export default function Dashboard({
         <div className="ehr-rise ehr-rise-2">
           <Stat
             label="Active candidates"
-            value={candidates.length}
+            value={activeCandidates.length}
             unit="people"
             pill={<Pill tone="success">{activeCandidates.length} Active</Pill>}
             footer={`${totalInvitesSent} invite links generated`}

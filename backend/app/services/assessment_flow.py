@@ -242,6 +242,7 @@ async def _handle_assessment_send(db: Any, job: dict[str, Any]) -> dict[str, Any
         window_text=window_text, template=payload.get("template"), assessment_id=job_doc["assessmentJobId"],
         context={"start_time": assessment.get("windowStart"), "end_time": assessment.get("windowEnd"),
                  "round_type": job_doc.get("assessmentRoundType") or "Technical"},
+        contact_email=job_doc.get("assigneeEmail"),
     )
     await _set_assessment(db, org_id, application_id,
                           {"state": "email_queued", "messageId": msg["messageId"], "error": None})

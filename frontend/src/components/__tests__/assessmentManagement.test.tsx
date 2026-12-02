@@ -43,6 +43,25 @@ it('extends an expired published assessment using the date-only editor',async()=
 });
 
 describe('Assessment Management additions',()=>{
+  it('accepts a filled grading rubric when previewing a basic assessment',async()=>{
+    render(<AssessmentsAndAssignments assessments={[]} candidates={[]} templates={[]} onSetAssessments={vi.fn()} onSetCandidates={vi.fn()} onOpenReport={vi.fn()}/>);
+    fireEvent.click(await screen.findByRole('button',{name:'New assessment'}));
+    await chooseSelect(screen.getByLabelText('Assessment round type'),'BASIC');
+    fireEvent.change(screen.getByLabelText('Assessment job title'),{target:{value:'Test Assessment'}});
+    fireEvent.change(screen.getByLabelText('Assessment job description'),{target:{value:'Build reliable services'}});
+    fireEvent.change(screen.getByLabelText('Assessment start date'),{target:{value:'2027-01-01T10:00'}});
+    fireEvent.change(screen.getByLabelText('Assessment end date'),{target:{value:'2027-01-31T10:00'}});
+    fireEvent.change(screen.getByLabelText('Question 1 prompt'),{target:{value:'Explain a customer problem'}});
+    fireEvent.change(screen.getByLabelText('Question 1 weightage'),{target:{value:'100'}});
+    fireEvent.click(screen.getByRole('button',{name:'Preview assessment draft'}));
+    expect(screen.getByLabelText('Question 1 grading criteria')).toHaveFocus();
+    expect(screen.getByLabelText('Question 1 grading criteria')).toHaveAttribute('aria-invalid','true');
+    expect(screen.getByText('Enter grading criteria for question 1 before previewing.')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Question 1 grading criteria'),{target:{value:'Empathy and clear resolution'}});
+    expect(screen.getByLabelText('Question 1 grading criteria')).toHaveAttribute('aria-invalid','false');
+    fireEvent.click(screen.getByRole('button',{name:'Preview assessment draft'}));
+    expect(await screen.findByRole('dialog',{name:'Preview assessment draft'})).toHaveTextContent('Empathy and clear resolution');
+  });
   it('opens the job candidate invitation table from a published assessment action',async()=>{
     const published={...record,publicationState:'published',status:'Active',canEdit:false,canPublish:false};
     vi.mocked(assessmentRequest).mockResolvedValue({items:[published],total:1} as any);
@@ -72,6 +91,12 @@ describe('Assessment Management additions',()=>{
   it('keeps the question form and requires preview and confirmation before saving a draft',async()=>{
     render(<AssessmentsAndAssignments assessments={[]} candidates={[]} templates={[]} onSetAssessments={vi.fn()} onSetCandidates={vi.fn()} onOpenReport={vi.fn()}/>);
     fireEvent.click(await screen.findByRole('button',{name:'New assessment'}));
+    const addQuestion=screen.getByRole('button',{name:'Add Question Card'});
+    fireEvent.click(addQuestion);
+    expect(screen.getByLabelText('Question 2 prompt')).toBeVisible();
+    expect(screen.getByLabelText('Question 2 prompt').compareDocumentPosition(addQuestion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(addQuestion.compareDocumentPosition(screen.getByRole('button',{name:'Preview assessment draft'})) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{name:'Remove question 2'}));
     fireEvent.change(screen.getByLabelText('Assessment job title'),{target:{value:'Test Assessment'}});
     fireEvent.change(screen.getByLabelText('Assessment job description'),{target:{value:'Build reliable services'}});
     fireEvent.change(screen.getByLabelText('Assessment start date'),{target:{value:'2027-01-01T10:00'}});
@@ -106,10 +131,11 @@ describe('Assessment Management additions',()=>{
     render(<AssessmentLibrary canManage onNew={vi.fn()} onEdit={vi.fn()} onAssignments={vi.fn()} onPublished={vi.fn()}/>);
     fireEvent.click(await screen.findByRole('button',{name:'View'}));
     expect(await screen.findByText('Key value pairs')).toBeVisible();
-    fireEvent.click(screen.getByRole('button',{name:'Preview publication'}));
+    fireEvent.click(screen.getByRole('button',{name:'Review before publishing'}));
     const dialog=await screen.findByRole('dialog',{name:'Confirm assessment publication'});
     expect(vi.mocked(assessmentRequest).mock.calls.some(([path])=>path?.endsWith('/publish'))).toBe(false);
-    fireEvent.click(within(dialog).getByRole('button',{name:'Confirm and publish'}));
+    expect(dialog).toHaveTextContent('No invitation is sent now.');
+    fireEvent.click(within(dialog).getByRole('button',{name:'Publish assessment'}));
     await waitFor(()=>expect(assessmentRequest).toHaveBeenCalledWith('/JOB-test/publish',{expectedRevision:1,confirmed:true}));
   });
 
@@ -137,7 +163,7 @@ describe('Assessment Management additions',()=>{
     expect(signal?.aborted).toBe(true);
     await act(async()=>resolve(record));
     expect(screen.getByRole('heading',{name:'All assessments'})).toBeVisible();
-    expect(screen.queryByRole('button',{name:'Preview publication'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Review before publishing'})).not.toBeInTheDocument();
   });
 });
 

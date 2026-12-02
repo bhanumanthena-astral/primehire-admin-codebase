@@ -48,9 +48,9 @@ The {{company}} Recruitment Team`
   }
 ];
 
-export function savedMailTemplates(): MailTemplate[] {
+export function savedMailTemplates(orgId: string | undefined): MailTemplate[] {
   try {
-    const stored = localStorage.getItem('primehire_templates');
+    const stored = localStorage.getItem(`primehire_templates:${orgId}`);
     return stored ? JSON.parse(stored) : INITIAL_TEMPLATES;
   } catch { return INITIAL_TEMPLATES; }
 }

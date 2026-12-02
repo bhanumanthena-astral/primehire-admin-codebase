@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 
 interface MailTemplatesProps {
   templates: MailTemplate[];
+  onDeleteTemplate: (id: string) => void;
   onSaveTemplate: (template: MailTemplate) => void;
 }
 
@@ -25,7 +26,7 @@ const TYPE_META: Record<string, { label: string; tone: 'info' | 'warning' | 'suc
   CUSTOM: { label: 'Custom', tone: 'success', icon: FilePenLine },
 };
 
-export default function MailTemplates({ templates, onSaveTemplate }: MailTemplatesProps) {
+export default function MailTemplates({ templates, onSaveTemplate, onDeleteTemplate }: MailTemplatesProps) {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(templates[0]?.id || '');
   const [isEditing, setIsEditing] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -37,13 +38,13 @@ export default function MailTemplates({ templates, onSaveTemplate }: MailTemplat
 
   const sampleData: Record<string, string> = {
     '{{candidate_name}}': 'Leonard Hofstadter',
-    '{{link}}': 'https://primehire-test.com/interview/tech-leonard-9a8b1',
-    '{{password}}': 'PRIME-A9F8E7',
+    '{{link}}': 'https://example.com/interview/sample',
+    '{{password}}': 'SAMPLE-A9F8',
     '{{start_time}}': '7/1/2026, 9:00:00 AM',
     '{{end_time}}': '7/1/2026, 12:00:00 PM',
     '{{round_type}}': 'TECHNICAL',
     '{{job_title}}': 'Principal Software Engineer',
-    '{{company}}': 'PrimeHire Solutions',
+    '{{company}}': 'Example Company',
   };
 
   const variables = Object.keys(sampleData);
@@ -98,9 +99,10 @@ export default function MailTemplates({ templates, onSaveTemplate }: MailTemplat
     return { subject: s, body: b };
   };
 
-  const preview = selectedTemplate
-    ? getPreview(isEditing ? editSubject : selectedTemplate.subject, isEditing ? editBody : selectedTemplate.body)
-    : { subject: '', body: '' };
+  const preview = getPreview(
+    isEditing ? editSubject : selectedTemplate?.subject || '',
+    isEditing ? editBody : selectedTemplate?.body || '',
+  );
 
   return (
     <div className="space-y-6 text-foreground font-sans">
@@ -164,7 +166,7 @@ export default function MailTemplates({ templates, onSaveTemplate }: MailTemplat
 
         {/* Editor + Preview */}
         <div className="min-w-0">
-          {selectedTemplate ? (
+          {selectedTemplate || isCreating ? (
             <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2">
               {/* Editor */}
               <Panel className="min-w-0 space-y-4">
@@ -173,12 +175,16 @@ export default function MailTemplates({ templates, onSaveTemplate }: MailTemplat
                     {isEditing ? 'Editing Template' : 'Template Details'}
                   </span>
                   {!isEditing ? (
-                    <Button variant="ghost"
+                    <div className="flex gap-2"><Button variant="ghost" onClick={() => {
+                      if (!window.confirm('Delete this email template?')) return;
+                      onDeleteTemplate(selectedTemplateId);
+                      setSelectedTemplateId(templates.find(t => t.id !== selectedTemplateId)?.id || '');
+                    }}>Delete</Button><Button variant="ghost"
                       onClick={startEdit}
                       className="text-xs font-semibold inline-flex items-center gap-1 text-accent hover:opacity-80 cursor-pointer transition"
                     >
                       <Edit2 className="w-3.5 h-3.5" /> Edit
-                    </Button>
+                    </Button></div>
                   ) : (
                     <div className="flex items-center gap-2">
                       <PAButton onClick={handleSave} className="!px-3 !py-1.5">
@@ -240,18 +246,18 @@ export default function MailTemplates({ templates, onSaveTemplate }: MailTemplat
                   <div className="space-y-4">
                     <div className="space-y-1">
                       <span className="eyebrow block">Template Name</span>
-                      <div className="text-sm font-semibold text-foreground">{selectedTemplate.name}</div>
+                      <div className="text-sm font-semibold text-foreground">{selectedTemplate?.name}</div>
                     </div>
                     <div className="space-y-1">
                       <span className="eyebrow block">Email Subject</span>
                       <div className="text-sm font-medium px-4 py-2.5 rounded-2xl bg-muted/40 border border-border/60 text-foreground">
-                        {selectedTemplate.subject}
+                        {selectedTemplate?.subject}
                       </div>
                     </div>
                     <div className="space-y-1">
                       <span className="eyebrow block">Raw Body Structure</span>
                       <pre className="text-xs font-mono px-4 py-3 rounded-2xl bg-muted/40 border border-border/60 text-foreground overflow-auto whitespace-pre-wrap leading-relaxed">
-                        {selectedTemplate.body}
+                        {selectedTemplate?.body}
                       </pre>
                     </div>
                   </div>
@@ -269,7 +275,7 @@ export default function MailTemplates({ templates, onSaveTemplate }: MailTemplat
                   <div className="px-4 py-3 space-y-1.5 border-b border-border/60 bg-muted/40">
                     <div className="text-xs flex gap-2">
                       <span className="font-semibold w-14 text-accent shrink-0">From:</span>
-                      <span className="text-muted-foreground">PrimeHire Careers &lt;recruitment@primehire.com&gt;</span>
+                      <span className="text-muted-foreground">Recruitment team (sample sender)</span>
                     </div>
                     <div className="text-xs flex gap-2">
                       <span className="font-semibold w-14 text-accent shrink-0">To:</span>

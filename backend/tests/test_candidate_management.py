@@ -65,7 +65,7 @@ async def test_list_details_scope_masking_and_filters(module,db):
     assert result.status_code==200,result.text
     assert result.json()['total']==3
     row=result.json()['items'][0]
-    assert '***' in row['profile']['email'] and row['profile']['phone']!='9876543210'
+    assert '...' in row['profile']['email'] and row['profile']['phone']=='......3210'
     assert (await module.get(BASE+'?search=person0',headers=headers())).json()['total']==1
     assert (await module.get(BASE+'?jobId=missing',headers=headers())).json()['total']==0
     assert (await module.get(BASE+'?assessmentStatus=Unassigned',headers=headers())).json()['total']==3

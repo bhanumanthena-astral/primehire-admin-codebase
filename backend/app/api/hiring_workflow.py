@@ -97,12 +97,15 @@ async def save_interview_traits(
 @router.put("/settings")
 async def save(
     payload: Preferences,
-    user=Depends(require_permission("users.manage")),
+    user=Depends(get_current_user),
     db=Depends(database),
 ):
     writable(user)
     if user.role not in {"admin", "super_admin", "hr"}:
         raise HTTPException(403, "Administrator access required")
+    permission = "assessments.manage" if user.role == "hr" else "users.manage"
+    if not user.is_super_admin and permission not in user.permissions:
+        raise HTTPException(403, "Template management permission required")
     return await service.save_preferences(db, user, payload)
 
 
@@ -251,6 +254,8 @@ async def source_change(
 
 
 class Share(BaseModel):
+    subject: str | None = Field(default=None, min_length=1, max_length=500)
+    body: str | None = Field(default=None, min_length=1, max_length=100000)
     reportIds: list[str] = Field(min_length=1, max_length=10)
     recipientUserId: str = Field(min_length=1, max_length=100)
     templateId: str = Field(min_length=1, max_length=80)

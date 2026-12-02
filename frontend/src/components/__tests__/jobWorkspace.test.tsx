@@ -33,6 +33,26 @@ it('searches names and emails across pages, resets selections and retains the fi
  expect(await screen.findByText('Zoe')).toBeVisible();
  expect(screen.getByRole('searchbox')).toHaveValue('');
 });
+it('changes the assessment candidate page size and resets to the first page',async()=>{
+ vi.mocked(recruitmentRequest).mockResolvedValue({items:[{applicationId:'app-a',candidate:{name:'Zoe'},currentStage:'SHORTLISTED'}],total:120} as any);
+ render(<JobAssessmentCandidates job={job} onChooseAssessment={vi.fn()}/>);
+ await screen.findByText('Zoe');
+ fireEvent.click(screen.getByRole('button',{name:'Next page'}));
+ await waitFor(()=>expect(recruitmentRequest).toHaveBeenCalledWith(expect.stringContaining('skip=50&limit=50'),undefined,'GET',expect.any(AbortSignal)));
+ fireEvent.change(screen.getByRole('combobox',{name:'Candidates per page'}),{target:{value:'100'}});
+ await waitFor(()=>expect(recruitmentRequest).toHaveBeenCalledWith(expect.stringContaining('skip=0&limit=100'),undefined,'GET',expect.any(AbortSignal)));
+ expect(screen.getByText(/Page 1 of 2/)).toBeVisible();
+});
+it('downloads the filtered candidate list across API pages',async()=>{
+ const create=vi.fn(()=> 'blob:csv');const revoke=vi.fn();
+ Object.defineProperty(URL,'createObjectURL',{configurable:true,value:create});Object.defineProperty(URL,'revokeObjectURL',{configurable:true,value:revoke});
+ const click=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
+ vi.mocked(recruitmentRequest).mockImplementation(async path=>({items:Array.from({length:path.includes('limit=100')&&!path.includes('skip=100')?100:1},(_,i)=>({applicationId:`app-${i}`,candidate:{name:'Zoe',email:'z***@example.test'},currentStage:'SHORTLISTED'})),total:path.includes('limit=100')?101:1}) as any);
+ render(<JobAssessmentCandidates job={job} onChooseAssessment={vi.fn()}/>);
+ await screen.findByText('Zoe');fireEvent.click(screen.getByRole('button',{name:'Download candidate list'}));
+ await waitFor(()=>expect(vi.mocked(recruitmentRequest).mock.calls.some(([path])=>path.includes('skip=100&limit=100'))).toBe(true));
+ expect(create).toHaveBeenCalledOnce();expect(click).toHaveBeenCalledOnce();expect(revoke).toHaveBeenCalledWith('blob:csv');click.mockRestore();
+});
 beforeEach(()=>{vi.clearAllMocks();vi.mocked(fetchJobDetail).mockResolvedValue({job} as any);vi.mocked(recruitmentRequest).mockResolvedValue({items:[{applicationId:'app-a',candidate:{name:'Zoe'},currentStage:'SHORTLISTED',atsScore:85,assessment:{score:75,status:'completed'}},{applicationId:'app-b',candidate:{name:'Amy'},currentStage:'PARSED',atsScore:65}],total:2});});
 it('keeps resume and scheduling stages under the job and supports exit',async()=>{
  const exit=vi.fn();render(<JobWorkspace jobId="job-a" onBack={exit} onChanged={()=>{}} onDeleted={()=>{}} renderAssessments={j=><p>Assessment scope: {j.jobId}</p>}/>);

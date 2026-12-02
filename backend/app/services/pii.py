@@ -4,26 +4,26 @@ from __future__ import annotations
 
 
 def mask_email(email: str) -> str:
-    """a***@example.com style. Empty stays empty."""
+    """a...@example.com style. Empty stays empty."""
     if not email or "@" not in email:
         return ""
     local, _, domain = email.partition("@")
     if not local or not domain:
         return ""
-    return f"{local[0]}***@{domain}"
+    return f"{local[0]}...@{domain}"
 
 
 def mask_phone(phone: str) -> str:
-    """Keep country/last digits only: +91-XXXXXX1234 style."""
+    """Keep country/last digits only: +91-......1234 style."""
     digits = "".join(c for c in (phone or "") if c.isdigit())
     if not digits:
         return ""
     if len(digits) <= 4:
-        return "XXXX"
+        return "...."
     if len(digits) > 10:
         cc, rest = digits[:-10], digits[-10:]
-        return f"+{cc}-XXXXXX{rest[-4:]}"
-    return f"XXXXXX{digits[-4:]}"
+        return f"+{cc}-......{rest[-4:]}"
+    return f"......{digits[-4:]}"
 
 
 def phone_digits_variants(phone: str) -> list[str]:

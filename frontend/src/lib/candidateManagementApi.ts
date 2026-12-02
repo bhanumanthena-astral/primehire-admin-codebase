@@ -24,6 +24,7 @@ export async function candidateRequest<T>(path='',body?:unknown,method='POST',si
 }
 const utcDate=(value:string|Date)=>new Date(typeof value==='string'&&/^\d{4}-\d\d-\d\dT/.test(value)&&!/(Z|[+-]\d\d:\d\d)$/i.test(value)?value+'Z':value);
 export const candidateTime=(value?:string)=>value&&!Number.isNaN(utcDate(value).getTime())?new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).format(utcDate(value))+' IST':'Not available';
+export const experienceText=(years?:number|null)=>years==null?'Not available':years===0?'0 years':years<1?(Math.round(years*12)<1?'Less than 1 month':`${Math.round(years*12)} month${Math.round(years*12)===1?'':'s'}`):`${years} years`;
 export function inputIST(value:string|Date){const date=utcDate(value);return new Date(date.getTime()+330*60000).toISOString().slice(0,16);}
 export function isoIST(value:string){return new Date(value+':00+05:30').toISOString();}
 export async function downloadCandidateResume(key:string){

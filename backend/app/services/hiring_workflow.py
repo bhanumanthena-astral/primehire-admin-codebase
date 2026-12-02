@@ -1,5 +1,6 @@
 """Persisted hiring templates and versioned round criteria."""
 
+import re
 from html import escape
 from uuid import uuid4
 from fastapi import HTTPException
@@ -24,11 +25,22 @@ DEFAULT_TRAITS = {
 
 
 async def preferences(db, org):
-    return await db.hiring_preferences.find_one({"_id": org}) or {
-        "templates": [],
-        "defaultRejectionId": None,
-        "revision": 0,
+    record = await db.hiring_preferences.find_one({"_id": org}) or {
+        "templates": [], "defaultRejectionId": None, "revision": 0,
     }
+    if not record.get("reportTemplateInitialized") and not any(
+        t["category"] == "report_share" for t in record["templates"]
+    ):
+        ids = {t["id"] for t in record["templates"]}
+        template_id = "hr-report"
+        while template_id in ids:
+            template_id += "-1"
+        record["templates"].append({
+            "id": template_id, "name": "Finalized reports for HR", "category": "report_share",
+            "subject": "Reports for {{candidate_name}} - {{job_title}}",
+            "body": "Hi {{hr_contact}},\n\nPlease review the finalized reports for {{candidate_name}}.\n\n{{report_summary}}",
+        })
+    return record
 
 
 async def save_preferences(db, user, payload):
@@ -50,6 +62,7 @@ async def save_preferences(db, user, payload):
             "templates": templates,
             "defaultRejectionId": payload.defaultRejectionId,
             "revision": current["revision"] + 1,
+            "reportTemplateInitialized": True,
         }
         await db.hiring_preferences.update_one(
             {"_id": user.org_id}, {"$set": record}, upsert=True
@@ -464,7 +477,8 @@ async def queue_share(db, user, key, payload, *, preview_only=False):
         "",
     )
     await application_for(db, recipient_context, key)
-    available = (await shareable(db, user, key))["items"]
+    reports = await shareable(db, user, key)
+    available = reports["items"]
     selected = [item for item in available if item["id"] in payload.reportIds]
     if len(selected) != len(set(payload.reportIds)) or not selected:
         raise HTTPException(422, "Select finalized reports you can access.")
@@ -485,19 +499,31 @@ async def queue_share(db, user, key, payload, *, preview_only=False):
     summary = "\n\n".join(
         item["summary"] + "\n" + base + item["url"] for item in selected
     )
-    subject, html = render(
-        template,
-        {
-            "candidate_name": (await shareable(db, user, key))["candidateName"],
-            "report_summary": summary,
-            "hr_contact": recipient.get("name", "HR"),
-        },
-    )
+    company = await db.organizations.find_one({"orgId": user.org_id}) or {}
+    variables = {
+        "candidate_name": reports["candidateName"], "job_title": reports["jobTitle"],
+        "company": company.get("name", ""), "company_name": company.get("name", ""),
+        "application_reference": key, "report_summary": summary,
+        "round_type": ", ".join(dict.fromkeys(item["round"] for item in selected)),
+        "hr_contact": recipient.get("name", "HR"),
+    }
+    def fill(value):
+        return re.sub(r"\{\{\s*(\w+)\s*\}\}", lambda m: variables.get(m[1], m[0]), value)
+
+    subject = (payload.subject if payload.subject is not None else fill(template["subject"])).strip()
+    body = (payload.body if payload.body is not None else fill(template["body"])).strip()
+    if not subject or not body or "\r" in subject or "\n" in subject:
+        raise HTTPException(422, "Enter a single-line subject and an email body.")
+    if not preview_only and re.search(r"\{\{.*?\}\}", subject + "\n" + body):
+        raise HTTPException(422, "Replace the remaining template variables before sending.")
+    if payload.body is None and summary not in body:
+        body += "\n\n" + summary
+    html = "<div>" + escape(body).replace("\n", "<br>") + "</div>"
     email = recipient.get("email", "")
     if "@" not in email or email.endswith("@placeholder.local"):
         raise HTTPException(422, "The HR recipient needs a valid email address.")
     if preview_only:
-        return {"to": email, "subject": subject, "html": html, "reports": selected}
+        return {"to": email, "subject": subject, "body": body, "html": html, "reports": selected}
     if payload.provider == "gmail":
         from .google_oauth import access_token, GMAIL_SCOPE
 

@@ -14,7 +14,7 @@ import {legacyScreensAllowed} from './lib/deploymentMode';
  */
 
 import React, { useState, useEffect } from 'react';
-import { INITIAL_ASSESSMENTS, INITIAL_CANDIDATES, INITIAL_TEMPLATES } from './mockData';
+import { ARJUN_ASSESSMENT, ARJUN_CANDIDATE, savedMailTemplates } from './mockData';
 import { AssessmentProfile, Candidate, MailTemplate } from './types';
 import Dashboard from './components/Dashboard';
 import AssessmentsAndAssignments from './components/AssessmentsAndAssignments';
@@ -162,17 +162,12 @@ function AdminDashboard() {
       let loaded: AssessmentProfile[] = [];
       if (stored) {
         const parsed = JSON.parse(stored) as AssessmentProfile[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          loaded = parsed.filter(a => a && a.id && a.jobId);
+        if (Array.isArray(parsed)) {
+          loaded = parsed.filter(a => a && a.id && a.jobId && a.id !== ARJUN_ASSESSMENT.id);
         }
       }
-      for (const initAsm of INITIAL_ASSESSMENTS) {
-        if (!loaded.some(a => a.id === initAsm.id)) {
-          loaded.unshift(initAsm);
-        }
-      }
-      return loaded.length > 0 ? loaded : INITIAL_ASSESSMENTS;
-    } catch { return INITIAL_ASSESSMENTS; }
+      return loaded;
+    } catch { return []; }
   });
 
   const [candidates, setCandidates] = useState<Candidate[]>(() => {
@@ -182,27 +177,14 @@ function AdminDashboard() {
       if (stored) {
         const parsed = JSON.parse(stored) as Candidate[];
         if (Array.isArray(parsed)) {
-          loaded = parsed.filter(c => c && c.id && c.assessmentId);
+          loaded = parsed.filter(c => c && c.id && c.assessmentId && c.id !== ARJUN_CANDIDATE.id);
         }
       }
-      for (const initCand of INITIAL_CANDIDATES) {
-        const idx = loaded.findIndex(c => c.id === initCand.id);
-        if (idx === -1) {
-          loaded.unshift(initCand);
-        } else {
-          loaded[idx] = { ...initCand, ...loaded[idx], simulatedReport: initCand.simulatedReport };
-        }
-      }
-      return loaded.length > 0 ? loaded : INITIAL_CANDIDATES;
-    } catch { return INITIAL_CANDIDATES; }
+      return loaded;
+    } catch { return []; }
   });
 
-  const [templates, setTemplates] = useState<MailTemplate[]>(() => {
-    try {
-      const stored = localStorage.getItem('primehire_templates');
-      return stored ? JSON.parse(stored) : INITIAL_TEMPLATES;
-    } catch { return INITIAL_TEMPLATES; }
-  });
+  const [templates, setTemplates] = useState<MailTemplate[]>(() => savedMailTemplates(user?.orgId));
 
   const handleSetAssessments = (newAsms: AssessmentProfile[] | ((prev: AssessmentProfile[]) => AssessmentProfile[])) => {
     setAssessments(prev => {
@@ -223,7 +205,7 @@ function AdminDashboard() {
   const handleSetTemplates = (newTemplates: MailTemplate[] | ((prev: MailTemplate[]) => MailTemplate[])) => {
     setTemplates(prev => {
       const next = typeof newTemplates === 'function' ? newTemplates(prev) : newTemplates;
-      localStorage.setItem('primehire_templates', JSON.stringify(next));
+      localStorage.setItem(`primehire_templates:${user?.orgId}`, JSON.stringify(next));
       return next;
     });
   };
@@ -247,23 +229,8 @@ function AdminDashboard() {
       try {
         const [asms, cands] = await Promise.all([fetchAssessments(), fetchCandidates()]);
         if (cancelled) return;
-        const mergedAsms = [...asms];
-        for (const initAsm of INITIAL_ASSESSMENTS) {
-          if (!mergedAsms.some(a => a.id === initAsm.id)) {
-            mergedAsms.unshift(initAsm);
-          }
-        }
-        const mergedCands = [...cands];
-        for (const initCand of INITIAL_CANDIDATES) {
-          const idx = mergedCands.findIndex(c => c.id === initCand.id);
-          if (idx === -1) {
-            mergedCands.unshift(initCand);
-          } else {
-            mergedCands[idx] = { ...initCand, ...mergedCands[idx], simulatedReport: initCand.simulatedReport };
-          }
-        }
-        handleSetAssessments(mergedAsms);
-        handleSetCandidates(mergedCands);
+        handleSetAssessments(asms.filter(a => a.id !== ARJUN_ASSESSMENT.id));
+        handleSetCandidates(cands.filter(c => c.id !== ARJUN_CANDIDATE.id));
         setApiDown(false);
         setAccessDenied(false);
         console.info(`[DataSource] assessments: mongodb (${asms.length})`);
@@ -331,9 +298,9 @@ function AdminDashboard() {
   const handleSaveMailTemplate = (updated: MailTemplate) => {
     const exists = templates.some(t => t.id === updated.id);
     if (exists) {
-      setTemplates(templates.map(t => t.id === updated.id ? updated : t));
+      handleSetTemplates(templates.map(t => t.id === updated.id ? updated : t));
     } else {
-      setTemplates([...templates, updated]);
+      handleSetTemplates([...templates, updated]);
     }
   };
 
@@ -639,6 +606,7 @@ function AdminDashboard() {
             <MailTemplates
               templates={templates}
               onSaveTemplate={handleSaveMailTemplate}
+              onDeleteTemplate={id => handleSetTemplates(templates.filter(t => t.id !== id))}
             />
           )}
           {activeTab === 'users' && <UsersManagementPage />}
@@ -706,9 +674,9 @@ function RoleWorkspace() {
   if(user?.role==='leadership')return <LeadershipDashboard/>;
   if(user&&(location.pathname.startsWith('/reports/')||(reviewer&&location.pathname==='/reports')))return <main className="min-h-screen w-full space-y-5 bg-background p-4 sm:p-6"><Button variant="outline" onClick={()=>navigate('/')}>Back to workspace</Button><ReportsWorkspace/></main>;
   if(reviewer&&portalsEnabled===null)return <main className="flex min-h-screen items-center justify-center bg-background"><LoadingState compact label="Opening your workspace…" className="max-w-sm"/></main>;
-  if(user?.role==='hr'&&hrJobs)return <AdminDashboard/>;
+  if(user?.role==='hr'&&hrJobs)return <AdminDashboard key={user?.orgId}/>;
   if (reviewer&&portalsEnabled&&user) return <RecruitmentWorkspace standalone onOpenJobs={user.role==='hr'&&hasJobAccess(user,'view')?()=>setHrJobs(true):undefined} />;
   if(user&&['technical_interviewer','managerial_interviewer'].includes(user.role))return <main className="min-h-screen bg-background p-8"><h1 className="text-xl font-bold">Interviewer workspace</h1><p className="mt-4">Recruitment portals are not enabled on this backend.</p><div className="mt-5"><ProfileLink/></div><Button className="mt-6" onClick={logout}>Sign out</Button></main>;
   if (user && ['hr','recruiter','viewer'].includes(user.role) && !hasJobAccess(user,'view')) return <main className="min-h-screen flex items-center justify-center bg-background p-8"><section className="max-w-md rounded-2xl border border-border bg-card p-8"><h1 className="text-xl font-bold">Your account is ready</h1><p className="mt-3 text-sm text-muted-foreground">Your administrator has not granted Jobs access. Contact them to update your permissions.</p><div className="mt-5"><ProfileLink/></div><Button variant="ghost" className="mt-6 underline" onClick={logout}>Sign out</Button></section></main>;
-  return <AdminDashboard />;
+  return <AdminDashboard key={user?.orgId}/>;
 }

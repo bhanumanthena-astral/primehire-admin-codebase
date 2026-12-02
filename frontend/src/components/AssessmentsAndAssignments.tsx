@@ -633,7 +633,8 @@ export default function AssessmentsAndAssignments({
           return;
         }
         if (formRoundType === 'BASIC' && !formQuestions[i].criteria?.trim()) {
-          toast.error(`Question #${i + 1} (BASIC) requires grading Criteria/Rubric.`);
+          setFormErrors([{field:`questions.${i}.criteria`,reason:'Enter grading criteria before previewing.'}]);
+          document.querySelector<HTMLTextAreaElement>(`[aria-label="Question ${i + 1} grading criteria"]`)?.focus();
           return;
         }
       }
@@ -2107,12 +2108,6 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                   <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Dynamic Question Formulation
                   </span>
-                  <Button variant="ghost"
-                    onClick={handleAddQuestion}
-                    className="text-xs font-semibold text-muted-foreground hover:text-foreground hover:underline flex items-center gap-1 transition cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Add Question Card
-                  </Button>
                 </div>
 
                 <div className="space-y-4">
@@ -2220,10 +2215,12 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                             placeholder="Detail parameters such as Empathy, Problem Identification, Tone control, and Resolution cadence..."
                             rows={2}
                             aria-label={`Question ${idx+1} grading criteria`}
+                            aria-invalid={formErrors.some(error=>error.field===`questions.${idx}.criteria`)}
                             value={q.criteria || ''}
-                            onChange={(e) => handleUpdateQuestion(idx, { criteria: e.target.value })}
+                            onChange={(e) => { handleUpdateQuestion(idx, { criteria: e.target.value }); setFormErrors(errors=>errors.filter(error=>error.field!==`questions.${idx}.criteria`)); }}
                             className="text-xs bg-card"
                           />
+                          {formErrors.some(error=>error.field===`questions.${idx}.criteria`)&&<p role="alert" className="text-xs text-destructive">Enter grading criteria for question {idx+1} before previewing.</p>}
                         </div>
                       )}
 
@@ -2290,6 +2287,16 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                       )}
                     </div>
                   ))}
+                  <Button variant="outline" onClick={handleAddQuestion} className="w-full gap-1">
+                    <Plus className="h-4 w-4" /> Add Question Card
+                  </Button>
+                  <Button onClick={handleCreateAssessmentSubmit}
+                    disabled={isSavingAssessment || (formRoundType !== 'HR' && totalWeightageSum !== 100)}
+                    className="w-full">
+                    {isSavingAssessment ? 'Saving…' : managed
+                      ? (editingAssessmentId ? 'Save changes' : 'Preview assessment draft')
+                      : (currentView === 'EDIT' ? 'Save Changes' : 'Create Assessment Profile')}
+                  </Button>
                 </div>
               </div>
             </div>
@@ -2356,26 +2363,6 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                 </div>}
 
                 <div className="space-y-2">
-                  <Button variant="ghost"
-                    onClick={handleCreateAssessmentSubmit}
-                    disabled={isSavingAssessment || (formRoundType !== 'HR' && totalWeightageSum !== 100)}
-                    className={`w-full py-2.5 rounded text-xs font-semibold text-center text-primary-foreground transition flex items-center justify-center gap-2 ${
-                      isSavingAssessment
-                        ? 'bg-gradient-primary opacity-70 cursor-wait'
-                        : formRoundType === 'HR' || totalWeightageSum === 100
-                          ? 'bg-gradient-primary hover:shadow-[var(--shadow-glow)] hover:-translate-y-0.5 cursor-pointer shadow-xs'
-                          : 'bg-muted text-muted-foreground cursor-not-allowed'
-                    }`}
-                  >
-                    {isSavingAssessment ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        {currentView === 'EDIT' ? 'Saving Changes...' : 'Creating Assessment...'}
-                      </>
-                    ) : (
-                      managed ? (editingAssessmentId ? 'Save changes' : 'Preview assessment draft') : (currentView === 'EDIT' ? 'Save Changes' : 'Create Assessment Profile')
-                    )}
-                  </Button>
                   <Button variant="ghost"
                     onClick={() => {
                       setCurrentView('LIST');

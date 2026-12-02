@@ -1,8 +1,8 @@
 import {publicFetch} from '@/src/lib/requestFeedback';
-import {Input} from '@/components/ui/input';
 import React, {useEffect, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {PAButton} from '../components/ui/primitives';
+import {PasswordInput} from '../components/PasswordInput';
 
 export function AcceptInvitePage() {
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token') || new URLSearchParams(window.location.search).get('token') || '');
@@ -34,8 +34,8 @@ export function AcceptInvitePage() {
       <h1 className="text-2xl font-bold">{done ? 'Your account is ready' : 'Create your password'}</h1>
       {done ? <><p>Your password has been created. Sign in with your invited email address.</p><Link to="/login">Go to sign in</Link></> : !token ? <><p>This invitation is missing. Ask your administrator for a new invitation link.</p><Link to="/login">Go to sign in</Link></> : <form onSubmit={submit} className="space-y-4">
         <p>Your invitation identifies your account. Choose your own password to activate it.</p>
-        <label className="block">New password<Input aria-label="New password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} className="ehr-input w-full p-3" /></label>
-        <label className="block">Confirm password<Input aria-label="Confirm password" type="password" autoComplete="new-password" required value={confirm} onChange={e => setConfirm(e.target.value)} className="ehr-input w-full p-3" /></label>
+        <label className="block">New password<PasswordInput aria-label="New password" autoComplete="new-password" required minLength={12} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} className="ehr-input p-3" /></label>
+        <label className="block">Confirm password<PasswordInput aria-label="Confirm password" autoComplete="new-password" required value={confirm} onChange={e => setConfirm(e.target.value)} className="ehr-input p-3" /></label>
         <p className="text-sm text-muted-foreground">At least 12 characters. Avoid common passwords; a unique passphrase works well.</p>
         {error && <p role="alert">{error}</p>}
         <PAButton type="submit" disabled={busy}>{busy ? 'Creating password…' : 'Create password'}</PAButton>

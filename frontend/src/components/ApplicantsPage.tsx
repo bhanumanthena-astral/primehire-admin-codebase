@@ -1,3 +1,4 @@
+import {useAuth} from '../lib/authContext';
 import { savedMailTemplates } from '../mockData';
 import { AssessmentMailPicker } from './AssessmentMailPicker';
 import {Button} from '@/components/ui/button';
@@ -44,7 +45,7 @@ function assessmentLabel(state: string): string {
  * Nothing PII is written to localStorage or URLs (memory state only).
  */
 export default function ApplicantsPage({ onOpen }: { onOpen: (id: string) => void }) {
-  const templates = savedMailTemplates();
+  const templates = savedMailTemplates(useAuth().user?.orgId);
   const [templateId, setTemplateId] = useState('');
   const template = templates.find(item => item.id === templateId);
   const [items, setItems] = useState<Applicant[]>([]);

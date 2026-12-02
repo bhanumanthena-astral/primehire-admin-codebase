@@ -548,6 +548,10 @@ async def test_manual_link_sync_repeats_until_report_ready_and_preserves_zero(cl
 
 def test_selected_invitation_preserves_credentials_and_escapes_text():
     from app.services.email_send import render_assessment_invite
+    contact = render_assessment_invite(candidate_name="Candidate", password=None, link="https://example.test/start", job_title="Role", window_text="Soon", contact_email="recruiter@example.test")
+    assert 'mailto:recruiter@example.test' in contact["html"]
+    custom_contact = render_assessment_invite(candidate_name="Candidate", password=None, link="https://example.test/start", job_title="Role", window_text="Soon", template={"subject":"Invitation","body":"Assessment details"}, contact_email="recruiter@example.test")
+    assert 'mailto:recruiter@example.test' in custom_contact["html"]
     result = render_assessment_invite(candidate_name="A&B", password="p<123", link="https://example.test/start",
         job_title="Engineer", window_text="", template={"subject": "Welcome {{candidate_name}}",
         "body": "Hello {{candidate_name}}"})
