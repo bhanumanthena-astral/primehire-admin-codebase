@@ -546,6 +546,14 @@ async def test_manual_link_sync_repeats_until_report_ready_and_preserves_zero(cl
     assert await enqueue_sync_sweep(mock_db) == 0
     assert CALLS['zepto']==0
 
+def test_selected_invitation_formats_assessment_window_in_ist():
+    from app.services.email_send import render_assessment_invite
+    result = render_assessment_invite(candidate_name="Candidate", password=None, link="https://example.test/start",
+        job_title="Trainer", window_text="", template={"subject": "Invitation", "body": "Between {{start_time}} and {{end_time}}"},
+        context={"start_time": "2026-12-02T12:30:00Z", "end_time": "2026-12-02T13:00:00+00:00"})
+    assert "Between 02 Dec 2026, 06:00 PM IST and 02 Dec 2026, 06:30 PM IST" in result['html']
+
+
 def test_selected_invitation_preserves_credentials_and_escapes_text():
     from app.services.email_send import render_assessment_invite
     contact = render_assessment_invite(candidate_name="Candidate", password=None, link="https://example.test/start", job_title="Role", window_text="Soon", contact_email="recruiter@example.test")

@@ -18,6 +18,7 @@ import re
 from html import escape
 from typing import Any
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -67,6 +68,13 @@ def render_assessment_invite(
     if template:
         values = {**(context or {}), "candidate_name": candidate_name, "job_title": job_title,
                   "company": company_name, "link": link, "password": password}
+        for key in ("start_time", "end_time"):
+            value = values.get(key)
+            if value:
+                stamp = datetime.fromisoformat(value.replace('Z', '+00:00')) if isinstance(value, str) else value
+                if stamp.tzinfo is None:
+                    stamp = stamp.replace(tzinfo=timezone.utc)
+                values[key] = stamp.astimezone(ZoneInfo('Asia/Kolkata')).strftime('%d %b %Y, %I:%M %p IST')
         def fill(text, fields):
             return re.sub(r"{{(\w+)}}", lambda match: str(fields.get(match[1]) or ""), text)
         body = template["body"]

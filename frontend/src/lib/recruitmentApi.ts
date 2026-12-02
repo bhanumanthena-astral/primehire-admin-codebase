@@ -27,7 +27,7 @@ export type Application = {
   jobId: string;
   currentStage: string;
   createdAt: string;
-  assessment?: { score?: number; status?: string; completedAt?: string; sentAt?: string; windowEnd?: string; reportAvailable?: boolean; link?: string; password?: string; passwordUnavailable?: boolean; error?: string };
+  assessment?: { score?: number; status?: string; completedAt?: string; sentAt?: string; windowStart?: string; windowEnd?: string; reportAvailable?: boolean; link?: string; password?: string; passwordUnavailable?: boolean; error?: string };
   candidate: Person;
   jobTitle?: string;
   activeInterview?: Booking | null;

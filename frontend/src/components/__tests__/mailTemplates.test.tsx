@@ -3,6 +3,15 @@ import {fireEvent, render, screen} from '@testing-library/react';
 import {it, expect, vi} from 'vitest';
 import MailTemplates from '../MailTemplates';
 import type {MailTemplate} from '../../types';
+import {AssessmentMailPicker} from '../AssessmentMailPicker';
+
+it('previews both assessment window times in IST', () => {
+  render(<AssessmentMailPicker templates={[{id:'invite', name:'Invite', subject:'Invitation', body:'Between {{start_time}} and {{end_time}}'} as MailTemplate]}
+    value="invite" onChange={()=>{}} fields={{start_time:'2026-12-02T12:30:00Z',end_time:'2026-12-02T13:00:00+00:00'}}/>);
+  const preview=screen.getByRole('region', {name:'Template preview'});
+  expect(preview).toHaveTextContent('2 Dec 2026, 6:00 pm IST');
+  expect(preview).toHaveTextContent('2 Dec 2026, 6:30 pm IST');
+});
 
 vi.mock('../HiringTemplateSettings', () => ({HiringTemplateSettings: () => null}));
 

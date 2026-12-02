@@ -225,7 +225,7 @@ def project_application(app, fields):
         assessment = app.get("assessment") or {}
         result["assessment"] = {
             k: assessment[k]
-            for k in ["score", "status", "completedAt", "sentAt", "windowEnd"]
+            for k in ["score", "status", "completedAt", "sentAt", "windowStart", "windowEnd"]
             if k in assessment
         }
         result["assessment"]["status"] = assessment.get("status") or assessment.get("state") or "Not invited"
