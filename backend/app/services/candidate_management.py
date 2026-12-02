@@ -180,6 +180,7 @@ def share_token(assignment_id):
 async def create_provider_link(row, assessment):
     """One POST only: an ambiguous result must be reconciled, never blindly retried."""
     from .assessment_management import provider_connection
+    from .interview_window import interview_window
     from .primehire_api import parse_interview_record, UpstreamError
     from urllib.parse import urlsplit
     try: base, headers=provider_connection()
@@ -188,7 +189,7 @@ async def create_provider_link(row, assessment):
         async with httpx.AsyncClient(timeout=45) as client:
             response=await client.post(base+'/interview',headers=headers,json={'job_id':row['assessmentId'],
                 'round_type':assessment.get('roundType') or 'TECHNICAL','candidates':[{'candidate_id':row['candidateId'],
-                'start_time':utc(row['startDate']).isoformat(),'end_time':utc(row['endDate']).isoformat()}]})
+                **interview_window(row['startDate'], row['endDate'])}]})
     except (httpx.TimeoutException,httpx.TransportError):
         raise HTTPException(504,'Provider outcome is uncertain. Reconcile before retrying to avoid duplicate interviews') from None
     if response.status_code>=500 or response.status_code==409:

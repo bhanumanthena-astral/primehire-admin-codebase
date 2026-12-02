@@ -14,6 +14,25 @@ from tests.test_recruitment import client,headers
 BASE='/api/candidate-management'
 
 
+@pytest.mark.parametrize('minutes,status', [(-1,403),(0,200),(3,200),(29,200),(30,410),(31,410)])
+async def test_half_hour_window_access_boundaries(module, db, monkeypatch, minutes, status):
+    from datetime import datetime, timezone
+    from app.api import candidate_access
+    from app.services.candidate_link_crypto import encrypt_link
+    start = datetime(2027, 1, 1, 12, 30, tzinfo=timezone.utc)  # 18:00 IST
+    end = start + timedelta(minutes=30)
+    key = 'ASGN-' + 'a'*32
+    await db['assessments'].update_one({'jobId':'ASSESS-one'}, {'$set':{
+        'windowStart':start-timedelta(days=1), 'windowEnd':end+timedelta(days=1)}})
+    await db['candidate_assignments'].insert_one({'assignmentId':key, 'orgId':'default',
+        'candidateId':'person0', 'assessmentId':'ASSESS-one', 'status':'Generated',
+        'startDate':start, 'endDate':end,
+        'providerLinkEncrypted':encrypt_link('https://assessment.example.test/session')})
+    monkeypatch.setattr(candidate_access, 'now', lambda: start+timedelta(minutes=minutes))
+    response = await module.post('/api/candidate-access', json={'token':service.share_token(key)})
+    assert response.status_code == status, response.text
+
+
 @pytest.fixture
 async def module(client,db,monkeypatch):
     monkeypatch.setattr(settings,'mongodb_database','primehire_admin_v2')

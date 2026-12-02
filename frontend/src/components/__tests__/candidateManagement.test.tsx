@@ -41,6 +41,11 @@ it('paginates without a mount-time search debounce resetting the page',async()=>
 });
 
 it('represents IST assignment input as an explicit UTC instant',()=>{
+  const start=isoIST('2027-01-01T18:00'),end=isoIST('2027-01-01T18:30');
+  expect(start).toBe('2027-01-01T12:30:00.000Z');
+  expect(end).toBe('2027-01-01T13:00:00.000Z');
+  expect(Date.parse(end)-Date.parse(start)).toBe(30*60*1000);
+  expect(Date.parse(end)-Date.parse(isoIST('2027-01-01T18:03'))).toBe(27*60*1000);
   expect(isoIST('2027-01-01T10:00')).toBe('2027-01-01T04:30:00.000Z');expect(inputIST('2027-01-01T04:30:00Z')).toBe('2027-01-01T10:00');
   expect(inputIST('2027-01-01T04:30:00')).toBe('2027-01-01T10:00');
 });

@@ -106,10 +106,11 @@ async def create_interview(
 ) -> dict[str, Any]:
     """POST /interview. Returns parsed record or raises (never fabricates)."""
     from .assessment_management import provider_connection
+    from .interview_window import interview_window
     base, headers = provider_connection()
     payload = {"job_id": job_id, "round_type": round_type,
                "candidates": [{"candidate_id": candidate_id,
-                               "start_time": start_time, "end_time": end_time}]}
+                               **interview_window(start_time, end_time)}]}
     last_error = "create failed"
     for attempt in range(3):
         try:
