@@ -5,6 +5,7 @@ import {Modal} from './ui/Modal';
 import { jobLocalInput, jobUtcInput, jobDate, setJobTimezone } from '../lib/jobTimezone';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  addJobDepartment,
   checkDuplicate,
   createJob,
   downloadJdTemplate,
@@ -145,7 +146,7 @@ function validate(draft: Draft, rules?: JobRules | null): Record<string, string>
   else if (badChar.test(draft.title)) errors.title = 'Job Title has disallowed characters (allowed: letters, digits, spaces, - / & .).';
   if (!draft.department.trim()) errors.department = 'Department is required.';
   else if (depts.length > 0 && !depts.some((d) => d.toLowerCase() === draft.department.trim().toLowerCase())) {
-    errors.department = 'Department must be from the predefined list.';
+    errors.department = 'Choose an available department.';
   }
   const min = draft.minExperience.trim() === '' ? NaN : Number(draft.minExperience);
   const max = draft.maxExperience.trim() === '' ? NaN : Number(draft.maxExperience);
@@ -234,6 +235,10 @@ export default function CreateJobForm({
   const [jdResult, setJdResult] = useState<string | null>(null);
   const [jdWarnings, setJdWarnings] = useState<string[]>([]);
   const [rules, setRules] = useState<JobRules | null>(null);
+  const [showCustomDepartment, setShowCustomDepartment] = useState(false);
+  const [customDepartment, setCustomDepartment] = useState('');
+  const [departmentError, setDepartmentError] = useState('');
+  const [savingDepartment, setSavingDepartment] = useState(false);
   const [jdTemplateVersion, setJdTemplateVersion] = useState<string | null>(null);
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
   // AI document-ingestion review state (document mode only; never persisted).
@@ -558,7 +563,11 @@ export default function CreateJobForm({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (submitting || checkingDup || created) return;
+    if (submitting || checkingDup || savingDepartment || created) return;
+    if (showCustomDepartment) {
+      setDepartmentError('Add the new department before creating the job.');
+      return;
+    }
     const errors = validate(draft, rules);
     setSubmitErrors(errors);
     setTouched(Object.fromEntries(Object.keys(draft).map((k) => [k, true])));
@@ -584,6 +593,26 @@ export default function CreateJobForm({
       }
     }
     await doCreate();
+  }
+
+  async function saveDepartment() {
+    if (savingDepartment || customDepartment.trim().length < 2) return;
+    setDepartmentError('');
+    setSavingDepartment(true);
+    try {
+      const { department } = await addJobDepartment(customDepartment.trim());
+      setRules((current) => current && {
+        ...current,
+        departments: [...new Set([...current.departments, department])],
+      });
+      set('department', department);
+      setCustomDepartment('');
+      setShowCustomDepartment(false);
+    } catch (e) {
+      setDepartmentError(e instanceof Error ? e.message : 'Could not add the department.');
+    } finally {
+      setSavingDepartment(false);
+    }
   }
 
   async function onDownloadTemplate() {
@@ -833,18 +862,48 @@ export default function CreateJobForm({
               <Input value={draft.title} onChange={(e) => set('title', e.target.value)}
                 placeholder="Senior Backend Engineer" className="ehr-input px-3 py-2 text-[0.84375rem]" aria-label="Job Title" />
             </Field>
-            <Field label="Department" required error={err('department')} badge={aiBadgeFor('department')} aiNote={aiNoteFor('department')}>
+            <div className="space-y-2">
+            <Field label="Department" required error={showCustomDepartment ? undefined : err('department')} badge={aiBadgeFor('department')} aiNote={aiNoteFor('department')}>
               {rules && rules.departments.length > 0 ? (
-                <AppSelect value={draft.department} onValueChange={(e) => set('department', e)}
+                <AppSelect value={showCustomDepartment ? '__other__' : draft.department}
+                  disabled={savingDepartment}
+                  onValueChange={(value) => {
+                    setShowCustomDepartment(value === '__other__');
+                    setDepartmentError('');
+                    set('department', value === '__other__' ? '' : value);
+                  }}
                   className="ehr-input px-3 py-2 text-[0.84375rem]" aria-label="Department">
                   <option value="">Select department</option>
                   {rules.departments.map((d) => <option key={d} value={d}>{d}</option>)}
+                  {rules.canAddDepartment && <option value="__other__">Other</option>}
                 </AppSelect>
               ) : (
                 <Input value={draft.department} onChange={(e) => set('department', e.target.value)}
                   placeholder="Engineering" className="ehr-input px-3 py-2 text-[0.84375rem]" aria-label="Department" />
               )}
             </Field>
+            {showCustomDepartment && (
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <Field label="New department name" error={departmentError || err('department')}>
+                    <Input aria-label="New department name" value={customDepartment} maxLength={100} disabled={savingDepartment}
+                      onChange={(e) => { setCustomDepartment(e.target.value); setDepartmentError(''); }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void saveDepartment();
+                        }
+                      }}
+                      className="ehr-input px-3 py-2 text-[0.84375rem]" />
+                  </Field>
+                </div>
+                <Button type="button" variant="outline" className="mt-5" onClick={() => void saveDepartment()}
+                  disabled={savingDepartment || customDepartment.trim().length < 2}>
+                  {savingDepartment ? 'Adding…' : 'Add department'}
+                </Button>
+              </div>
+            )}
+            </div>
             <Field label="Minimum Experience (years)" required error={err('minExperience')} hint="Whole months only, e.g. 2.5 = 2y 6m (2.55 not allowed)" badge={aiBadgeFor('minExperience')} aiNote={aiNoteFor('minExperience')}>
               <Input value={draft.minExperience} onChange={(e) => set('minExperience', e.target.value)}
                 placeholder="2" inputMode="decimal" className="ehr-input px-3 py-2 text-[0.84375rem]" aria-label="Minimum Experience" />
@@ -960,7 +1019,7 @@ export default function CreateJobForm({
 
         <div className="flex items-center justify-end gap-2">
           <PAButton variant="secondary" type="button" onClick={onBack}>Cancel</PAButton>
-          <PAButton type="submit" disabled={submitting || checkingDup}>
+          <PAButton type="submit" disabled={submitting || checkingDup || savingDepartment}>
             {submitting ? 'Creating…' : checkingDup ? 'Checking…' : 'Create job'}
           </PAButton>
         </div>

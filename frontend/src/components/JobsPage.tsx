@@ -8,7 +8,7 @@ import {JobAccessModal} from './JobAccessControls';
 import {Modal} from './ui/Modal';
 import {hasJobAccess,isJobAdmin} from '../lib/jobAccess';
 import { jobLocalInput, jobUtcInput, jobDate, setJobTimezone, jobDateBoundary } from '../lib/jobTimezone';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   archiveJob,
   setJobLifecycle,
@@ -29,11 +29,13 @@ import { EmptyNote, SectionHeader, PAButton } from './ui/primitives';
 import { LifecycleBadge, jobActionsFor } from './JobLifecycle';
 import { openCountsByAssignee, ownerDisplayName, resolveOwner } from './assignees';
 import { cn } from '@/lib/utils';
-import CreateJobForm from './CreateJobForm';
-import JobDetailsPage from './JobDetailsPage';
-import {JobWorkspace} from './JobWorkspace';
 import OwnersDirectory from './OwnersDirectory';
-import { JdEditor } from './JdEditor';
+import {LoadingState} from './ui/LoadingState';
+
+const CreateJobForm = lazy(() => import('./CreateJobForm'));
+const JdEditor = lazy(() => import('./JdEditor').then(module => ({ default: module.JdEditor })));
+
+const JobWorkspace = lazy(() => import('./JobWorkspace').then(module => ({ default: module.JobWorkspace })));
 
 const PAGE_SIZE = 20;
 const MANAGING_ROLES = new Set(['super_admin', 'admin', 'hr', 'recruiter']);
@@ -215,7 +217,8 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
     setError(null);
     try {
       const pageData = await fetchJobsPage(query);
-      const appCounts = pageData.items.length ? await fetchApplicationCounts(pageData.items.map(j => j.jobId)) : {};
+      const missingCounts = pageData.items.filter(job => job.pipeline?.resumesUploaded == null);
+      const appCounts = missingCounts.length ? await fetchApplicationCounts(missingCounts.map(job => job.jobId)) : {};
       setJobs(pageData.items);
       setTotal(pageData.total);
       setCounts(appCounts);
@@ -323,39 +326,43 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
 
   if (mode === 'create') {
     return (
-      <CreateJobForm
-        onCreated={(job) => {
-          setSelectedJobId(job.jobId);setMode('details');
-          void load();
-        }}
-        onExit={() => {
-          setMode('list');
-          void load();
-        }}
-      />
+      <Suspense fallback={<LoadingState label="Opening job form…"/>}>
+        <CreateJobForm
+          onCreated={(job) => {
+            setSelectedJobId(job.jobId);setMode('details');
+            void load();
+          }}
+          onExit={() => {
+            setMode('list');
+            void load();
+          }}
+        />
+      </Suspense>
     );
   }
 
   if (mode === 'details' && selectedJobId) {
     return (
-      <JobWorkspace
-        jobId={selectedJobId}
-        renderAssessments={renderAssessments}
-        onBack={() => {
-          setMode('list');
-          setSelectedJobId(null);
-          void load();
-        }}
-        onChanged={(updated) => {
-          setJobs((prev) => prev.map((j) => (j.jobId === updated.jobId ? { ...updated, pipeline: updated.pipeline ?? j.pipeline } : j)));
-        }}
-        onDeleted={(jobId) => {
-          setJobs((prev) => prev.filter((j) => j.jobId !== jobId));
-          setTotal((t) => Math.max(0, t - 1));
-          setMode('list');
-          setSelectedJobId(null);
-        }}
-      />
+      <Suspense fallback={<LoadingState label="Opening job workspace…"/>}>
+        <JobWorkspace
+          jobId={selectedJobId}
+          renderAssessments={renderAssessments}
+          onBack={() => {
+            setMode('list');
+            setSelectedJobId(null);
+            void load();
+          }}
+          onChanged={(updated) => {
+            setJobs((prev) => prev.map((j) => (j.jobId === updated.jobId ? { ...updated, pipeline: updated.pipeline ?? j.pipeline } : j)));
+          }}
+          onDeleted={(jobId) => {
+            setJobs((prev) => prev.filter((j) => j.jobId !== jobId));
+            setTotal((t) => Math.max(0, t - 1));
+            setMode('list');
+            setSelectedJobId(null);
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -695,7 +702,9 @@ export function EditJobModal({
         </label>
         <label className="flex flex-col gap-1 text-[0.75rem] font-bold">
           Job description
-          <JdEditor value={jd} onChange={setJd} />
+          <Suspense fallback={<Skeleton className="h-32"/>}>
+            <JdEditor value={jd} onChange={setJd} />
+          </Suspense>
         </label>
         <label className="flex flex-col gap-1 text-[0.75rem] font-bold">
           Assignee email

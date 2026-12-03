@@ -56,6 +56,60 @@ def test_docx_tables_headers_and_text_boxes_preserve_skill_text():
     assert {'FastAPI','PostgreSQL','Python','Docker','Redis','Kafka'}<=set(deterministic_parse(extract_text(data.getvalue(),'docx'))['skills'])
 
 
+@pytest.mark.parametrize("kind", ["pdf", "docx"])
+def test_resume_contacts_survive_link_and_header_extraction(kind):
+    from app.services._resume_intake_worker import parse_document
+
+    if kind == "pdf":
+        import pymupdf
+
+        with pymupdf.open() as doc:
+            page = doc.new_page()
+            page.insert_text((50, 50), "Full Name: Meera Rao | Email me")
+            page.insert_text((50, 70), "+91 98765 43210")
+            page.insert_link({
+                "kind": pymupdf.LINK_URI,
+                "from": pymupdf.Rect(170, 35, 230, 53),
+                "uri": "mailto:meera%2Bjobs@example.test?subject=Resume",
+            })
+            data = doc.tobytes()
+    else:
+        from docx import Document
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+        from docx.opc.constants import RELATIONSHIP_TYPE
+
+        doc = Document()
+        header = doc.sections[0].header.paragraphs[0]
+        header.text = "Meera Rao | Backend Engineer"
+        relation = header.part.relate_to(
+            "mailto:meera%2Bjobs@example.test?subject=Resume",
+            RELATIONSHIP_TYPE.HYPERLINK, is_external=True,
+        )
+        hyperlink = OxmlElement("w:hyperlink")
+        hyperlink.set(qn("r:id"), relation)
+        header._p.append(hyperlink)
+        doc.add_paragraph("Mobile: +91\u00a098765-43210")
+        doc.add_paragraph("Technical Skills")
+        doc.add_paragraph("Python, SQL")
+        output = io.BytesIO()
+        doc.save(output)
+        data = output.getvalue()
+
+    for profile in (deterministic_parse(extract_text(data, kind)), parse_document(data, kind, {})["profile"]):
+        assert profile["name"] == "Meera Rao"
+        assert profile["email"] == "meera+jobs@example.test"
+        assert profile["phone"] == "+919876543210"
+
+
+def test_contact_parser_skips_role_and_does_not_extract_a_phone_from_a_long_identifier():
+    parsed = deterministic_parse(
+        "Curriculum Vitae\nBackend Engineer\nélodie D’Arcy • Contact\nReference ID 12398765432109"
+    )
+    assert parsed["name"] == "élodie D’Arcy"
+    assert parsed["phone"] == ""
+
+
 def test_isolated_parser_keeps_skills_instead_of_silently_dropping_an_over_limit_list():
     from app.services.skill_taxonomy import SKILLS
     data=document(['Synthetic Engineer','test@example.test','Technical Skills',', '.join(SKILLS)])

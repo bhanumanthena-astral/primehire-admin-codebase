@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import io
 import re
-import zipfile
+from urllib.parse import unquote
+
+from .resume_intake_fields import HEADERS
 
 from .skill_taxonomy import (
     ALIASES,
@@ -26,7 +28,21 @@ __all__ = ["SKILLS", "LANGUAGES", "ALIASES", "TAXONOMY_VERSION", "PARSER_VERSION
     "skill_hit", "find_skills", "extract_text", "deterministic_parse"]
 
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-_PHONE_RE = re.compile(r"(?:\+?91[\s\-]?)?[6-9]\d{9}")
+_PHONE_GROUP = r"[ \t\u00a0\u2000-\u200a\u202f().\u2010\u2011-]{0,8}"
+_PHONE_RE = re.compile(
+    rf"(?<![\w+])(?:\+?91{_PHONE_GROUP})?\(?[6-9](?:{_PHONE_GROUP}[0-9]){{9}}(?!\w)"
+)
+_PHONE_CONTACT_RE = re.compile(
+    rf"(?im)(?:\b(?:phone(?: number)?|mobile(?: number)?|contact number|tel(?:ephone)?)\s*:\s*"
+    rf"(?P<labeled>\+?\(?[0-9](?:{_PHONE_GROUP}[0-9]){{6,14}})|"
+    rf"(?<!\w)(?P<international>\+{_PHONE_GROUP}[1-9](?:{_PHONE_GROUP}[0-9]){{6,14}}))(?!\w)"
+)
+_NAME_LABEL = re.compile(r"^(?:candidate name|full name|name)\s*:\s*", re.I)
+_NAME_NOISE = re.compile(
+    r"\b(?:engineer|developer|manager|consultant|architect|analyst|designer|scientist|"
+    r"specialist|student|intern|resume|portfolio|linkedin|github|email|phone|mobile|"
+    r"contact|profile|university|college|institute)\b", re.I,
+)
 _EXP_RE = re.compile(r"(\d+(?:\.\d+)?)\s*\+?\s*years?(?:\s+of)?\s+experience", re.IGNORECASE)
 _EXP_ALT_RE = re.compile(r"experience\s*(?:of|:)?\s*(\d+(?:\.\d+)?)\s*\+?\s*years?", re.IGNORECASE)
 _CTC_RE = re.compile(
@@ -72,6 +88,33 @@ def extract_text(data: bytes, kind: str) -> str:
     raise ValueError(f"Unsupported kind '{kind}'.")
 
 
+def _with_contact_links(text: str, targets) -> str:
+    contacts = {}
+    for target in targets:
+        if not isinstance(target, str):
+            continue
+        scheme, _, value = target.partition(":")
+        scheme = scheme.casefold()
+        if scheme not in {"mailto", "tel"}:
+            continue
+        value = unquote(value.split("?", 1)[0]).strip()
+        if scheme == "mailto" and len(value) <= 254 and _EMAIL_RE.fullmatch(value):
+            contacts[f"Email: {value}"] = None
+        elif scheme.casefold() == "tel":
+            number = value.split(";", 1)[0]
+            if re.fullmatch(r"\+?[0-9(). \t-]+", number) and 7 <= len(re.sub(r"\D", "", number)) <= 15:
+                contacts[f"Phone: {number}"] = None
+    return "\n".join([text, *contacts]) if contacts else text
+
+
+def pdf_page_contact_text(page, text: str) -> str:
+    try:
+        links = page.get_links()
+    except Exception:
+        return text
+    return _with_contact_links(text, (link.get("uri") for link in links))
+
+
 def _extract_pdf(data: bytes) -> str:
     """Extract page-separated text; PyMuPDF first, pypdf as a fallback.
 
@@ -95,7 +138,7 @@ def _extract_pdf(data: bytes) -> str:
                 parts = []
                 for page in document:
                     try:
-                        parts.append(page.get_text(textpage=None, sort=True) or "")
+                        parts.append(pdf_page_contact_text(page, page.get_text(sort=True) or ""))
                     except Exception:
                         parts.append("")
                 text = "\n\f\n".join(parts).strip()
@@ -114,9 +157,18 @@ def _extract_pdf(data: bytes) -> str:
     parts = []
     for page in reader.pages:
         try:
-            parts.append(page.extract_text() or "")
+            text = page.extract_text() or ""
         except Exception:
-            parts.append("")
+            text = ""
+        targets = []
+        for annotation in page.get("/Annots") or ():
+            try:
+                action = annotation.get_object().get("/A")
+                if action and action.get("/S") == "/URI":
+                    targets.append(action.get("/URI"))
+            except Exception:
+                continue
+        parts.append(_with_contact_links(text, targets))
     return "\n\f\n".join(parts).strip()
 
 
@@ -149,22 +201,31 @@ def _extract_docx(data: bytes) -> str:
         else:
             parts.append(block.text)
     parts.extend(_docx_textbox_text(doc))
+    headers = []
     for section in doc.sections:
-        for part in (section.header, section.footer):
+        for part, destination in ((section.header, headers), (section.footer, parts)):
             try:
                 text = "\n".join(paragraph.text for paragraph in part.paragraphs if paragraph.text.strip())
             except Exception:
                 text = ""
             if text:
-                parts.append(text)
+                destination.append(text)
     # Keep stable order while removing blank/duplicate header/footer repeats.
     output, seen = [], set()
-    for part in parts:
+    for part in headers + parts:
         cleaned = (part or "").strip()
         if cleaned and cleaned.casefold() not in seen:
             seen.add(cleaned.casefold())
             output.append(cleaned)
-    return "\n".join(output).strip()
+    from docx.opc.constants import RELATIONSHIP_TYPE
+
+    targets = (
+        rel.target_ref
+        for part in doc.part.package.parts
+        for rel in part.rels.values()
+        if rel.is_external and rel.reltype == RELATIONSHIP_TYPE.HYPERLINK
+    )
+    return _with_contact_links("\n".join(output), targets).strip()
 
 
 def _extract_doc_strings(data: bytes) -> str:
@@ -180,9 +241,10 @@ def deterministic_parse(raw_text: str) -> dict:
     """Structure raw resume text into ParsedResume-compatible dict."""
     text = raw_text or ""
     email_m = _EMAIL_RE.search(text)
-    phone_m = _PHONE_RE.search(text)
+    phone_m = _PHONE_CONTACT_RE.search(text) or _PHONE_RE.search(text)
     email = email_m.group(0) if email_m else ""
-    phone = re.sub(r"[\s\-]", "", phone_m.group(0)) if phone_m else ""
+    number = phone_m.group(phone_m.lastgroup or 0) if phone_m else ""
+    phone = ("+" if number.startswith("+") else "") + re.sub(r"[^0-9]", "", number)
 
     skill_evidence = extract_skill_evidence(text)
     skills = [item["skill"] for item in skill_evidence]
@@ -227,16 +289,8 @@ def deterministic_parse(raw_text: str) -> dict:
             n = int(m.group(1))
             notice = n * 30 if m.group(2).lower().startswith("month") else n
 
-    name = ""
-    for line in (ln.strip() for ln in text.splitlines() if ln.strip()):
-        if "@" in line or re.search(r"\d", line) or len(line) > 60:
-            continue
-        words = line.split()
-        if 2 <= len(words) <= 5 and all(re.match(r"^[A-Z][\w.'-]*$", w) for w in words):
-            name = line
-            break
-
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    name = _extract_name(lines)
     summary = " ".join(lines[1:4])[:500] if len(lines) > 1 else text[:500]
 
     return {
@@ -256,3 +310,37 @@ def deterministic_parse(raw_text: str) -> dict:
         "parserVersion": PARSER_VERSION,
         "taxonomyVersion": TAXONOMY_VERSION,
     }
+
+
+def _extract_name(lines: list[str]) -> str:
+    for index, line in enumerate(lines):
+        label = _NAME_LABEL.match(line)
+        if label:
+            value = line[label.end():] or (lines[index + 1] if index + 1 < len(lines) else "")
+            candidate = _name_segment(value)
+            if _valid_name(candidate, minimum_words=1):
+                return candidate
+    for line in lines[:12]:
+        heading = line.strip(" :|-").casefold()
+        if heading in HEADERS:
+            if heading in {"resume", "curriculum vitae", "contact", "contact details", "personal information", "personal details"}:
+                continue
+            break
+        candidate = _name_segment(line)
+        if not _NAME_NOISE.search(candidate) and _valid_name(candidate, minimum_words=2):
+            return candidate
+    return ""
+
+
+def _name_segment(line: str) -> str:
+    return re.split(r"\s*[|•·]\s*|\s+[–—-]\s+|\s{2,}|\s+(?:email|phone|mobile)\s*:", line, maxsplit=1, flags=re.I)[0].strip()
+
+
+def _valid_name(value: str, *, minimum_words: int) -> bool:
+    return (
+        2 <= len(value) <= 100
+        and minimum_words <= len(value.split()) <= 6
+        and value.casefold() not in HEADERS
+        and any(c.isalpha() for c in value)
+        and all(c.isalpha() or c in " .'’-" for c in value)
+    )

@@ -233,6 +233,7 @@ export interface JobRules {
   jobTitleMin: number;
   jobTitleMax: number;
   departments: string[];
+  canAddDepartment?: boolean;
 }
 
 export async function fetchRules(): Promise<JobRules> {
@@ -241,6 +242,16 @@ export async function fetchRules(): Promise<JobRules> {
   const rules = await res.json();
   setJobTimezone(rules.timezone || 'Asia/Kolkata');
   return rules;
+}
+
+export async function addJobDepartment(department: string): Promise<{ department: string }> {
+  const res = await hiringFetch(`${API_BASE}/api/jobs/departments`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ department }),
+  });
+  if (!res.ok) throw new Error(await apiErrorMessage(res));
+  return res.json();
 }
 
 export async function fetchJobs(): Promise<Job[]> {

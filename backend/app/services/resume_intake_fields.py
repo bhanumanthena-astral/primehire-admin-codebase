@@ -27,18 +27,6 @@ def enrich(text, values):
             summary.append(line)
             if sum(map(len,summary))>=5000:break
     values['summary']=' '.join(summary)[:5000]
-    if not re.search(r'(?im)^\s*(?:candidate name|full name|name)\s*:',text):
-        values['name']=''
-        for line in lines[:5]:
-            heading=line.strip(' :|-').casefold()
-            words=line.split()
-            if heading in HEADERS:
-                if heading in {'resume','curriculum vitae'}:continue
-                break
-            if re.search(r'(?i)\b(engineer|developer|manager|consultant|architect|analyst|resume)\b',line):
-                continue
-            if 2<=len(words)<=6 and len(line)<=100 and all(c.isalpha() or c in " .'-" for c in line):
-                values['name']=line;break
     # Labeled tenure with months is more precise than a first integer match.
     tenure=re.search(r'(?im)^\s*(?:total (?:work )?experience|experience)\s*[:|-]\s*(\d+(?:\.\d+)?)\s*(years?|yrs?)(?:\s*(?:and)?\s*(\d+)\s*(?:months?|mos?))?',text)
     if tenure:

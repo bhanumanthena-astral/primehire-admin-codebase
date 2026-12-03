@@ -1,8 +1,10 @@
+import {lazy, Suspense} from 'react';
 import type {ReportContent, ReportMetadata} from '../../lib/reportingApi';
 import type {AssessmentProfile, Candidate} from '../../types';
 import {asJobId, asLocalCandidateId} from '../../lib/primehireIds';
-import ReportShell from './ReportShell';
 import {StoredReportEvidence, QuestionVideo} from './StoredReportEvidence';
+
+const ReportShell = lazy(() => import('./ReportShell'));
 
 export function InteractiveStoredReport({content,metadata,canExport=false,onClose=()=>window.history.back()}:{content:ReportContent;metadata:ReportMetadata;canExport?:boolean;onClose?:()=>void}) {
   if (!content.schemaSupported) return <StoredReportEvidence content={content} reportId={metadata.reportId} version={metadata.version}/>;
@@ -15,8 +17,10 @@ export function InteractiveStoredReport({content,metadata,canExport=false,onClos
     jobDescription:'',language:'',roundType:metadata.roundType as AssessmentProfile['roundType'],
     questions:(content.assessmentQuestions??[]) as unknown as AssessmentProfile['questions'],
     isActive:true,createdAt:'',deactivatedAt:null};
-  return <ReportShell key={`${metadata.reportId}:${metadata.version}`} candidate={candidate} assessment={assessment}
-    data={content.viewReport} onClose={onClose} canExport={canExport}
-    renderVideo={question=><QuestionVideo key={question.key} reportId={metadata.reportId} version={metadata.version}
-      reference={content.questions[question.index-1]?.mediaReference??null}/>}/>;
+  return <Suspense fallback={<p role="status">Opening report…</p>}>
+    <ReportShell key={`${metadata.reportId}:${metadata.version}`} candidate={candidate} assessment={assessment}
+      data={content.viewReport} onClose={onClose} canExport={canExport}
+      renderVideo={question=><QuestionVideo key={question.key} reportId={metadata.reportId} version={metadata.version}
+        reference={content.questions[question.index-1]?.mediaReference??null}/>}/>
+  </Suspense>;
 }

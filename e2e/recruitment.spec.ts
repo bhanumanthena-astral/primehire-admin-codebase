@@ -405,7 +405,7 @@ test('developer range table bulk shortlist reaches the admin scheduling queue', 
   await expect(page.getByRole('dialog')).toContainText('Developer shortlisted. Schedule this round');
 });
 
-test('assigned developer opens full-page candidate report history', async ({page}) => {
+test('developer returns from an assessment report to the same candidate table', async ({page}) => {
   const response=await page.request.post('/api/auth/login',{data:{email:'admin@example.com',password:'Browser-test-only-2026!'}});
   const admin=await response.json();
   const assigned=await page.request.put('/api/jobs/recruit-job/developer-assignment',{
@@ -418,15 +418,34 @@ test('assigned developer opens full-page candidate report history', async ({page
   await page.getByPlaceholder('Passcode').fill('Browser-test-only-2026!');
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Developer Portal',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Jobs & assessments',exact:true}).click();
-  await page.getByLabel('Recruitment job scope').click();
-  await page.getByRole('option',{name:'Recruitment Platform Engineer',exact:true}).click();
-  await page.getByRole('row').filter({hasText:'Interview Candidate 0'}).getByRole('button',{name:'View assessment reports'}).click();
+  // The recruitment fixture has assessments but no stored report content.
+  const metadata={reportId:'browser-report',candidateId:'browser-candidate',candidateName:'Interview Candidate 0',
+    jobId:'recruit-job',jobTitle:'Recruitment Platform Engineer',roundId:'browser-round',roundType:'TECHNICAL',
+    version:1,status:'Completed',isCurrent:true};
+  await page.route('**/api/reporting/applications/*',route=>route.fulfill({json:{reports:[metadata]}}));
+  await page.route('**/api/reporting/reports/browser-report',route=>route.fulfill({json:{
+    metadata,content:{schemaSupported:true,viewReport:{interviewDetails:{roundType:'TECHNICAL'},report:{}},questions:[]},
+  }}));
+  const candidate=page.getByRole('row').filter({hasText:'Interview Candidate 0'});
+  const originalRow=await candidate.elementHandle();
+  const requests:string[]=[];
+  page.on('request',request=>{if(request.url().includes('/applications?')&&new URL(request.url()).searchParams.has('sortBy'))requests.push(request.url());});
+  await candidate.getByRole('button',{name:'View assessment reports'}).click();
   await expect(page.getByRole('heading',{name:'Interview Candidate 0',exact:true})).toBeVisible();
   await expect(page.getByText('Report application not found or not accessible')).toHaveCount(0);
-  const main=page.getByRole('main');
+  const report=page.getByRole('dialog',{name:'Candidate assessment report'});
+  const main=report.getByRole('main');
   expect((await main.boundingBox())!.width).toBeGreaterThan(1200);
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
-  await expect(page.getByRole('button',{name:'Back to workspace'})).toBeVisible();
+  await report.getByRole('button',{name:'Close report',exact:true}).click();
+  await expect(report).toHaveCount(0);
+  await expect(candidate).toBeVisible();
+  expect(await originalRow.evaluate(row=>row.isConnected)).toBe(true);
+  expect(requests).toEqual([]);
+  await candidate.getByRole('button',{name:'View assessment reports'}).click();
+  await expect(report.getByRole('heading',{name:'Interview Candidate 0',exact:true})).toBeVisible();
+  await page.goBack();
+  await expect(candidate).toBeVisible();
+  expect(await originalRow.evaluate(row=>row.isConnected)).toBe(true);
 });

@@ -32,7 +32,7 @@ export default function QuestionReview({
 }) {
   if (questions.length === 0) return null;
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <QuestionList questions={questions} selectedIndex={selectedIndex} onSelect={onSelect} delay={delay} />
       <QuestionDetail q={questions[selectedIndex]} qkey={questions[selectedIndex]?.key ?? selectedIndex} delay={delay + 0.05} renderVideo={renderVideo}/>
     </div>
@@ -90,12 +90,12 @@ function QuestionDetail({ q, qkey, delay = 0, renderVideo }: { q: NormalizedQues
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay, duration: 0.3 }}
-      className="rounded-2xl border border-border bg-card p-5 shadow-sm"
+      className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm"
     >
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[0.6875rem] font-bold uppercase tracking-wide text-muted-foreground">Question {q.index}</p>
-          <p className="truncate text-sm font-semibold text-foreground" title={q.question}>
+          <p className="whitespace-normal break-words text-sm leading-relaxed font-semibold text-foreground" title={q.question}>
             {q.question || 'Untitled question'}
           </p>
         </div>

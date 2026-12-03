@@ -15,13 +15,13 @@ beforeEach(()=>{
  vi.mocked(reportingResponse).mockReset().mockImplementation(async path=>new Response(JSON.stringify({url:'https://media.example/'+(path.includes('/q2?')?'q2':'q1')+'.webm'})));
  URL.createObjectURL=vi.fn();
 });
-it('uses the same Admin report summary and controls without opening any videos',()=>{
+it('uses the same Admin report summary and controls without opening any videos',async()=>{
  const admin=render(<ReportShell candidate={{name:'Asha',email:'',reportStatus:'GENERATED'} as any} assessment={{roundType:'TECHNICAL',jobTitle:'Engineer',questions:[]} as any} data={source} onClose={()=>{}}/>);
  const summary=screen.getByRole('region',{name:'Round summary'}).textContent;
  const controls=screen.getByRole('navigation',{name:'Report views'}).textContent;
  admin.unmount();
  render(<InteractiveStoredReport content={content} metadata={metadata}/>);
- expect(screen.getByRole('region',{name:'Round summary'}).textContent).toBe(summary);
+ expect((await screen.findByRole('region',{name:'Round summary'})).textContent).toBe(summary);
  expect(screen.getByRole('navigation',{name:'Report views'}).textContent).toBe(controls);
  expect(reportingResponse).not.toHaveBeenCalled();
  expect(screen.queryByRole('button',{name:'Download PDF'})).not.toBeInTheDocument();
@@ -29,7 +29,7 @@ it('uses the same Admin report summary and controls without opening any videos',
 });
 it('preserves question analysis and loads only the selected question URL for this version',async()=>{
  render(<InteractiveStoredReport content={content} metadata={metadata}/>);
- fireEvent.click(screen.getByRole('button',{name:/Question by question/}));
+ fireEvent.click(await screen.findByRole('button',{name:/Question by question/}));
  expect(await screen.findByLabelText('Authorized question video')).toHaveAttribute('src','https://media.example/q1.webm');
  expect(reportingResponse).toHaveBeenCalledTimes(1);
  fireEvent.click(screen.getByRole('tab',{name:'Evaluation'}));

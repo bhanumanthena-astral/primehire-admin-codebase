@@ -3,15 +3,18 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CreateJobForm from '../CreateJobForm';
 import {
+  addJobDepartment,
   checkDuplicate,
   createJob,
   downloadJdTemplate,
   fetchUserDirectory,
+  fetchRules,
   parseJd,
   JdParseError,
 } from '../../lib/hiringApi';
 
 vi.mock('../../lib/hiringApi', () => ({
+  addJobDepartment: vi.fn(),
   checkDuplicate: vi.fn(),
   createJob: vi.fn(),
   downloadJdTemplate: vi.fn(),
@@ -122,6 +125,22 @@ describe('Create Job UI (Slice 5)', () => {
     expect(screen.getByText('Job Title is required.')).toBeInTheDocument();
     expect(screen.queryByText('Job created successfully.')).not.toBeInTheDocument();
     expect(vi.mocked(createJob)).not.toHaveBeenCalled();
+  });
+
+  it('lets an admin add and select a department without losing job details', async () => {
+    vi.mocked(fetchRules).mockResolvedValueOnce({ ...await fetchRules(), canAddDepartment: true });
+    vi.mocked(addJobDepartment).mockResolvedValueOnce({ department: 'Research & Development' });
+    render(<CreateJobForm onCreated={() => {}} onExit={() => {}} />);
+    const department = await screen.findByRole('combobox', { name: 'Department' });
+    const title = screen.getByLabelText('Job Title', { exact: true });
+    fireEvent.change(title, { target: { value: 'Research Lead' } });
+    await chooseSelect(department, '__other__');
+    fireEvent.change(screen.getByLabelText('New department name'), { target: { value: 'Research & Development' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add department' }));
+    await waitFor(() => expect(department).toHaveTextContent('Research & Development'));
+    expect(title).toHaveValue('Research Lead');
+    expect(addJobDepartment).toHaveBeenCalledWith('Research & Development');
+    expect(screen.queryByLabelText('New department name')).toBeNull();
   });
 
   it('validates experience ranges and positions', async () => {

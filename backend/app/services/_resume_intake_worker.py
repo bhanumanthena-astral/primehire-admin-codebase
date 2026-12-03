@@ -1,7 +1,6 @@
 """Isolated local parser for Module 2. No secrets/config/network imports."""
 from __future__ import annotations
 import base64
-import io
 import json
 import re
 import subprocess
@@ -18,6 +17,7 @@ def parse_document(data, kind, options):
     from app.services.resume_intake_errors import IntakeError
     if kind == "pdf":
         import pymupdf as fitz
+        from app.services.resume_extract import pdf_page_contact_text
         try:
             doc = fitz.open(stream=data, filetype="pdf")
         except Exception:
@@ -45,7 +45,7 @@ def parse_document(data, kind, options):
                         used_ocr = True
                     except Exception:
                         raise IntakeError("ocr_required", "OCR could not read this resume. Check the local OCR service and retry.") from None
-                parts.append(text)
+                parts.append(pdf_page_contact_text(page, text))
             text = "\n".join(parts)
     elif kind == "docx":
         from app.services.resume_extract import extract_text
@@ -78,22 +78,8 @@ def parse_document(data, kind, options):
     extracted = deterministic_parse(text[:50000])
     values = {k: v for k, v in extracted.items() if k in CandidateProfile.model_fields}
     warnings = []
-    name_label = re.search(r"(?im)^\s*(?:candidate name|full name|name)\s*:\s*([^\r\n]+)", text)
-    if name_label:
-        values['name'] = name_label.group(1).strip()[:100]
-    else:
-        for line in text.splitlines()[:3]:
-            line = line.strip()
-            if 2 <= len(line) <= 100 and '@' not in line and not any(c.isdigit() for c in line) and len(line.split()) <= 6 and all(c.isalpha() or c in " .'-" for c in line) and line.casefold() not in {'resume','curriculum vitae','professional summary','personal information'}:
-                values['name'] = line
-                break
-    phone_label = re.search(r"(?im)^\s*(?:phone|phone number|mobile|contact number|tel)\s*:\s*(\+?[\d(). -]{7,25})", text)
-    if phone_label:
-        values['phone'] = phone_label.group(1).strip()
     if values.get("experienceYears") is not None and not 0 <= values["experienceYears"] <= 50:
         values["experienceYears"] = None
-    if values.get("phone") and not 7 <= len(re.sub(r"\D", "", values["phone"])) <= 15:
-        values["phone"] = ""
     labels = {"currentLocation": "current location|location", "currentCompany": "current company|company",
         "currentDesignation": "current designation|designation", "department": "department", "role": "role",
         "industry": "industry", "homeTown": "home town|hometown", "headline": "resume headline|headline"}

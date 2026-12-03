@@ -13,42 +13,25 @@ import {legacyScreensAllowed} from './lib/deploymentMode';
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { ARJUN_ASSESSMENT, ARJUN_CANDIDATE, savedMailTemplates } from './mockData';
 import { AssessmentProfile, Candidate, MailTemplate } from './types';
-import Dashboard from './components/Dashboard';
-import AssessmentsAndAssignments from './components/AssessmentsAndAssignments';
-import CandidateManagement from './components/CandidateManagement';
-import {CandidateDirectory} from './components/candidates/CandidateDirectory';
-import {CandidateAssessmentAccess} from './pages/CandidateAssessmentAccess';
 import {candidateRequest,CandidateManagementError} from './lib/candidateManagementApi';
-import JobsPage from './components/JobsPage';
-import ResumeUploadPage from './components/ResumeUploadPage';
-import ApplicantsPage from './components/ApplicantsPage';
-import ApplicantProfilePage from './components/ApplicantProfilePage';
-import DiagnosticsPage from './components/DiagnosticsPage';
-import {FreeTierAlert} from './components/FreeTierAlert';
-import MailTemplates from './components/MailTemplates';
-import ReportDialog from './components/ReportDialog';
 import ReportsWorkspace from './components/ReportsWorkspace';
+import JobsPage from './components/JobsPage';
+import {FreeTierAlert} from './components/FreeTierAlert';
 import { Toaster } from '@/components/ui/toast';
 import {
   ModeToggle,
 } from './components/ui/primitives';
 import { BrowserRouter, Routes, Route, useLocation, useNavigate, useParams } from 'react-router-dom';
-import {RecruitmentWorkspace} from './components/recruitment/RecruitmentWorkspace';
 import {recruitmentRequest} from './lib/recruitmentApi';
 import { AuthProvider, useAuth } from './lib/authContext';
 import { PrivateRoute } from './components/auth/PrivateRoute';
-import {AcceptInvitePage} from './pages/AcceptInvitePage';
 import { ImpersonationBanner } from './components/auth/ImpersonationBanner';
 import { LoginPage } from './pages/LoginPage';
-import {GoogleCompletePage} from './pages/GoogleCompletePage';
 import {ProfileLink} from './components/ProfileLink';
 import {StaticTeamAvatar,avatarRole} from './components/StaticTeamAvatar';
-import {ProfilePage} from './pages/ProfilePage';
-import { UsersManagementPage } from './pages/UsersManagementPage';
-import {LeadershipDashboard} from './pages/LeadershipDashboard';
 import {
   FileText,
   LayoutDashboard,
@@ -71,6 +54,24 @@ import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { fetchAssessments, fetchCandidates, updateCandidate, ApiError } from './lib/mongoApi';
 import {LoadingState} from './components/ui/LoadingState';
+
+const Dashboard = lazy(() => import('./components/Dashboard'));
+const AssessmentsAndAssignments = lazy(() => import('./components/AssessmentsAndAssignments'));
+const CandidateManagement = lazy(() => import('./components/CandidateManagement'));
+const CandidateDirectory = lazy(() => import('./components/candidates/CandidateDirectory').then(module => ({ default: module.CandidateDirectory })));
+const CandidateAssessmentAccess = lazy(() => import('./pages/CandidateAssessmentAccess').then(module => ({ default: module.CandidateAssessmentAccess })));
+const ResumeUploadPage = lazy(() => import('./components/ResumeUploadPage'));
+const ApplicantsPage = lazy(() => import('./components/ApplicantsPage'));
+const ApplicantProfilePage = lazy(() => import('./components/ApplicantProfilePage'));
+const DiagnosticsPage = lazy(() => import('./components/DiagnosticsPage'));
+const MailTemplates = lazy(() => import('./components/MailTemplates'));
+const ReportDialog = lazy(() => import('./components/ReportDialog'));
+const RecruitmentWorkspace = lazy(() => import('./components/recruitment/RecruitmentWorkspace').then(module => ({ default: module.RecruitmentWorkspace })));
+const AcceptInvitePage = lazy(() => import('./pages/AcceptInvitePage').then(module => ({ default: module.AcceptInvitePage })));
+const GoogleCompletePage = lazy(() => import('./pages/GoogleCompletePage').then(module => ({ default: module.GoogleCompletePage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then(module => ({ default: module.ProfilePage })));
+const UsersManagementPage = lazy(() => import('./pages/UsersManagementPage').then(module => ({ default: module.UsersManagementPage })));
+const LeadershipDashboard = lazy(() => import('./pages/LeadershipDashboard').then(module => ({ default: module.LeadershipDashboard })));
 
 const MODULE_TABS = [
   { id: 'dashboard', label: 'Overview', short: 'Overview', icon: LayoutDashboard },
@@ -559,69 +560,73 @@ function AdminDashboard() {
         {/* content */}
         <main id="main-content" tabIndex={-1} className="apple-page-content mx-auto max-w-7xl px-4 py-6 outline-none sm:px-6">
           <FreeTierAlert/>
-          {activeTab === 'reports' && <ReportsWorkspace/>}
-          {activeTab === 'recruitment' && <RecruitmentWorkspace externalSearch={searchQuery} onSearchChange={setSearchQuery}/>}
-          {activeTab === 'dashboard' && (user?.role==='admin'?<AdminHome onNavigate={setActiveTab}/>:<Dashboard
-              assessments={assessments}
-              candidates={candidates}
-              filterRound={filterRound}
-              filterStatus={filterStatus}
-              searchQuery={searchQuery}
-              onNavigate={(tab) => setActiveTab(tab)}
-            />
-          )}
-          {activeTab === 'jobs' && <JobsPage renderAssessments={(job:Job,onViewTable)=><AssessmentsAndAssignments onViewTable={onViewTable} jobScope={job} assessments={assessments} candidates={candidates} templates={templates} onSetAssessments={handleSetAssessments} onSetCandidates={handleSetCandidates} onOpenReport={handleOpenCandidateReport}/>} />}
-          {activeTab === 'resumes' && <ResumeUploadPage initialJobKey={uploadJobKey} />}
-          {activeTab === 'applicants' && (
-            <ApplicantsPage onOpen={(id) => { setOpenApplicantId(id); setActiveTab('applicant'); }} />
-          )}
-          {activeTab === 'applicant' && openApplicantId && (
-            <ApplicantProfilePage applicantId={openApplicantId} onBack={() => setActiveTab('applicants')} />
-          )}
-          {activeTab === 'diagnostics' && <DiagnosticsPage />}
-          {activeTab === 'candidates' && (
-            candidateMode==='enabled'?<CandidateDirectory externalSearch={searchQuery} onSearchChange={setSearchQuery}/>:candidateMode==='loading'?<LoadingState compact label="Loading Candidate Management…"/>:candidateMode==='error'?<div role="alert">Candidate Management is unavailable.<Button variant="outline" onClick={()=>setCandidateRetry(v=>v+1)}>Retry</Button></div>:<CandidateManagement
-              candidates={candidates}
-              assessments={assessments}
-              filterRound={filterRound}
-              filterStatus={filterStatus}
-              searchQuery={searchQuery}
-              onToggleCandidateStatus={handleToggleCandidateStatus}
-              onOpenReport={handleOpenCandidateReport}
-              onSetCandidates={handleSetCandidates}
-            />
-          )}
-          {activeTab === 'assessments' && (
-            <AssessmentsAndAssignments
-              assessments={assessments}
-              candidates={candidates}
-              templates={templates}
-              onSetAssessments={handleSetAssessments}
-              onSetCandidates={handleSetCandidates}
-              onOpenReport={handleOpenCandidateReport}
-              onOpenCandidates={()=>setActiveTab('candidates')}
-            />
-          )}
-          {activeTab === 'templates' && (
-            <MailTemplates
-              templates={templates}
-              onSaveTemplate={handleSaveMailTemplate}
-              onDeleteTemplate={id => handleSetTemplates(templates.filter(t => t.id !== id))}
-            />
-          )}
-          {activeTab === 'users' && <UsersManagementPage />}
+          <Suspense fallback={<LoadingState label="Opening workspace…"/>}>
+            {activeTab === 'reports' && <ReportsWorkspace/>}
+            {activeTab === 'recruitment' && <RecruitmentWorkspace externalSearch={searchQuery} onSearchChange={setSearchQuery}/>}
+            {activeTab === 'dashboard' && (user?.role==='admin'?<AdminHome onNavigate={setActiveTab}/>:<Dashboard
+                assessments={assessments}
+                candidates={candidates}
+                filterRound={filterRound}
+                filterStatus={filterStatus}
+                searchQuery={searchQuery}
+                onNavigate={(tab) => setActiveTab(tab)}
+              />
+            )}
+            {activeTab === 'jobs' && <JobsPage renderAssessments={(job:Job,onViewTable)=><AssessmentsAndAssignments onViewTable={onViewTable} jobScope={job} assessments={assessments} candidates={candidates} templates={templates} onSetAssessments={handleSetAssessments} onSetCandidates={handleSetCandidates} onOpenReport={handleOpenCandidateReport}/>} />}
+            {activeTab === 'resumes' && <ResumeUploadPage initialJobKey={uploadJobKey} />}
+            {activeTab === 'applicants' && (
+              <ApplicantsPage onOpen={(id) => { setOpenApplicantId(id); setActiveTab('applicant'); }} />
+            )}
+            {activeTab === 'applicant' && openApplicantId && (
+              <ApplicantProfilePage applicantId={openApplicantId} onBack={() => setActiveTab('applicants')} />
+            )}
+            {activeTab === 'diagnostics' && <DiagnosticsPage />}
+            {activeTab === 'candidates' && (
+              candidateMode==='enabled'?<CandidateDirectory externalSearch={searchQuery} onSearchChange={setSearchQuery}/>:candidateMode==='loading'?<LoadingState compact label="Loading Candidate Management…"/>:candidateMode==='error'?<div role="alert">Candidate Management is unavailable.<Button variant="outline" onClick={()=>setCandidateRetry(v=>v+1)}>Retry</Button></div>:<CandidateManagement
+                candidates={candidates}
+                assessments={assessments}
+                filterRound={filterRound}
+                filterStatus={filterStatus}
+                searchQuery={searchQuery}
+                onToggleCandidateStatus={handleToggleCandidateStatus}
+                onOpenReport={handleOpenCandidateReport}
+                onSetCandidates={handleSetCandidates}
+              />
+            )}
+            {activeTab === 'assessments' && (
+              <AssessmentsAndAssignments
+                assessments={assessments}
+                candidates={candidates}
+                templates={templates}
+                onSetAssessments={handleSetAssessments}
+                onSetCandidates={handleSetCandidates}
+                onOpenReport={handleOpenCandidateReport}
+                onOpenCandidates={()=>setActiveTab('candidates')}
+              />
+            )}
+            {activeTab === 'templates' && (
+              <MailTemplates
+                templates={templates}
+                onSaveTemplate={handleSaveMailTemplate}
+                onDeleteTemplate={id => handleSetTemplates(templates.filter(t => t.id !== id))}
+              />
+            )}
+            {activeTab === 'users' && <UsersManagementPage />}
+          </Suspense>
         </main>
       </div>
 
       {/* Candidate Evaluation Report Workspace */}
-      <ReportDialog
-        isOpen={isReportOpen}
-        candidate={reportCandidate}
-        assessment={reportAssessment}
-        allCandidates={candidates}
-        onClose={() => setIsReportOpen(false)}
-        onReportUpdated={handleReportUpdated}
-      />
+      {isReportOpen && <Suspense fallback={<LoadingState compact label="Opening report…"/>}>
+        <ReportDialog
+          isOpen={isReportOpen}
+          candidate={reportCandidate}
+          assessment={reportAssessment}
+          allCandidates={candidates}
+          onClose={() => setIsReportOpen(false)}
+          onReportUpdated={handleReportUpdated}
+        />
+      </Suspense>}
 
     </div>
   );
@@ -633,24 +638,26 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Routes>
-          <Route path="/assessment-access" element={<CandidateAssessmentAccess/>}/>
-          <Route path="/candidate-profile/:id" element={<PrivateRoute><CandidateProfileRoute/></PrivateRoute>}/>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/profile" element={<PrivateRoute><ImpersonationBanner/><ProfilePage/></PrivateRoute>}/>
-          <Route path="/account/profile" element={<PrivateRoute><ImpersonationBanner/><ProfilePage/></PrivateRoute>}/>
-          <Route path="/auth/google/complete" element={<GoogleCompletePage/>}/>
-          <Route path="/accept-invite" element={<AcceptInvitePage />} />
-          <Route
-            path="/*"
-            element={
-              <PrivateRoute>
-                <ImpersonationBanner />
-                <RoleWorkspace />
-              </PrivateRoute>
-            }
-          />
-        </Routes>
+        <Suspense fallback={<main className="mx-auto max-w-3xl p-6"><LoadingState label="Opening page…"/></main>}>
+          <Routes>
+            <Route path="/assessment-access" element={<CandidateAssessmentAccess/>}/>
+            <Route path="/candidate-profile/:id" element={<PrivateRoute><CandidateProfileRoute/></PrivateRoute>}/>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/profile" element={<PrivateRoute><ImpersonationBanner/><ProfilePage/></PrivateRoute>}/>
+            <Route path="/account/profile" element={<PrivateRoute><ImpersonationBanner/><ProfilePage/></PrivateRoute>}/>
+            <Route path="/auth/google/complete" element={<GoogleCompletePage/>}/>
+            <Route path="/accept-invite" element={<AcceptInvitePage />} />
+            <Route
+              path="/*"
+              element={
+                <PrivateRoute>
+                  <ImpersonationBanner />
+                  <RoleWorkspace />
+                </PrivateRoute>
+              }
+            />
+          </Routes>
+        </Suspense>
         <Toaster />
       </AuthProvider>
     </BrowserRouter>
@@ -672,10 +679,23 @@ function RoleWorkspace() {
     return()=>controller.abort();
   },[reviewer,user?.userId]);
   if(user?.role==='leadership')return <LeadershipDashboard/>;
-  if(user&&(location.pathname.startsWith('/reports/')||(reviewer&&location.pathname==='/reports')))return <main className="min-h-screen w-full space-y-5 bg-background p-4 sm:p-6"><Button variant="outline" onClick={()=>navigate('/')}>Back to workspace</Button><ReportsWorkspace/></main>;
+  const reportRoute=location.pathname.startsWith('/reports/')||(reviewer&&location.pathname==='/reports');
+  const portalReport=reportRoute&&user?.role==='technical_interviewer'&&portalsEnabled&&location.state?.returnTo;
+  const closePortalReport=()=>navigate(-1);
+  if(user&&reportRoute&&!portalReport)return <main className="min-h-screen w-full space-y-5 bg-background p-4 sm:p-6"><Button variant="outline" onClick={()=>navigate(location.state?.returnTo||'/')}>Back to workspace</Button><ReportsWorkspace/></main>;
   if(reviewer&&portalsEnabled===null)return <main className="flex min-h-screen items-center justify-center bg-background"><LoadingState compact label="Opening your workspace…" className="max-w-sm"/></main>;
   if(user?.role==='hr'&&hrJobs)return <AdminDashboard key={user?.orgId}/>;
-  if (reviewer&&portalsEnabled&&user) return <RecruitmentWorkspace standalone onOpenJobs={user.role==='hr'&&hasJobAccess(user,'view')?()=>setHrJobs(true):undefined} />;
+  if (reviewer&&portalsEnabled&&user) return <>
+    <RecruitmentWorkspace standalone onOpenJobs={user.role==='hr'&&hasJobAccess(user,'view')?()=>setHrJobs(true):undefined} />
+    {portalReport&&<Dialog open onOpenChange={open=>{if(!open)closePortalReport();}}>
+      <DialogContent aria-label="Candidate assessment report" showCloseButton={false} className="inset-0 block h-dvh w-full max-w-none translate-x-0 translate-y-0 overflow-y-auto overscroll-contain rounded-none border-0 bg-background p-0 sm:p-0">
+        <main className="space-y-5 p-4 sm:p-6">
+          <Button variant="outline" onClick={closePortalReport}>Back to workspace</Button>
+          <ReportsWorkspace onClose={closePortalReport}/>
+        </main>
+      </DialogContent>
+    </Dialog>}
+  </>;
   if(user&&['technical_interviewer','managerial_interviewer'].includes(user.role))return <main className="min-h-screen bg-background p-8"><h1 className="text-xl font-bold">Interviewer workspace</h1><p className="mt-4">Recruitment portals are not enabled on this backend.</p><div className="mt-5"><ProfileLink/></div><Button className="mt-6" onClick={logout}>Sign out</Button></main>;
   if (user && ['hr','recruiter','viewer'].includes(user.role) && !hasJobAccess(user,'view')) return <main className="min-h-screen flex items-center justify-center bg-background p-8"><section className="max-w-md rounded-2xl border border-border bg-card p-8"><h1 className="text-xl font-bold">Your account is ready</h1><p className="mt-3 text-sm text-muted-foreground">Your administrator has not granted Jobs access. Contact them to update your permissions.</p><div className="mt-5"><ProfileLink/></div><Button variant="ghost" className="mt-6 underline" onClick={logout}>Sign out</Button></section></main>;
   return <AdminDashboard key={user?.orgId}/>;

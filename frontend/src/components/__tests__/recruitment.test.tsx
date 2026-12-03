@@ -55,6 +55,7 @@ describe("Recruitment workspace", () => {
       return fallback(path, ...args);
     });
     render(<RecruitmentWorkspace standalone />);
+    expect(screen.queryByRole("button", {name: "Reports & previous round summaries"})).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", {name: "Select all in range"}));
     fireEvent.click(await screen.findByRole("button", {name: "Shortlist selected (1)"}));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/applications/shortlist-bulk", {applicationIds: ["a"]}, "POST", expect.any(AbortSignal)));

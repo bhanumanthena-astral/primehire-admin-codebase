@@ -1,6 +1,6 @@
 import {expect,it,vi,beforeEach} from 'vitest';
 import {render,screen,fireEvent,waitFor} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
+import {MemoryRouter,Routes,Route,useNavigate} from 'react-router-dom';
 import {DeveloperAssessments} from '../recruitment/DeveloperAssessments';
 import {recruitmentRequest} from '../../lib/recruitmentApi';
 vi.mock('../../lib/recruitmentApi',async original=>({...await original<any>(),recruitmentRequest:vi.fn()}));
@@ -80,4 +80,25 @@ it('excludes incomplete assessments from page selection and resets selection on 
  expect(screen.getByRole('button',{name:'Shortlist selected (1)'})).toBeEnabled();
  view.rerender(<MemoryRouter><DeveloperAssessments job={{...job,jobId:'other'}} canShortlist readOnly={false} onChanged={vi.fn()}/></MemoryRouter>);
  expect(screen.getByText('0 selected across all pages')).toBeVisible();
+});
+
+for(const scoreField of ['ats','assessment'])it(`keeps the ${scoreField} range and sorting after opening a report and returning`,async()=>{
+ function Report(){const navigate=useNavigate();return <button onClick={()=>navigate(-1)}>Return to assessments</button>;}
+ render(<MemoryRouter><Routes><Route path="/" element={<DeveloperAssessments job={job} canShortlist readOnly={false} onChanged={vi.fn()}/>}/><Route path="/reports/applications/app" element={<Report/>}/></Routes></MemoryRouter>);
+ await screen.findByRole('button',{name:'View assessment reports'});
+ fireEvent.change(screen.getByLabelText('Score to filter'),{target:{value:scoreField}});
+ fireEvent.change(screen.getByLabelText('Minimum score percentage'),{target:{value:'60'}});
+ fireEvent.change(screen.getByLabelText('Maximum score percentage'),{target:{value:'90'}});
+ fireEvent.click(screen.getByRole('button',{name:'Apply range'}));
+ await waitFor(()=>expect(screen.getByRole('button',{name:'ATS score'})).toBeEnabled());
+ fireEvent.click(screen.getByRole('button',{name:'ATS score'}));
+ await waitFor(()=>expect(screen.getByRole('button',{name:'ATS score'})).toBeEnabled());
+ fireEvent.click(screen.getByRole('button',{name:'View assessment reports'}));
+ fireEvent.click(screen.getByRole('button',{name:'Return to assessments'}));
+ expect(screen.getByLabelText('Minimum score percentage')).toHaveValue(60);
+ expect(screen.getByLabelText('Maximum score percentage')).toHaveValue(90);
+ expect(screen.getByLabelText('Score to filter')).toHaveValue(scoreField);
+ await waitFor(()=>expect(recruitmentRequest).toHaveBeenLastCalledWith(expect.stringContaining(`sortBy=ats&descending=false&scoreField=${scoreField}&minimum=60&maximum=90`),undefined,'GET',expect.any(AbortSignal)));
+ fireEvent.click(screen.getByRole('button',{name:'Clear range filter'}));
+ await waitFor(()=>expect(recruitmentRequest).toHaveBeenLastCalledWith(expect.not.stringContaining('minimum='),undefined,'GET',expect.any(AbortSignal)));
 });

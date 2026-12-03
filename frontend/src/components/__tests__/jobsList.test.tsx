@@ -2,6 +2,7 @@ import {chooseSelect} from '../../test-select';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import JobsPage from '../JobsPage';
+import '../JobWorkspace';
 import { fetchJobsPage, fetchApplicationCounts, fetchJobDetail, fetchJobActivity, closeJob, reopenJob } from '../../lib/hiringApi';
 import { useAuth } from '../../lib/authContext';
 
@@ -45,6 +46,7 @@ function mockHr() {
 describe('Jobs list (Slice 4)', () => {
   beforeEach(() => {
     mockHr();
+    vi.mocked(fetchApplicationCounts).mockClear();
     vi.mocked(fetchJobsPage).mockResolvedValue({ items: [JOB], total: 1 });
     vi.mocked(fetchApplicationCounts).mockResolvedValue({ 'job-1': 4 });
   });
@@ -56,6 +58,7 @@ describe('Jobs list (Slice 4)', () => {
     expect(within(card).getByText('Acme')).toBeInTheDocument();
     expect(within(card).getByText('Open positions')).toBeInTheDocument();
     expect(within(card).getByText('Resumes').parentElement).toHaveTextContent('13');
+    expect(fetchApplicationCounts).not.toHaveBeenCalled();
     expect(within(card).getByText('Assessment links sent').parentElement).toHaveTextContent('6');
     expect(within(card).getByText('Assessments completed').parentElement).toHaveTextContent('5');
     expect(within(card).getByText('BE-1')).toBeInTheDocument();
@@ -83,6 +86,7 @@ describe('Jobs list (Slice 4)', () => {
     });
     render(<JobsPage />);
     await screen.findByText('BE-1');
+    expect(fetchApplicationCounts).toHaveBeenCalledWith(['job-1']);
     expect(screen.getByText(/Page 1 of 3 · 41 jobs/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Search jobs'), { target: { value: 'acme' } });
     await waitFor(() => {

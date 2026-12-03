@@ -1,5 +1,4 @@
 import {drawMcqPdf} from './mcqPdf';
-import { jsPDF } from 'jspdf';
 import type { RefObject } from 'react';
 import type { NormalizedReport, Insights, NormalizedQuestion } from './normalizeReport';
 import { getGrade, formatDate } from './normalizeReport';
@@ -40,6 +39,7 @@ export async function exportInteractivePdfReport({
   const cleanName = candidate.name.replace(/[^a-zA-Z0-9_-]/g, '_');
   const safeFilename = filename || `interview-report-${cleanName}-${round}.pdf`;
 
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

@@ -72,3 +72,32 @@ it('shows a recoverable permission error without report evidence',async()=>{
  expect(screen.getByRole('button',{name:'Retry reports'})).toBeVisible();
  expect(screen.queryByText('Source question')).not.toBeInTheDocument();
 });
+it('shows only the assessment for developers without the evidence wrapper',async()=>{
+ vi.mocked(useAuth).mockReturnValue({user:{role:'technical_interviewer'}} as any);
+ setup();renderWorkspace('/reports/r1');
+ expect(await screen.findByRole('navigation',{name:'Report views'})).toBeVisible();
+ expect(screen.queryByText('Assessment evidence')).not.toBeInTheDocument();
+ expect(screen.queryByText('Report ID')).not.toBeInTheDocument();
+ expect(screen.queryByText('Share Reports with HR')).not.toBeInTheDocument();
+ expect(screen.queryByRole('combobox',{name:'Report version'})).not.toBeInTheDocument();
+});
+it('takes developers directly to the only application report',async()=>{
+ vi.mocked(useAuth).mockReturnValue({user:{role:'technical_interviewer'}} as any);
+ setup();
+ const implementation=vi.mocked(reportingRequest).getMockImplementation()!;
+ vi.mocked(reportingRequest).mockImplementation(async (path,...args)=>path==='/applications/app1'?{reports:[metadata]} as any:implementation(path,...args));
+ renderWorkspace('/reports/applications/app1');
+ expect(await screen.findByRole('navigation',{name:'Report views'})).toBeVisible();
+ expect(screen.queryByText('Previous round summaries')).not.toBeInTheDocument();
+});
+it('lets developers choose between application reports without snapshot history',async()=>{
+ vi.mocked(useAuth).mockReturnValue({user:{role:'technical_interviewer'}} as any);
+ setup();
+ const implementation=vi.mocked(reportingRequest).getMockImplementation()!;
+ vi.mocked(reportingRequest).mockImplementation(async (path,...args)=>path==='/applications/app1'?{job:{title:'Backend Engineer'},reports:[metadata,{...metadata,reportId:'r2',roundType:'BASIC'}]} as any:implementation(path,...args));
+ renderWorkspace('/reports/applications/app1');
+ expect(await screen.findAllByRole('button',{name:'Open report'})).toHaveLength(2);
+ expect(screen.queryByText('Previous round summaries')).not.toBeInTheDocument();
+ fireEvent.click(screen.getAllByRole('button',{name:'Open report'})[0]);
+ expect(await screen.findByRole('navigation',{name:'Report views'})).toBeVisible();
+});

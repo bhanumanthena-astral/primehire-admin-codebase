@@ -11,7 +11,7 @@ from pymongo.errors import DuplicateKeyError
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 
 from ..models.hiring import (
     JobRepository,
@@ -47,7 +47,7 @@ from ..schemas.hiring import (
     AuditLogPublic,
     RevealRequest,
 )
-from ..jobs.rules import validate_positions
+from ..jobs.rules import DEPARTMENTS, validate_department, validate_positions
 from ..security.deps import CurrentUser, get_current_user, require_permission, get_db
 from ..security.job_access import job_repository, owner_scope, visible_applications, can_access_application
 from ..security.job_permissions import require_job_access, require_job_admin
@@ -194,6 +194,10 @@ def _JOB_ADMIN(current_user: CurrentUser = Depends(_JOB_MANAGE)):
 
 # --- Jobs Routes ---
 
+def _department_id(org_id: str, department: str) -> str:
+    return hashlib.sha256(json.dumps([org_id, department.casefold()]).encode()).hexdigest()
+
+
 @router.post("/jobs", response_model=JobPublic, status_code=status.HTTP_201_CREATED)
 async def create_job(
     payload: JobCreate,
@@ -209,6 +213,14 @@ async def create_job(
         raise HTTPException(status_code=403,detail='Only an administrator can publish a job')
     if payload.assigneeAccess is not None:
         require_job_admin(current_user)
+    if payload.department not in DEPARTMENTS:
+        department = await db["job_departments"].find_one({
+            "_id": _department_id(current_user.org_id, payload.department),
+            "orgId": current_user.org_id,
+        })
+        if not department:
+            raise HTTPException(status_code=422, detail="Choose an available department.")
+        payload.department = department["name"]
     repo = job_repository(db, current_user)
     request_key = request.headers.get("Idempotency-Key")
     request_hash = None
@@ -399,9 +411,44 @@ async def jobs_rules(
     from ..jobs.rules import public_rules
 
     result = public_rules()
+    if db is not None:
+        result["departments"].extend([
+            row["name"] async for row in db["job_departments"].find({"orgId": current_user.org_id}).sort("name", 1)
+        ])
+    result["canAddDepartment"] = current_user.role == "super_admin" or (
+        current_user.role == "admin" and "jobs.manage" in current_user.permissions
+    )
     from ..services.job_timezone import org_timezone
     result["timezone"] = await org_timezone(db, current_user.org_id) if db is not None else "Asia/Kolkata"
     return result
+
+
+@router.post("/jobs/departments")
+async def add_job_department(
+    department: str = Body(embed=True, max_length=100),
+    current_user: CurrentUser = Depends(_JOB_ADMIN),
+    db: Any = Depends(get_db),
+) -> dict[str, str]:
+    if db is None:
+        raise HTTPException(status_code=503, detail="Database unavailable")
+    try:
+        name = validate_department(department)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    if name in DEPARTMENTS:
+        return {"department": name}
+
+    key = {"_id": _department_id(current_user.org_id, name), "orgId": current_user.org_id}
+    catalog = db["job_departments"]
+    try:
+        await catalog.update_one(key, {"$setOnInsert": {"name": name}}, upsert=True)
+    except DuplicateKeyError:
+        # A simultaneous add may have already saved the same department.
+        pass
+    saved = await catalog.find_one(key)
+    if saved is None:
+        raise HTTPException(status_code=503, detail="Could not save the department. Please retry.")
+    return {"department": saved["name"]}
 
 
 JD_UPLOAD_MAX_MB = 15

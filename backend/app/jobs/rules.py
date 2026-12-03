@@ -94,11 +94,13 @@ def validate_job_title(value: str) -> str:
 
 
 def validate_department(value: str) -> str:
-    cleaned = normalize_spaces(value)
+    cleaned = _validate_charset(value, label="Department", min_len=2, max_len=100, allowed=_TITLE_ALLOWED)
+    if cleaned.casefold() == "other":
+        raise ValueError("Enter the department's name instead of Other.")
     for dept in DEPARTMENTS:
         if cleaned.casefold() == dept.casefold():
             return dept
-    raise ValueError(f"Department must be one of: {', '.join(DEPARTMENTS)}")
+    return cleaned
 
 
 def validate_experience_years(value: Any) -> float:

@@ -3,6 +3,7 @@
 import mongomock_motor
 import pytest
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 
 from app.config import settings
 from app.main import app
@@ -172,6 +173,40 @@ def test_department_must_be_in_predefined_list(client):
     assert ok.status_code == 201
 
 
+@pytest.mark.asyncio
+async def test_admin_department_is_reusable_within_its_organization(db, monkeypatch):
+    admin = _sa()
+    recruiter_id = "recruiter-departments"
+    await db["users"].insert_one({
+        "orgId": "default", "userId": recruiter_id, "name": "Recruiter",
+        "email": "recruiter@example.test", "role": "recruiter", "isActive": True,
+    })
+    recruiter = auth_headers(role="recruiter", user_id=recruiter_id)
+    path = "/api/jobs/departments"
+    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: db)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        denied = await client.post(path, json={"department": "Research"}, headers=recruiter)
+        assert denied.status_code == 403
+        invalid = await client.post(path, json={"department": "Other"}, headers=admin)
+        assert invalid.status_code == 422
+        for name in ("Research   & Development", "research & development"):
+            result = await client.post(path, json={"department": name}, headers=admin)
+            assert result.status_code == 200, result.text
+            assert result.json() == {"department": "Research & Development"}
+
+        rules = (await client.get("/api/jobs/rules", headers=recruiter)).json()
+        assert rules["canAddDepartment"] is False
+        assert rules["departments"].count("Research & Development") == 1
+        other_rules = (await client.get("/api/jobs/rules", headers=_sa("another-organization"))).json()
+        assert "Research & Development" not in other_rules["departments"]
+        created = await client.post("/api/jobs", json=job_payload(
+            "RND-1", "Research Lead", recruiter_id, department="research & development",
+        ), headers=recruiter)
+        assert created.status_code == 201, created.text
+        assert created.json()["department"] == "Research & Development"
+
+
 # ---- Rules endpoint parity + authz ----
 
 def test_rules_endpoint_matches_schema(client):
@@ -181,7 +216,10 @@ def test_rules_endpoint_matches_schema(client):
     assert body["jdMinChars"] == 50 and body["jdMaxChars"] == 10000
     assert body["maxKeywords"] == 20 and body["positionsMin"] == 1 and body["positionsMax"] == 1000
     assert "Engineering" in body["departments"]
-    denied = client.get("/api/jobs/rules", headers=auth_headers(role="technical_interviewer"))
+    interviewer = client.get("/api/jobs/rules", headers=auth_headers(role="technical_interviewer"))
+    assert interviewer.status_code == 200
+    assert interviewer.json()["canAddDepartment"] is False
+    denied = client.get("/api/jobs/rules", headers=auth_headers(role="managerial_interviewer"))
     assert denied.status_code == 403
 
 

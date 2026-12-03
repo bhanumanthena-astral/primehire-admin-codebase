@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {useNavigate} from 'react-router-dom';
+import {useLocation, useNavigate, useSearchParams} from 'react-router-dom';
 import {ArrowDown, ArrowUp, ArrowUpDown, CheckCheck, Loader2} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
@@ -16,13 +16,26 @@ export function DeveloperAssessments(props:Props){
   return <DeveloperAssessmentTable key={props.job?.jobId||'none'} {...props}/>;
 }
 function DeveloperAssessmentTable({job,canShortlist,readOnly,onChanged}:Props){
-  const navigate=useNavigate();
-  const [page,setPage]=useState(0),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false);
+  const navigate=useNavigate(),location=useLocation();
+  const [params,setParams]=useSearchParams();
+  const saved=params.get('assessmentJobId')===job?.jobId?params:new URLSearchParams();
+  const savedRange=new URLSearchParams(saved.get('assessmentRange')||'');
+  const [page,setPage]=useState(Math.max(0,Number(saved.get('assessmentPage'))||0)),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false);
   const [result,setResult]=useState<Page<Application>>({items:[],total:0}),[error,setError]=useState(''),[loading,setLoading]=useState(false);
-  const [sort,setSort]=useState<Sort>('name'),[descending,setDescending]=useState(false);
-  const [scoreField,setScoreField]=useState<'assessment'|'ats'>('ats'),[range,setRange]=useState([0,100]);
-  const [filter,setFilter]=useState(''),[selected,setSelected]=useState<Map<string,string>>(new Map());
+  const [sort,setSort]=useState<Sort>(columns.some(([key])=>key===saved.get('assessmentSort'))?saved.get('assessmentSort') as Sort:'name'),[descending,setDescending]=useState(saved.get('assessmentDescending')==='true');
+  const [scoreField,setScoreField]=useState<'assessment'|'ats'>(savedRange.get('scoreField')==='assessment'?'assessment':'ats'),[range,setRange]=useState([Math.max(0,Math.min(100,Number(savedRange.get('minimum'))||0)),Math.max(0,Math.min(100,Number(savedRange.get('maximum')??100)||0))]);
+  const [filter,setFilter]=useState(saved.get('assessmentRange')||''),[selected,setSelected]=useState<Map<string,string>>(new Map());
   const [message,setMessage]=useState('');
+  useEffect(()=>{
+    if(!job||location.pathname.startsWith('/reports/'))return;
+    const next=new URLSearchParams(location.search);
+    next.set('assessmentJobId',job.jobId);
+    next.set('assessmentRange',filter);
+    next.set('assessmentSort',sort);
+    next.set('assessmentDescending',String(descending));
+    next.set('assessmentPage',String(page));
+    if(next.toString()!==location.search.slice(1))setParams(next,{replace:true});
+  },[job?.jobId,filter,sort,descending,page,location.pathname,location.search,setParams]);
   const action=useRef<AbortController|null>(null);
   useEffect(()=>()=>action.current?.abort(),[]);
   const rangeQuery=`scoreField=${scoreField}&minimum=${range[0]}&maximum=${range[1]}`;
@@ -121,7 +134,7 @@ function DeveloperAssessmentTable({job,canShortlist,readOnly,onChanged}:Props){
           <td className="px-4 py-4">{stageLabel(row.currentStage)}</td>
           <td className="px-4 py-4 capitalize">{(row.assessment?.status||'Not invited').replaceAll('_',' ')}</td>
           <td className="px-4 py-4 font-medium tabular-nums">{row.assessment?.score!=null?`${row.assessment.score}%`:'Pending'}</td>
-          <td className="px-4 py-4"><div className="flex flex-col items-start gap-2"><Button size="sm" variant="outline" disabled={!row.assessment} onClick={()=>navigate(`/reports/applications/${encodeURIComponent(row.applicationId)}`)}>View assessment reports</Button>{canShortlist&&eligible(row)&&<Button size="sm" variant="ghost" disabled={busy||readOnly} onClick={()=>void shortlist([row.applicationId])}>Shortlist for interview</Button>}</div></td>
+          <td className="px-4 py-4"><div className="flex flex-col items-start gap-2"><Button size="sm" variant="outline" disabled={!row.assessment} onClick={()=>navigate(`/reports/applications/${encodeURIComponent(row.applicationId)}`,{state:{returnTo:location.pathname+location.search}})}>View assessment reports</Button>{canShortlist&&eligible(row)&&<Button size="sm" variant="ghost" disabled={busy||readOnly} onClick={()=>void shortlist([row.applicationId])}>Shortlist for interview</Button>}</div></td>
         </tr>)}{!loading&&!result.items.length&&<tr><td colSpan={7} className="p-8 text-center text-muted-foreground">{error?'Candidates could not be loaded.':'No candidates match this view.'}</td></tr>}</tbody>
       </table>
     </div>

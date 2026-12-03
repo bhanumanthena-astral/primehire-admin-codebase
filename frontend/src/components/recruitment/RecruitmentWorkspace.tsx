@@ -1,3 +1,4 @@
+import {useSearchParams} from "react-router-dom";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
@@ -96,7 +97,8 @@ export function RecruitmentWorkspace({
   const [jobs, setJobs] = useState<Job[]>([]);
   const [jobPage, setJobPage] = useState(0);
   const [jobTotal, setJobTotal] = useState(0);
-  const [job, setJob] = useState(scopedJobId || "");
+  const [portalParams] = useSearchParams();
+  const [job, setJob] = useState(scopedJobId || (role === "technical_interviewer" ? portalParams.get("assessmentJobId") : "") || "");
   const assessmentJob = jobs.find(row => row.jobId === job) ?? (!job ? jobs.find(row => caps?.reviewJobIds?.includes(row.jobId)) : undefined);
   const [tracker, setTracker] = useState<Tracker | null>(null);
   const [apps, setApps] = useState<Page<Application>>({ items: [], total: 0 });
@@ -651,7 +653,7 @@ export function RecruitmentWorkspace({
           </Button>
         </div>
       )}
-      <div className="flex justify-end"><Button variant="outline" onClick={()=>window.location.assign("/reports")}>Reports & previous round summaries</Button></div>
+      {role !== "technical_interviewer" && <div className="flex justify-end"><Button variant="outline" onClick={()=>window.location.assign("/reports")}>Reports & previous round summaries</Button></div>}
       {caps && !caps.workerReady && (
         <p
           role="status"
