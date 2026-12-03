@@ -152,7 +152,7 @@ describe('Job Details (Slice 6)', () => {
     vi.mocked(fetchJobNotifications).mockResolvedValue({ jobId: 'job-9', items: [], count: 0 });
     render(<JobDetailsPage jobId="job-9" onBack={() => {}} onChanged={() => {}} onDeleted={() => {}} />);
     expect(await screen.findByText(/No applications yet/)).toBeInTheDocument();
-    expect(screen.getByText('No activity recorded yet.')).toBeInTheDocument();
+    expect(await screen.findByText('No activity recorded yet.')).toBeInTheDocument();
     expect(screen.getByText('No assignment notifications queued yet.')).toBeInTheDocument();
   });
 
@@ -261,8 +261,8 @@ describe('Job Details notifications (Slice 9)', () => {
     } as never);
     render(<JobDetailsPage jobId="job-9" onBack={() => {}} onChanged={() => {}} onDeleted={() => {}} />);
     const section = await screen.findByLabelText('Notifications');
-    expect(section.textContent).toMatch(/Sent/);
-    expect(section.textContent).toMatch(/Queued/);
+    await waitFor(()=>expect(section.textContent).toMatch(/Sent/));
+    await waitFor(()=>expect(section.textContent).toMatch(/Queued/));
   });
 
   it('surfaces failed notifications without claiming delivery', async () => {
@@ -275,8 +275,8 @@ describe('Job Details notifications (Slice 9)', () => {
     } as never);
     render(<JobDetailsPage jobId="job-9" onBack={() => {}} onChanged={() => {}} onDeleted={() => {}} />);
     const section = await screen.findByLabelText('Notifications');
-    expect(section.textContent).toMatch(/Failed/);
-    expect(section.textContent).toMatch(/Email provider unavailable/);
+    await waitFor(()=>expect(section.textContent).toMatch(/Failed/));
+    await waitFor(()=>expect(section.textContent).toMatch(/Email provider unavailable/));
   });
 
   it('shows an error state with retry when the status fetch fails', async () => {
@@ -298,8 +298,8 @@ describe('Job Details audit refinement (Slice 10)', () => {
     ]);
     render(<JobDetailsPage jobId="job-9" onBack={() => {}} onChanged={() => {}} onDeleted={() => {}} />);
     const timeline = await screen.findByLabelText('Activity');
-    expect(timeline.textContent).toMatch(/Asha Admin/);
-    expect(timeline.textContent).toMatch(/asha@elitehr\.com/);
+    await waitFor(()=>expect(timeline.textContent).toMatch(/Asha Admin/));
+    await waitFor(()=>expect(timeline.textContent).toMatch(/asha@elitehr\.com/));
   });
 
   it('preserves the historical identifier when the user is gone', async () => {
@@ -307,7 +307,7 @@ describe('Job Details audit refinement (Slice 10)', () => {
     render(<JobDetailsPage jobId="job-9" onBack={() => {}} onChanged={() => {}} onDeleted={() => {}} />);
     const timeline = await screen.findByLabelText('Activity');
     // user-srivani is not in the directory: snapshot id preserved, never fabricated.
-    expect(timeline.textContent).toMatch(/Former user/);
+    await waitFor(()=>expect(timeline.textContent).toMatch(/Former user/));
   });
 
   it('keeps automatic closure attributed to the system, not a human', async () => {
@@ -323,6 +323,6 @@ describe('Job Details audit refinement (Slice 10)', () => {
     } as never);
     render(<JobDetailsPage jobId="job-9" onBack={() => {}} onChanged={() => {}} onDeleted={() => {}} />);
     const timeline = await screen.findByLabelText('Activity');
-    expect(timeline.textContent).toMatch(/Automatic closure/);
+    await waitFor(()=>expect(timeline.textContent).toMatch(/Automatic closure/));
   });
 });

@@ -280,9 +280,16 @@ class JobRepository:
         async for d in cursor:
             d.pop("_id", None)
             docs.append(d)
-        # Live owner email follows the user record; deleted owners retain snapshot.
+        # Live owner fields follow the user record; deleted owners retain their snapshots.
+        owner_ids = {doc["assigneeUserId"] for doc in docs if doc.get("assigneeUserId")}
+        owners = {}
+        if owner_ids:
+            owners = {owner["userId"]: owner async for owner in self.db["users"].find(
+                {"orgId": org_id, "userId": {"$in": list(owner_ids)}},
+                {"_id": 0, "userId": 1, "email": 1, "name": 1},
+            )}
         for doc in docs:
-            owner = await self.db["users"].find_one({"orgId": org_id, "userId": doc.get("assigneeUserId")})
+            owner = owners.get(doc.get("assigneeUserId"))
             if owner:
                 doc["assigneeEmail"] = owner.get("email", doc.get("assigneeEmail"))
                 doc["assigneeName"] = owner.get("name", doc.get("assigneeName"))

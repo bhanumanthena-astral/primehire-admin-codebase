@@ -351,10 +351,11 @@ async def list_jobs(
         "opened_from": _as_utc(openedFrom), "opened_to": _as_utc(openedTo),
         "closes_from": _as_utc(closesFrom), "closes_to": _as_utc(closesTo),
     }
-    docs = await repo.search(
-        current_user.org_id, **filters, sort=sort, order=order, skip=skip, limit=limit,
+    docs, total = await asyncio.gather(
+        repo.search(current_user.org_id, **filters, sort=sort, order=order, skip=skip, limit=limit),
+        repo.count_search(current_user.org_id, **filters),
     )
-    response.headers["X-Total-Count"] = str(await repo.count_search(current_user.org_id, **filters))
+    response.headers["X-Total-Count"] = str(total)
     from ..services.job_pipeline import pipeline_counts
     totals = await pipeline_counts(db, current_user.org_id, [d['jobId'] for d in docs])
     return [JobPublic(**{**d, 'pipeline': totals[d['jobId']]}) for d in docs]
@@ -877,15 +878,27 @@ async def get_job_detail(
     doc = await repo.get_by_id(job_id, current_user.org_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Job not found")
-    apps = await ApplicationRepository(db).list_by_job(job_id, current_user.org_id, skip=applicationsSkip, limit=applicationsLimit)
-    if current_user.role == "viewer":
-        apps = []
-    total = await db["applications"].count_documents({"orgId": current_user.org_id, "jobId": job_id})
-    active = await db["applications"].count_documents({"orgId": current_user.org_id, "jobId": job_id, "status": "active"})
     from ..services.job_pipeline import pipeline_counts
-    totals = await pipeline_counts(db, current_user.org_id, [job_id], include_history=True)
+
+    async def application_page():
+        if current_user.role == "viewer":
+            return []
+        return await ApplicationRepository(db).list_by_job(
+            job_id, current_user.org_id, skip=applicationsSkip, limit=applicationsLimit,
+        )
+
+    apps, totals = await asyncio.gather(
+        application_page(),
+        pipeline_counts(db, current_user.org_id, [job_id], include_history=True, application_metrics={
+            "totalApplications": True,
+            "activeApplications": {"$eq": ["$status", "active"]},
+        }),
+    )
+    pipeline = totals[job_id]
+    total = pipeline.pop("totalApplications")
+    active = pipeline.pop("activeApplications")
     return JobDetailPublic(
-        job=JobPublic(**{**doc, 'pipeline': totals[job_id]}),
+        job=JobPublic(**{**doc, 'pipeline': pipeline}),
         applications=apps,
         counts={"total": total, "active": active},
         applicationPage={"skip":applicationsSkip,"limit":applicationsLimit,"total":total},

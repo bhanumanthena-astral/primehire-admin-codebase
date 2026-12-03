@@ -5,7 +5,7 @@ import {JobStatusControl} from './JobStatusControl';
 import {JobAccessModal} from './JobAccessControls';
 import {hasJobAccess,isJobAdmin,acceptsResumes} from '../lib/jobAccess';
 import { jobLocalInput, jobUtcInput, jobDate, setJobTimezone } from '../lib/jobTimezone';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
 import {
   archiveJob,
@@ -240,13 +240,15 @@ function NotificationRow({ item }: { item: JobNotification }) {
 }
 
 export default function JobDetailsPage({
-  jobId, onBack, onChanged, onDeleted, onUpload, onShowApplications,
+  jobId, onBack, onChanged, onDeleted, onUpload, onShowApplications, onLoaded, initialDetail,
 }: {
   onUpload?: (job:Job)=>void;
   onShowApplications?: () => void;
   jobId: string;
   onBack: () => void;
   onChanged: (job: Job) => void;
+  onLoaded?: (job: Job) => void;
+  initialDetail?: Promise<JobDetail>;
   onDeleted: (jobId: string) => void;
 }) {
   const { user } = useAuth();
@@ -272,18 +274,23 @@ export default function JobDetailsPage({
   const [directory, setDirectory] = useState<DirectoryUser[]>([]);
   const [applicationOffset, setApplicationOffset] = useState(0);
 
+  const firstDetail = useRef(initialDetail);
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setDetail(await fetchJobDetail(jobId, applicationOffset));
+      const pending = firstDetail.current;
+      const result = await (pending ?? fetchJobDetail(jobId, applicationOffset));
+      setDetail(result);
+      onLoaded?.(result.job);
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Failed to load job.';
       setError(/404/.test(message) ? 'Job not found.' : message);
     } finally {
+      firstDetail.current = undefined;
       setLoading(false);
     }
-  }, [jobId, applicationOffset]);
+  }, [jobId, applicationOffset, onLoaded]);
 
   const loadActivity = useCallback(async () => {
     setActivityLoading(true);
@@ -313,13 +320,18 @@ export default function JobDetailsPage({
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  const detailReady = detail?.job.jobId === jobId;
+  useEffect(() => {
+    if (!detailReady) return;
     void loadActivity();
     void loadNotifications();
-  }, [load, loadActivity, loadNotifications]);
+  }, [detailReady, loadActivity, loadNotifications]);
 
   // Directory for owner names + the assign modal (managers only).
   useEffect(() => {
-    if (!canManage) return;
+    if (!canManage || !detailReady) return;
     let cancelled = false;
     (async () => {
       try {
@@ -332,7 +344,7 @@ export default function JobDetailsPage({
     return () => {
       cancelled = true;
     };
-  }, [canManage]);
+  }, [canManage, detailReady]);
 
   async function refreshJob(): Promise<Job | null> {
     try {

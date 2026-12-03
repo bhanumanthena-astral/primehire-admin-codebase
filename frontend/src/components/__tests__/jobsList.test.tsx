@@ -112,6 +112,7 @@ describe('Jobs lifecycle sync (Slice 7)', () => {
     mockHr();
     vi.mocked(fetchJobsPage).mockResolvedValue({ items: [JOB], total: 1 });
     vi.mocked(fetchApplicationCounts).mockResolvedValue({ 'job-1': 0 });
+    vi.mocked(fetchJobDetail).mockClear();
     vi.mocked(fetchJobDetail).mockResolvedValue({
       job: JOB, applications: [], counts: { total: 0, active: 0 },
     } as never);
@@ -154,6 +155,7 @@ describe('Jobs lifecycle sync (Slice 7)', () => {
     await screen.findByText('BE-1');
     fireEvent.click(screen.getByRole('button', { name: 'Open workspace' }));
     await screen.findAllByRole('heading', { name: 'Backend Engineer' });
+    expect(fetchJobDetail).toHaveBeenCalledOnce();
     // Two-step confirm, then the details header flips to CLOSED.
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm close?' }));

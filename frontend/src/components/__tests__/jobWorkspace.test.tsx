@@ -5,7 +5,10 @@ import {JobWorkspace} from '../JobWorkspace';
 import {JobAssessmentCandidates} from '../JobAssessmentCandidates';
 import {fetchJobDetail,sendAssessments} from '../../lib/hiringApi';
 import {recruitmentRequest} from '../../lib/recruitmentApi';
-vi.mock('../JobDetailsPage',()=>({default:({onUpload,onShowApplications}:any)=><><button onClick={onUpload}>Upload within job</button><button onClick={onShowApplications}>Show applications</button></>}));
+vi.mock('../JobDetailsPage',()=>({default:({jobId,onUpload,onShowApplications,onLoaded}:any)=>{
+ React.useEffect(()=>{void fetchJobDetail(jobId).then(value=>onLoaded(value.job));},[jobId,onLoaded]);
+ return <><button onClick={onUpload}>Upload within job</button><button onClick={onShowApplications}>Show applications</button></>;
+}}));
 vi.mock('../JobApplicationsPage',()=>({JobApplicationsPage:({job,onBack}:any)=><section><p>Applications scope: {job.jobId}</p><button onClick={onBack}>Back to job</button></section>}));
 vi.mock('../ResumeIntakePage',()=>({default:({scopedJob}:any)=><p>Resume scope: {scopedJob.jobId}</p>}));
 vi.mock('../recruitment/RecruitmentWorkspace',()=>({RecruitmentWorkspace:({scopedJobId}:any)=><p>Schedule scope: {scopedJobId}</p>}));
@@ -59,6 +62,7 @@ it('keeps resume and scheduling stages under the job and supports exit',async()=
  await screen.findByRole('heading',{name:'Engineer'});fireEvent.click(screen.getByText('Upload within job'));expect(await screen.findByText('Resume scope: job-a')).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'3. Assessments'}));expect(await screen.findByText('Assessment scope: job-a')).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'5. Interview scheduling'}));expect(await screen.findByText('Schedule scope: job-a')).toBeInTheDocument();
+ expect(fetchJobDetail).toHaveBeenCalledOnce();
  fireEvent.click(screen.getByRole('button',{name:'Exit to jobs'}));expect(exit).toHaveBeenCalledOnce();
 });
 it('shows scores, selects explicit candidates and queues invitations after confirmation',async()=>{

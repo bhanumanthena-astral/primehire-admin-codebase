@@ -261,7 +261,6 @@ export async function fetchJobs(): Promise<Job[]> {
 }
 
 export async function fetchJobsPage(query: JobQuery = {}): Promise<JobPage> {
-  await fetchRules().catch(() => undefined);
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && value !== null && value !== '') {
@@ -269,7 +268,10 @@ export async function fetchJobsPage(query: JobQuery = {}): Promise<JobPage> {
     }
   }
   const qs = params.toString();
-  const res = await hiringFetch(`${API_BASE}/api/jobs${qs ? `?${qs}` : ''}`);
+  const [res] = await Promise.all([
+    hiringFetch(`${API_BASE}/api/jobs${qs ? `?${qs}` : ''}`),
+    fetchRules().catch(() => undefined),
+  ]);
   if (!res.ok) throw new Error(await apiErrorMessage(res));
   const items = (await res.json()) as Job[];
   return { items, total: Number(res.headers.get('X-Total-Count') ?? items.length) };

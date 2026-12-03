@@ -17,6 +17,8 @@ import {
   deleteJob,
   fetchApplicationCounts,
   fetchJobsPage,
+  fetchJobDetail,
+  type JobDetail,
   fetchUserDirectory,
   reopenJob,
   updateJob,
@@ -174,7 +176,14 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
   const canManage = isJobAdmin(user) || hasJobAccess(user,'edit') || hasJobAccess(user,'create');
   const [accessJob,setAccessJob] = useState<Job|null>(null);
   const [mode, setMode] = useState<'list' | 'create' | 'details' | 'owners'>('list');
-  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [selectedJob, setSelectedJob] = useState<{id: string; detail: Promise<JobDetail>} | null>(null);
+  const openJob = (id: string) => {
+    const detail = fetchJobDetail(id, 0);
+    // The workspace chunk may still be downloading when the request fails.
+    void detail.catch(() => undefined);
+    setSelectedJob({id, detail});
+    setMode('details');
+  };
 
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [debounced, setDebounced] = useState<Filters>(EMPTY_FILTERS);
@@ -193,6 +202,7 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
   // Assignee directory (managers only) + full job list for owner counts.
   const [directory, setDirectory] = useState<DirectoryUser[]>([]);
   const [allJobs, setAllJobs] = useState<Job[]>([]);
+  const [ownerDataReady, setOwnerDataReady] = useState(false);
 
   const [editing, setEditing] = useState<Job | null>(null);
   const [assigning, setAssigning] = useState<Job | null>(null);
@@ -233,10 +243,10 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
     void load();
   }, [load]);
 
-  // Directory + full list power the Owners view and owner resolution.
-  // Best-effort: the list works without them (email snapshots remain).
+  // Only Owners and Reassign use this wider job list.
+  const needsOwners = mode === 'owners' || assigning !== null;
   useEffect(() => {
-    if (!canManage) return;
+    if (!canManage || !needsOwners || ownerDataReady) return;
     let cancelled = false;
     (async () => {
       try {
@@ -247,18 +257,20 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
         if (!cancelled) {
           setDirectory(users);
           setAllJobs(full);
+          setOwnerDataReady(true);
         }
       } catch {
         if (!cancelled) {
           setDirectory([]);
           setAllJobs([]);
+          setOwnerDataReady(true);
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [canManage]);
+  }, [canManage, needsOwners, ownerDataReady]);
 
   const openCounts = useMemo(() => openCountsByAssignee(allJobs), [allJobs]);
 
@@ -329,7 +341,7 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
       <Suspense fallback={<LoadingState label="Opening job form…"/>}>
         <CreateJobForm
           onCreated={(job) => {
-            setSelectedJobId(job.jobId);setMode('details');
+            openJob(job.jobId);
             void load();
           }}
           onExit={() => {
@@ -341,15 +353,17 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
     );
   }
 
-  if (mode === 'details' && selectedJobId) {
+  if (mode === 'details' && selectedJob) {
     return (
       <Suspense fallback={<LoadingState label="Opening job workspace…"/>}>
         <JobWorkspace
-          jobId={selectedJobId}
+          key={selectedJob.id}
+          jobId={selectedJob.id}
+          initialDetail={selectedJob.detail}
           renderAssessments={renderAssessments}
           onBack={() => {
             setMode('list');
-            setSelectedJobId(null);
+            setSelectedJob(null);
             void load();
           }}
           onChanged={(updated) => {
@@ -359,7 +373,7 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
             setJobs((prev) => prev.filter((j) => j.jobId !== jobId));
             setTotal((t) => Math.max(0, t - 1));
             setMode('list');
-            setSelectedJobId(null);
+            setSelectedJob(null);
           }}
         />
       </Suspense>
@@ -383,16 +397,14 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
         ) : undefined}
       />
 
-      {mode === 'owners' && canManage && (
+      {mode === 'owners' && canManage && !ownerDataReady && <LoadingState label="Loading owners…"/>}
+      {mode === 'owners' && canManage && ownerDataReady && (
         <OwnersDirectory
           directory={directory}
           jobs={allJobs.length > 0 ? allJobs : jobs}
           counts={counts}
           onReassign={(job) => setAssigning(job)}
-          onOpen={(jobId) => {
-            setSelectedJobId(jobId);
-            setMode('details');
-          }}
+          onOpen={openJob}
         />
       )}
       {mode !== 'owners' && (
@@ -561,8 +573,8 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
         ) : (
           <div className="apple-job-grid grid items-start gap-3">
             {jobs.map(j=><JobCard key={j.jobId} job={j} user={user} count={counts[j.jobId]??0} busy={busyId===j.jobId}
-              onView={()=>{setSelectedJobId(j.jobId);setMode('details');}}
-              onUpload={()=>{setSelectedJobId(j.jobId);setMode('details');}} onEdit={()=>setEditing(j)} onAssign={()=>setAssigning(j)} onAccess={()=>setAccessJob(j)}
+              onView={()=>openJob(j.jobId)}
+              onUpload={()=>openJob(j.jobId)} onEdit={()=>setEditing(j)} onAssign={()=>setAssigning(j)} onAccess={()=>setAccessJob(j)}
               onStatus={status=>{
                 if(status==='OPEN'&&['CLOSED','ARCHIVED'].includes(j.lifecycleStatus||'')) {setReopening(j);return;}
                 void runAction(j.jobId,()=>status==='CLOSED'?closeJob(j.jobId):status==='ARCHIVED'?archiveJob(j.jobId):setJobLifecycle(j.jobId,status as "OPEN"|"ON_HOLD"));
@@ -611,7 +623,8 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
           onError={setActionError}
         />
       )}
-      {assigning && (
+      {assigning && !ownerDataReady && <LoadingState label="Loading assignees…"/>}
+      {assigning && ownerDataReady && (
         <AssignModal
           job={assigning}
           directory={directory}
