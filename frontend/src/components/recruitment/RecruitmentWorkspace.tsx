@@ -1013,6 +1013,7 @@ export function RecruitmentWorkspace({
                         <Button
                           variant="ghost"
                           size="sm"
+                          disabled={!!impersonatingUser}
                           onClick={() =>
                             void recruitmentRequest(
                               `/notifications/${n.notificationId}/read`,
@@ -1063,7 +1064,7 @@ export function RecruitmentWorkspace({
       )}
     </div>
   );
-  const detail = opened ? <InterviewReviewPage key={opened.interviewId} initial={opened} initialTab={openedTab}
+  const detail = opened ? <InterviewReviewPage key={opened.interviewId} initial={opened} initialTab={openedTab} readOnly={!!impersonatingUser}
     onReviewSubmitted={interview=>{
       setReviewCompletion({interviewId:interview.interviewId,candidateName:interview.candidate.name,round:interview.round});
       setOpened(null);setView('interviews');setBucket('completed');setInterviewPage(0);

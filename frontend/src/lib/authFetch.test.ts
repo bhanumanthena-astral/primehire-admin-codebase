@@ -20,3 +20,31 @@ it('can recover and retry after a successful token refresh',async()=>{
  const fetch=vi.fn().mockResolvedValueOnce(new Response('{}',{status:401})).mockResolvedValueOnce(new Response(JSON.stringify({accessToken:'new-token'}),{status:200})).mockResolvedValueOnce(new Response('{}',{status:200}));vi.stubGlobal('fetch',fetch);
  expect((await authFetch('/api/example')).status).toBe(200);expect(getAccessToken()).toBe('new-token');expect(fetch).toHaveBeenCalledTimes(3);expect(failed).not.toHaveBeenCalled();
 });
+
+it('keeps an expired View As request from falling back to the admin session', async () => {
+  setAccessToken('view-as-token', { viewAs: true });
+  const fetch = vi.fn().mockResolvedValueOnce(new Response('{}', { status: 401 }));
+  vi.stubGlobal('fetch', fetch);
+
+  expect((await authFetch('/api/recruitment/jobs')).status).toBe(401);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer view-as-token');
+  expect(getAccessToken()).toBe('view-as-token');
+  expect(failed).not.toHaveBeenCalled();
+});
+
+it('does not overwrite View As when an earlier admin refresh finishes', async () => {
+  let finishRefresh!: (response: Response) => void;
+  const refresh = new Promise<Response>(resolve => { finishRefresh = resolve; });
+  const fetch = vi.fn().mockResolvedValueOnce(new Response('{}', { status: 401 })).mockReturnValueOnce(refresh);
+  vi.stubGlobal('fetch', fetch);
+  const earlierRequest = authFetch('/api/admin-data');
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+
+  setAccessToken('view-as-token', { viewAs: true });
+  finishRefresh(new Response(JSON.stringify({ accessToken: 'refreshed-admin-token' })));
+
+  expect((await earlierRequest).status).toBe(401);
+  expect(getAccessToken()).toBe('view-as-token');
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

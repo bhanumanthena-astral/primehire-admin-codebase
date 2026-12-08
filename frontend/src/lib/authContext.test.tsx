@@ -50,3 +50,32 @@ it('records a successful Google login without storing account data or credential
     expect(JSON.stringify(localStorage)).not.toContain('synthetic@example.test');
   }finally{vi.unstubAllGlobals();setAccessToken(null);localStorage.clear();}
 });
+
+it('signs out the admin session when signing out from View As', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ accessToken: 'admin-token', user: { name: 'Test Admin' } })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ accessToken: 'view-token', impersonating: { name: 'Test Developer' } })))
+    .mockResolvedValueOnce(new Response('{}'));
+  vi.stubGlobal('fetch', fetch);
+  function Probe() {
+    const auth = useAuth();
+    return <>
+      <button onClick={() => void auth.viewAs('test-developer', 'Verify test assignments')}>View As</button>
+      <button onClick={() => void auth.logout()}>Sign out</button>
+      <span>{auth.user?.name || 'Signed out'}</span>
+    </>;
+  }
+  try {
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await screen.findByText('Test Admin');
+    fireEvent.click(screen.getByRole('button', { name: 'View As' }));
+    await screen.findByText('Test Developer');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByText('Signed out');
+    expect(fetch.mock.calls[2][0]).toBe('/api/auth/logout');
+    expect(fetch.mock.calls[2][1].headers.get('Authorization')).toBe('Bearer admin-token');
+  } finally {
+    vi.unstubAllGlobals();
+    setAccessToken(null);
+  }
+});

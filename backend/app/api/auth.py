@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from datetime import timedelta
-import logging
 from typing import Any
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response, status
 
 from ..config import settings
 from ..security.deps import CurrentUser, get_current_user, require_super_admin, get_db
+from ..models.hiring import AuditLogRepository
 from ..models.organization import OrganizationRepository, DEFAULT_ORG_ID
 from ..models.user import (
     UserRepository,
@@ -60,8 +60,6 @@ from ..security.tokens import (
     MFA_TOKEN_LIFETIME,
 )
 
-logger = logging.getLogger(__name__)
-
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 REFRESH_COOKIE_NAME = "primehire_refresh_token"
@@ -94,7 +92,6 @@ async def accept_invite(payload: AcceptInviteRequest, request: Request, db: Any 
     )
     if saved.modified_count != 1:
         raise HTTPException(status_code=400, detail="Invalid or expired invitation")
-    from ..models.hiring import AuditLogRepository
     await AuditLogRepository(db).log(org_id=user["orgId"], actor_user_id=user["userId"],
         action="user.password_setup", resource_type="user", resource_id=user["userId"],
         details={"source":"invitation"}, ip_address="")
@@ -399,7 +396,7 @@ async def get_me(
     if db is None:
         raise HTTPException(status_code=503, detail="Database unavailable")
     user_repo = UserRepository(db)
-    user = await user_repo.get_by_id(current_user.user_id)
+    user = await user_repo.get_by_id(current_user.user_id, current_user.org_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     return UserPublic(**to_public_user(user))
@@ -565,6 +562,8 @@ async def view_as(
     target = await user_repo.get_by_id(payload.targetUserId)
     if not target:
         raise HTTPException(status_code=404, detail="Target user not found")
+    if not target.get("isActive", True):
+        raise HTTPException(status_code=403, detail="Cannot view an inactive account")
 
     # Time-limited 30-minute impersonation token
     impersonation_token = create_access_token(
@@ -576,12 +575,10 @@ async def view_as(
         expires_delta=timedelta(minutes=30),
     )
 
-    logger.info(
-        "SuperAdmin %s impersonating user %s (%s). Reason: %s",
-        super_admin.user_id,
-        target["userId"],
-        target["email"],
-        payload.reason,
+    await AuditLogRepository(db).log(
+        org_id=target["orgId"], actor_user_id=super_admin.user_id,
+        action="user.view_as", resource_type="user", resource_id=target["userId"],
+        details={"reason": payload.reason},
     )
 
     return {

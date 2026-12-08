@@ -449,3 +449,46 @@ test('developer returns from an assessment report to the same candidate table', 
   await expect(candidate).toBeVisible();
   expect(await originalRow.evaluate(row=>row.isConnected)).toBe(true);
 });
+
+test('Super Admin View As opens the same assigned Developer Portal in read-only mode', async ({ page }) => {
+  const loginResponse = await page.request.post('/api/auth/login', {
+    data: { email: 'admin@example.com', password: 'Browser-test-only-2026!' },
+  });
+  expect(loginResponse.ok()).toBeTruthy();
+  const admin = await loginResponse.json();
+  const assigned = await page.request.put('/api/jobs/recruit-job/developer-assignment', {
+    headers: { Authorization: `Bearer ${admin.accessToken}` },
+    data: { userId: 'browser-technical_interviewer' },
+  });
+  expect(assigned.ok()).toBeTruthy();
+
+  await page.goto('/login');
+  await page.getByPlaceholder('Enter Email / Phone No').fill('technical_interviewer@example.com');
+  await page.getByPlaceholder('Passcode').fill('Browser-test-only-2026!');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const table = page.getByRole('table', { name: 'Candidate assessments' });
+  const candidate = table.getByRole('row').filter({ hasText: 'Interview Candidate 0' });
+  const shortlist = candidate.getByRole('button', { name: 'Shortlist for interview' });
+  await expect(shortlist).toBeEnabled();
+  const signedInRows = await table.getByRole('rowheader').allTextContents();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+
+  await page.getByPlaceholder('Enter Email / Phone No').fill('admin@example.com');
+  await page.getByPlaceholder('Passcode').fill('Browser-test-only-2026!');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: /^Team & Access/ }).click();
+  const member = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Rahul Demo' }) });
+  await member.getByRole('button', { name: 'View As', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Impersonate User' });
+  await dialog.getByRole('textbox').fill('Review assigned Developer Portal');
+  await dialog.getByRole('button', { name: 'Confirm & View As' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Developer Portal', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Recruitment Platform Engineer' })).toBeVisible();
+  await expect(table.getByRole('rowheader')).toHaveText(signedInRows);
+  await expect(shortlist).toBeDisabled();
+  await expect(candidate.getByRole('button', { name: 'View assessment reports' })).toBeEnabled();
+
+  await page.getByRole('button', { name: 'Exit View' }).click();
+  await expect(member.getByRole('button', { name: 'View As', exact: true })).toBeVisible();
+});

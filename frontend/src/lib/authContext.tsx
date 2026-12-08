@@ -32,14 +32,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [originalUser, setOriginalUser] = useState<User | null>(null);
   const authEpoch = useRef(0);
 
-  const fetchProfile = useCallback(async () => {
+  const fetchProfile = useCallback(async (viewingAs = false) => {
+    const epoch = authEpoch.current;
     try {
       const res = await authFetch('/api/auth/me');
+      if (epoch !== authEpoch.current) return;
       if (res.ok) {
         const data = await res.json();
+        if (epoch !== authEpoch.current) return;
         setUser(data);
         return data;
-      } else if (res.status === 401 || res.status === 403) {
+      } else if (!viewingAs && (res.status === 401 || res.status === 403)) {
         setUser(null);
         setAccessToken(null);
         setTokenState(null);
@@ -52,8 +55,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const refreshUser = useCallback(async () => {
-    await fetchProfile();
-  }, [fetchProfile]);
+    await fetchProfile(!!impersonatingUser);
+  }, [fetchProfile, impersonatingUser]);
 
   // Initial bootstrap: try refreshing token using httpOnly cookie
   useEffect(() => {
@@ -169,24 +172,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   },[]);
 
   const logout = async () => {
-    authEpoch.current++;
+    const epoch = ++authEpoch.current;
+    if (originalToken) setAccessToken(originalToken);
+    setTokenState(null);
+    setUser(null);
+    setImpersonatingUser(null);
+    setOriginalToken(null);
+    setOriginalUser(null);
     try {
       await authFetch('/api/auth/logout', { method: 'POST' });
     } catch {
       // Ignore network errors on logout
     } finally {
-      setAccessToken(null);
-      setTokenState(null);
-      setUser(null);
-      setImpersonatingUser(null);
-      setOriginalToken(null);
-      setOriginalUser(null);
+      if (epoch === authEpoch.current) setAccessToken(null);
     }
   };
 
   const viewAs = async (targetUserId: string, reason: string) => {
     if (originalToken) throw new Error('Exit the current view-as session before switching users.');
-    const currentTok = getAccessToken();
+    const epoch = authEpoch.current;
     const currentUser = user;
     const res = await authFetch('/api/auth/view-as', {
       method: 'POST',
@@ -200,9 +204,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     const data = await res.json();
+    const currentTok = getAccessToken();
+    if (epoch !== authEpoch.current || !currentTok) throw new Error('Your session changed. Try again.');
+    authEpoch.current++;
     setOriginalToken(currentTok);
     setOriginalUser(currentUser);
-    setAccessToken(data.accessToken);
+    setAccessToken(data.accessToken, { viewAs: true });
     setTokenState(data.accessToken);
     setImpersonatingUser(data.impersonating);
     setUser(data.impersonating);
@@ -210,6 +217,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const exitViewAs = () => {
     if (originalToken) {
+      authEpoch.current++;
       setAccessToken(originalToken);
       setTokenState(originalToken);
       setUser(originalUser);

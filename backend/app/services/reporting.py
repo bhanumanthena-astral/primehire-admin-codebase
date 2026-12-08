@@ -27,9 +27,9 @@ def stable(*parts):
 
 
 async def audit(db,user,action,key,details=None):
-    await AuditLogRepository(db).log(org_id=user.org_id,actor_user_id=user.user_id,
+    await AuditLogRepository(db).log(org_id=user.org_id,actor_user_id=user.actor_user_id,
         action='reports.'+action,resource_type='report',resource_id=key,
-        details={'role':user.role,**(details or {})})
+        details={'role':user.role,**(details or {}),**({'impersonating':user.impersonating} if user.impersonating else {})})
 
 
 async def report_review_jobs(db, user):

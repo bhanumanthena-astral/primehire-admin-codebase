@@ -34,7 +34,7 @@ type CompanyDirectory = {
 };
 const permissionLabel = (key:string) => key === 'whatsapp.campaign' ? 'WhatsApp campaigns' : key.replace(/[._]/g,' ');
 
-export const UsersManagementPage: React.FC = () => {
+export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onViewAs }) => {
   const { user: currentUser, viewAs } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -201,6 +201,7 @@ export const UsersManagementPage: React.FC = () => {
       await viewAs(targetUser.userId, viewAsReason);
       setTargetUser(null);
       setViewAsReason('');
+      onViewAs?.();
     } catch (err: any) {
       alert(err.message || 'Failed to switch view');
     } finally {
@@ -314,7 +315,7 @@ export const UsersManagementPage: React.FC = () => {
                     <div className="mt-auto flex flex-wrap items-center gap-1 border-t pt-3">
                       {!isJobAdmin(u)&&<Button variant="ghost" className="text-xs font-bold underline" onClick={()=>{setAccessError('');setAccessUser(u);setUserAccess(u.jobAccess??defaultJobAccess(u.role));}}>Access</Button>}
                       {u.isActive && u.passwordSetupRequired && <Button variant="ghost" className="text-xs underline" onClick={() => reissueInvite(u)}>New invitation</Button>}
-                      {currentUser?.role === 'super_admin' && u.userId !== currentUser.userId && (
+                      {currentUser?.role === 'super_admin' && u.isActive !== false && u.userId !== currentUser.userId && (
                         <Button variant="ghost"
                           onClick={() => setTargetUser(u)}
                           className="px-2.5 py-1 text-xs font-medium text-warning dark:text-warning hover:bg-[var(--warning-soft)] dark:hover:bg-[var(--warning-soft)]/50 rounded border border-warning/30 dark:border-warning/30 inline-flex items-center gap-1 transition-colors"

@@ -1,7 +1,8 @@
 from datetime import timedelta
 
 from app.models.recruitment import now
-from tests.test_recruitment import client, headers
+from app.services import recruitment
+from tests.test_recruitment import client, create, headers
 
 
 async def test_report_capabilities_and_application_history_contract(client):
@@ -43,3 +44,45 @@ async def test_view_as_and_session_revocation_are_scoped(client, db):
     assert (await client.delete('/api/auth/sessions/audit-own', headers=headers('hr'))).status_code == 404
     assert (await client.delete('/api/auth/sessions/audit-own', headers=headers())).status_code == 200
     assert (await db.sessions.find_one({'sessionId': 'audit-own'}))['revokedAt'] is not None
+
+
+async def test_view_as_developer_matches_signed_in_portal(client, db, monkeypatch):
+    target = 'technical_interviewer'
+    interview = await create(client)
+    clock = now()
+    monkeypatch.setattr(recruitment, 'now', lambda: clock)
+    await db.recruit_profiles.insert_one({'orgId': 'default', 'userId': target,
+        'reviewJobIds': ['job'], 'visibleFields': ['skills', 'assessment']})
+    await db.jobs.insert_one({'orgId': 'default', 'jobId': 'another-job', 'assignedDeveloperUserId': 'another-developer'})
+    view = await client.post('/api/auth/view-as', headers=headers(),
+                             json={'targetUserId': target, 'reason': 'Check assigned developer portal'})
+    assert view.status_code == 200, view.text
+    viewing = {'Authorization': f'Bearer {view.json()["accessToken"]}'}
+    signed_in = headers(target)
+
+    for path in ['/api/recruitment/jobs', '/api/recruitment/applications?jobId=job',
+                 '/api/recruitment/interviews?bucket=upcoming', '/api/recruitment/notifications',
+                 '/api/auth/me', '/api/reporting/applications/app0']:
+        direct = await client.get(path, headers=signed_in)
+        preview = await client.get(path, headers=viewing)
+        assert direct.status_code == preview.status_code == 200, (path, preview.text)
+        assert direct.json() == preview.json(), path
+
+    for auth in [signed_in, viewing]:
+        capabilities = await client.get('/api/recruitment/capabilities', headers=auth)
+        assert capabilities.json()['reviewJobIds'] == ['job']
+        tracker = await client.get('/api/recruitment/tracker', headers=auth)
+        assert tracker.json()['reviewerSummary']['assigned'] == 1
+        detail = await client.get(f'/api/recruitment/interviews/{interview["interviewId"]}', headers=auth)
+        assert detail.json()['candidate']['skills'] == ['Python']
+        assert 'summary' not in detail.json()['candidate']
+
+    shortlist = await client.post('/api/recruitment/applications/app1/shortlist', headers=viewing)
+    assert shortlist.status_code == 403, shortlist.text
+    assert (await client.post('/api/auth/logout-all', headers=viewing)).status_code == 403
+    assert await db.audit_log.find_one({'action': 'user.view_as', 'actorUserId': 'super_admin', 'resourceId': target})
+    assert await db.audit_log.find_one({'action': 'reports.application_history_viewed',
+                                        'actorUserId': 'super_admin', 'details.impersonating': target})
+
+    await db.users.update_one({'userId': target}, {'$set': {'isActive': False}})
+    assert (await client.get('/api/recruitment/jobs', headers=viewing)).status_code == 401

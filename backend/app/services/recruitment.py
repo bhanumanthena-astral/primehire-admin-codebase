@@ -78,11 +78,11 @@ async def latest_interviews(db, user, application_ids):
 async def audit(db, user, action, key, details=None):
     await AuditLogRepository(db).log(
         org_id=user.org_id,
-        actor_user_id=user.user_id,
+        actor_user_id=user.actor_user_id,
         action=f"recruitment.{action}",
         resource_type="recruitment",
         resource_id=key,
-        details=details or {},
+        details={**(details or {}), **({"impersonating": user.impersonating} if user.impersonating else {})},
     )
 
 

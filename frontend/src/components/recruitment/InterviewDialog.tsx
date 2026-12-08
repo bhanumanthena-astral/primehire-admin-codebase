@@ -100,6 +100,7 @@ export function InterviewReviewPage({
   onReschedule,
   onReviewSubmitted,
   initialTab='brief',
+  readOnly=false,
 }: {
   initial: Interview;
   onClose: () => void;
@@ -107,6 +108,7 @@ export function InterviewReviewPage({
   onReschedule: (i: Interview) => void;
   onReviewSubmitted?: (interview:Interview) => void;
   initialTab?: 'brief'|'reviews';
+  readOnly?: boolean;
 }) {
   const [row, setRow] = useState(initial);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -204,7 +206,7 @@ export function InterviewReviewPage({
   }, [evaluationDirty, dirtyQuestions.size]);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if(busy||reviewSubmissionStarted.current||row.review||!row.canReview||reviewNotStarted)return;
+    if(readOnly||busy||reviewSubmissionStarted.current||row.review||!row.canReview||reviewNotStarted)return;
     reviewSubmissionStarted.current=true;
     setBusy(true);setError('');setNotice('');
     let saved:Interview;
@@ -316,7 +318,7 @@ export function InterviewReviewPage({
         ))}
       </div>
       <div className="space-y-6 px-4 py-6 sm:px-8">
-        {traitConfig&&<TraitManager interviewId={row.interviewId} readOnly={!row.canEditTraits} key={row.interviewId+traitConfig.revision} jobId={row.jobId} round={row.round} configuration={traitConfig} onSaved={config=>{setRow({...row,traitConfig:config} as any);setScorecard({});setEvaluationDirty(true);}}/>}
+        {traitConfig&&<TraitManager interviewId={row.interviewId} readOnly={readOnly||!row.canEditTraits} key={row.interviewId+traitConfig.revision} jobId={row.jobId} round={row.round} configuration={traitConfig} onSaved={config=>{setRow({...row,traitConfig:config} as any);setScorecard({});setEvaluationDirty(true);}}/>}
         {error && (
           <p
             role="alert"
@@ -369,7 +371,7 @@ export function InterviewReviewPage({
                 {row.canReveal && !reveal && (
                   <Button
                     variant="outline"
-                    disabled={busy}
+                    disabled={busy||readOnly}
                     onClick={() =>
                       void run(
                         async () =>
@@ -472,10 +474,11 @@ export function InterviewReviewPage({
               <ReviewCard key={r.reviewId} review={r} />
             ))}
             {row.review ? (
-              <><ReviewCard review={row.review} />{row.round === 'managerial' && row.interviewerId === row.review.reviewerId && row.review.managerialSummary?.status !== 'completed' && <Button disabled={busy} variant="outline" onClick={() => void run(() => recruitmentRequest(`/interviews/${row.interviewId}/managerial-summary`, {}), 'AI summary generation finished.')}>Retry AI summary</Button>}</>
+              <><ReviewCard review={row.review} />{row.round === 'managerial' && row.interviewerId === row.review.reviewerId && row.review.managerialSummary?.status !== 'completed' && <Button disabled={busy||readOnly} variant="outline" onClick={() => void run(() => recruitmentRequest(`/interviews/${row.interviewId}/managerial-summary`, {}), 'AI summary generation finished.')}>Retry AI summary</Button>}</>
             ) : row.canReview ? (
-              <form className="flex min-w-0 flex-col gap-5 rounded-2xl border border-border bg-card p-4 sm:p-6" onSubmit={submit} onChange={() => setEvaluationDirty(true)}>
-                {reviewNotStarted&&<p id="review-availability" role="status" className="rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm">Review submission opens at <strong>{formatTime(row.startsAt)} IST</strong>. You can prepare your feedback now; Submit review becomes available automatically when the interview starts.</p>}
+              <form onSubmit={submit} onChange={() => setEvaluationDirty(true)}>
+                <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-5 rounded-2xl border border-border bg-card p-4 sm:p-6">
+                {!readOnly&&reviewNotStarted&&<p id="review-availability" role="status" className="rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm">Review submission opens at <strong>{formatTime(row.startsAt)} IST</strong>. You can prepare your feedback now; Submit review becomes available automatically when the interview starts.</p>}
                 <h3 className="flex items-center gap-2 font-bold">
                   <MessageSquare className="h-4 w-4" />
                   Your interview review
@@ -595,11 +598,12 @@ export function InterviewReviewPage({
                   disabled={
                     busy || reviewNotStarted
                   }
-                  aria-describedby={reviewNotStarted?'review-availability':undefined}
+                  aria-describedby={!readOnly&&reviewNotStarted?'review-availability':undefined}
                 >
                   {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Submit review
                 </Button>
+                </fieldset>
               </form>
             ) : (
               <p className="text-sm text-muted-foreground">

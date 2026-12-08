@@ -42,6 +42,11 @@ class CurrentUser:
     permissions: frozenset[str]
     session_id: str
     impersonating: str | None = None
+    impersonator_id: str | None = None
+
+    @property
+    def actor_user_id(self) -> str:
+        return self.impersonator_id or self.user_id
 
     @property
     def is_super_admin(self) -> bool:
@@ -51,6 +56,7 @@ class CurrentUser:
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(security_bearer),
     db: Any = Depends(get_db),
+    request: Request = None,
 ) -> CurrentUser:
     """Extract and validate the JWT Bearer token, returning the CurrentUser context."""
     if not credentials or not credentials.credentials:
@@ -88,6 +94,11 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    if impersonating and request is not None and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        raise HTTPException(403, "View-as sessions are read-only")
+    if impersonating and db is None:
+        raise HTTPException(503, "View-as account access is unavailable")
+
     user = None
     # If DB is reachable, verify user is not disabled and session is not revoked
     if db is not None:
@@ -95,6 +106,10 @@ async def get_current_user(
             try:
                 # Check user status if record exists
                 user = await db["users"].find_one({"userId": impersonating or user_id, "orgId":org_id})
+                if impersonating:
+                    actor = await db["users"].find_one({"userId": user_id, "role": Role.SUPER_ADMIN.value})
+                    if user is None or not actor or not actor.get("isActive", True):
+                        raise HTTPException(401, "View-as account access has changed")
                 if user is not None and not user.get("isActive", True):
                     raise HTTPException(
                         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -152,12 +167,13 @@ async def get_current_user(
             removed.add('resumes.upload')
         perms = perms.difference(removed)
     return CurrentUser(
-        user_id=user_id,
+        user_id=impersonating or user_id,
         org_id=org_id,
         role=role,
         permissions=perms,
         session_id=session_id or "",
         impersonating=impersonating,
+        impersonator_id=user_id if impersonating else None,
     )
 
 

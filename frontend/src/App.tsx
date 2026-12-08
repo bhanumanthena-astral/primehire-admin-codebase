@@ -138,6 +138,9 @@ function AdminDashboard() {
   }, []);
 
   const canManageUsers = user?.role === 'super_admin' || user?.role === 'admin';
+  useEffect(() => {
+    if (user?.role === 'super_admin' && location.state?.openTeam) setActiveTab('users');
+  }, [user?.role, location.state?.openTeam]);
   useEffect(()=>{const handler=()=>{if(canManageUsers)setActiveTab('users');};window.addEventListener('elite:manage-team',handler);return()=>window.removeEventListener('elite:manage-team',handler);},[canManageUsers]);
   const availableTabs = hiringNavigation([
     ...(['super_admin','admin','recruiter','hr'].includes(user?.role||'')?[{id:'recruitment',label:'Recruitment Tracker',short:'Recruitment',icon:Users}]:[]),
@@ -601,7 +604,7 @@ function AdminDashboard() {
                 onDeleteTemplate={id => handleSetTemplates(templates.filter(t => t.id !== id))}
               />
             )}
-            {activeTab === 'users' && <UsersManagementPage />}
+            {activeTab === 'users' && <UsersManagementPage onViewAs={() => navigate('/', { replace: true })} />}
           </Suspense>
         </main>
       </div>
@@ -641,8 +644,7 @@ export default function App() {
               path="/*"
               element={
                 <PrivateRoute>
-                  <ImpersonationBanner />
-                  <RoleWorkspace />
+                  <WorkspaceRoute />
                 </PrivateRoute>
               }
             />
@@ -652,6 +654,14 @@ export default function App() {
       </AuthProvider>
     </BrowserRouter>
   );
+}
+
+function WorkspaceRoute() {
+  const { user } = useAuth();
+  return <>
+    <ImpersonationBanner />
+    <RoleWorkspace key={user && `${user.orgId}:${user.userId}`} />
+  </>;
 }
 
 function RoleWorkspace() {

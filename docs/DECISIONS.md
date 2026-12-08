@@ -427,10 +427,8 @@ Returns `429 + Retry-After` header. Optional Mongo-backed limiter (TTL collectio
 
 - `POST /api/auth/view-as` — super_admin only, requires `{ targetUserId, reason }`.
 - Returns a time-limited (30 min) access token with `impersonating: targetUserId` claim.
-- Read-only by default. Any write in this mode:
-  - Attributed to the super_admin (`actor.userId = super_admin, actor.impersonating = target`).
-  - Requires `reason` field on the write request.
-  - Audited in `audit_log`.
+- The portal and its data queries use the selected user's permissions and assignments. View-as sessions are read-only.
+- The view-as event records the super admin, target user and reason in `audit_log`.
 - Frontend shows a persistent banner: "Viewing as {name} — read-only mode".
 
 ---
