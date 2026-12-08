@@ -128,7 +128,7 @@ def test_only_source_values_and_scales_are_present_and_question_analysis_is_uniq
     assert all(metric['value'] is None for metric in content['distribution'])
 
 
-@pytest.mark.parametrize('round_type',['HR','MIXED','UNKNOWN'])
+@pytest.mark.parametrize('round_type',['UNKNOWN'])
 def test_unsupported_schemas_do_not_borrow_technical_metrics(round_type):
     content=presentation(source(),round_type)
     assert not content['schemaSupported']
@@ -257,7 +257,7 @@ async def test_pending_and_failed_statuses_are_separate_from_round_completion(cl
     failed=source();failed['report']['status']='FAILED'
     row=await capture(db,failed,submitted=True)
     response=(await client.get(BASE+'/reports/'+row['reportId'],headers=headers())).json()
-    assert response['metadata']['status']=='Failed' and response['content'] is None
+    assert response['metadata']['status']=='Failed' and response['content']['questions']
 
 
 async def test_interview_snapshot_stays_pinned_and_submitted_history_cannot_be_refreshed(client,db):

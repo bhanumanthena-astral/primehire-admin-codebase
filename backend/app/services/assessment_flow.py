@@ -36,6 +36,7 @@ from .primehire_api import (
     get_report_envelope,
 )
 from .report_normalize import deep_camel, extract_scores
+from .report_content import presentation, generation_status
 from .transitions import transition_application
 
 logger = logging.getLogger(__name__)
@@ -295,12 +296,17 @@ async def handle_assessment_sync(db: Any, job: dict[str, Any]) -> dict[str, Any]
     score: int | float | None = None
     scores: dict[str, Any] = {}
     report_pending = True
+    report_failed = False
     envelope = await get_report_envelope(interview_id=str(interview_id))
     if envelope:
         try:
             scores = extract_scores(deep_camel(envelope))
             score = scores.get("technical")
-            report_pending = score is None
+            report_round = str((deep_camel(envelope).get('interviewDetails') or {}).get('roundType') or 'UNKNOWN').upper()
+            report_status = generation_status(envelope, presentation(envelope, report_round),
+                report_available=status.get('reportAvailable', False), submitted=True)
+            report_pending = report_status in {'Not Started', 'Processing', 'Partial'}
+            report_failed = report_status == 'Failed'
         except Exception:  # noqa: BLE001 — malformed report must not block the stage
             logger.warning("Report envelope unparseable for %s.", application_id)
     from .reporting import capture
@@ -316,8 +322,8 @@ async def handle_assessment_sync(db: Any, job: dict[str, Any]) -> dict[str, Any]
         # Completion can be the first successful poll: retain its actual start timestamp too.
         "startedAt": status.get('startedAt') or assessment.get('startedAt'),
         "score": score, "scores": scores, "reportPending": report_pending,
-        "state": "report_pending" if report_pending else "completed",
-        "status": "Report pending" if report_pending else "Completed",
+        "state": "report_failed" if report_failed else "report_pending" if report_pending else "completed",
+        "status": "Evaluation unavailable" if report_failed else "Report pending" if report_pending else "Completed",
         "syncedAt": _utcnow().isoformat(), "error": None, "syncError":None,
     })
     early = {Stage.SHORTLISTED.value, Stage.ASSESSMENT_SENT.value}
@@ -342,7 +348,8 @@ async def enqueue_sync_sweep(db: Any, *, limit: int = 20, org_id: str | None = N
     # Cross-org system sweep; each job remains org-scoped via its payload.
     query = {'currentStage':{'$nin':['REJECTED','WITHDRAWN','HIRED','TALENT_POOL']},
         'assessment.interviewId':{'$exists':True,'$nin':[None,'']},
-        '$or':[{'assessment.score':None},{'assessment.reportPending':True}]}
+        '$or':[{'assessment.score':None,'assessment.reportPending':{'$ne':False}},
+               {'assessment.reportPending':True}]}
     if org_id: query['orgId'] = org_id
     if job_id: query['jobId'] = job_id
     if not force:

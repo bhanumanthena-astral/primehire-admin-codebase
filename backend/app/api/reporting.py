@@ -162,7 +162,8 @@ async def media_url(report_id:str,question_reference:str,response:Response,versi
                     user=Depends(require_permission('reports.view')),db=Depends(database)):
     _,app,_=await service.series_for(db,user,report_id)
     row=await db.report_versions.find_one({'orgId':user.org_id,'reportId':report_id,'version':version})
-    url=(row or {}).get('content',{}).get('media',{}).get(question_reference)
+    content=service.presentation(row['source'],row['roundType']) if row and row.get('source') else (row or {}).get('content',{})
+    url=content.get('media',{}).get(question_reference)
     if not isinstance(url,str):raise HTTPException(404,'Question video is unavailable')
     await validate_media_url(url)
     private(response)
@@ -175,7 +176,8 @@ async def media_url(report_id:str,question_reference:str,response:Response,versi
 async def media(report_id:str,question_reference:str,request:Request,version:int=Query(...,ge=1),user=Depends(require_permission('reports.view')),db=Depends(database)):
     series,app,_=await service.series_for(db,user,report_id)
     row=await db.report_versions.find_one({'orgId':user.org_id,'reportId':report_id,'version':version})
-    url=(row or {}).get('content',{}).get('media',{}).get(question_reference)
+    content=service.presentation(row['source'],row['roundType']) if row and row.get('source') else (row or {}).get('content',{})
+    url=content.get('media',{}).get(question_reference)
     if not isinstance(url,str):raise HTTPException(404,'Question video is unavailable')
     await validate_media_url(url)
     headers={}

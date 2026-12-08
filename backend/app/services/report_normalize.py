@@ -100,7 +100,7 @@ def extract_scores(normalized: dict[str, Any]) -> dict[str, float | int | None]:
     scores: dict[str, float | int | None] = {
         "technical": _num(_pick(tech.get("overallScore"), report.get("overallScore"))),
         "communication": _num(comm.get("overallScore")),
-        "confidence": _num(interview.get("confidenceScore")),
+        "confidence": _num(_pick(interview.get("confidenceScore"), interview.get("confidence"))),
         "fluency": _num(comm.get("fluency")),
         "grammar": _num(comm.get("grammar")),
         "pronunciation": _num(comm.get("pronunciation")),

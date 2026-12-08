@@ -135,3 +135,39 @@ issue a valid HTTPS certificate, switch the production origin/callback to
 `https://elitehr.vils.ai`, verify Google sign-in, review outstanding delivery
 intents, then enable actual delivery. The user reports the main Google callback
 has been registered; keep the localhost callback too.
+
+## One-command backend deploy
+
+`scripts/deploy_backend.ps1` ships the backend through the reviewed path that
+`backend/deploy/e2e/update.sh` already implements. It runs six stages:
+
+1. `preflight`: backend virtualenv (`backend\.venv-v2`), PuTTY, the host profile
+   written by `scripts/start_e2e_local.ps1`, and that the host carries
+   `/etc/elitehr/migration-verified.json`. Refuses if another deploy holds the lock.
+2. `tests`: the backend pytest suite. A failing suite stops the deploy.
+3. `package`: `backend/deploy/build_release.py` builds a backend-only tarball and
+   SHA-256 file under `artifacts/backend/`.
+4. `verify`: unpacks a local copy and checks every file hash.
+5. `upload`: copies the tarball and checksum to `/tmp` on the host and re-checks them.
+6. `install`: runs `update.sh` on the host detached (`nohup setsid`), so a dropped
+   SSH session does not stop it halfway. The script polls the host log until the
+   exit code is written. On failure `update.sh` restores the previous release.
+
+```powershell
+# Full deploy (runs the tests first)
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\deploy_backend.ps1
+
+# Local rehearsal: stages 1-4 only, host untouched
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\deploy_backend.ps1 -DryRun
+```
+
+Every stage prints `ELITEHR_STAGE|<stage>|<start|ok|skip|fail>|<detail>` lines and
+ends with `ELITEHR_RESULT|...`. The Claude Code "elite-hr-deploy" mod reads those
+lines to draw its Deploy backend button and history. The mod runs this script
+directly, so it does not spend model tokens. Command output stays in
+`artifacts/backend/deploy-logs/<release>/`, and no host name, key path or secret is
+printed.
+
+Requirements: the local launch profile at `backend/secrets/e2e-local-launch.json`
+(git-ignored), PuTTY (`plink.exe`, `pscp.exe`) and `backend/.venv-v2`.
+`-SkipTests` exists for rehearsals only. A real deploy always runs the tests.

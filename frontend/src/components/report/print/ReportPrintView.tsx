@@ -1,4 +1,5 @@
 import McqAnswerReview from '../McqAnswerReview';
+import {ProviderAnalysis,AnswerAnalysis} from '../ProviderAnalysis';
 import type { CSSProperties } from 'react';
 import { getGrade, shortId, formatDate } from '../../../utils/normalizeReport';
 import type { NormalizedReport, Insights } from '../../../utils/normalizeReport';
@@ -32,21 +33,22 @@ export default function ReportPrintView({
 
   // Built ONLY from real fields.
   const radarData = [
-    { metric: 'Technical', value: overall.overallScore ?? 0 },
-    { metric: 'Confidence', value: overall.confidenceScore ?? 0 },
-    { metric: 'Fluency', value: overall.communication?.fluency ?? 0 },
-    { metric: 'Grammar', value: overall.communication?.grammar ?? 0 },
-    { metric: 'Vocabulary', value: overall.communication?.vocabulary ?? 0 },
-  ];
+    { metric: 'Overall', value: overall.overallScore },
+    { metric: 'Confidence', value: overall.confidenceScore },
+    { metric: 'Fluency', value: overall.communication?.fluency },
+    { metric: 'Grammar', value: overall.communication?.grammar },
+    { metric: 'Vocabulary', value: overall.communication?.vocabulary },
+  ].filter(point=>typeof point.value==='number');
 
   const distData = [
-    { name: 'Technical', value: overall.overallScore ?? 0 },
-    { name: 'Communication', value: overall.communication?.overall_score ?? overall.communication?.overallScore ?? 0 },
-    { name: 'Presence', value: overall.confidenceScore ?? 0 },
-  ];
+    { name: 'Overall', value: overall.overallScore },
+    { name: 'Communication', value: overall.communication?.overall_score ?? overall.communication?.overallScore },
+    { name: 'Confidence', value: overall.confidenceScore },
+  ].filter(point=>typeof point.value==='number');
 
   return (
     <div style={{ width: 794, background: '#ffffff', color: '#0f172a', fontFamily: 'Arial, sans-serif', padding: 36 }}>
+      <ProviderAnalysis analysis={report.raw?.report?.overallResult??report.raw?.report?.overall_result??report.raw?.report??{}} showEmpty={report.isHR}/>
       <div
         style={{
           display: 'flex',
@@ -162,6 +164,7 @@ export default function ReportPrintView({
       </table>
 
       {questions.filter(q=>q.mcq).map(q=><section key={q.key} style={{marginBottom:20,printColorAdjust:'exact'}}><h3>{q.question}</h3><McqAnswerReview result={q.mcq!}/></section>)}
+      {questions.filter(q=>!q.mcq).map(q=><section key={q.key} style={{marginBottom:20}}><h3>{q.question}</h3><p>{q.message}</p><p>{q.transcript}</p><AnswerAnalysis analysis={q.interviewAnalysis}/></section>)}
       <div style={{ display: 'flex', gap: 12, breakInside: 'avoid' }}>
         <InsightCol title="Strength Signals" items={insights.strengths} color="#16a34a" />
         <InsightCol title="Risk Signals & Flags" items={insights.improvements} color="#dc2626" />

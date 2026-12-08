@@ -1,4 +1,5 @@
 import McqAnswerReview from './McqAnswerReview';
+import {ProviderAnalysis} from './ProviderAnalysis';
 import {useState} from 'react';
 import {Button} from '@/components/ui/button';
 import type {NormalizedReport,Insights,NormalizedQuestion} from '../../utils/normalizeReport';
@@ -10,7 +11,7 @@ import InsightPanels from './InsightPanels';
 import ProctoringAudit from './ProctoringAudit';
 
 export default function RoundReport({report,insights,renderVideo}:{report:NormalizedReport;insights:Insights;renderVideo?:(question:NormalizedQuestion)=>React.ReactNode}) {
-  const [tab,setTab]=useState('technical');
+  const [tab,setTab]=useState(report.isHR?'hr':'technical');
   const [selected,setSelected]=useState(0);
   const [question,setQuestion]=useState(0);
   const [filter,setFilter]=useState('all');
@@ -18,25 +19,27 @@ export default function RoundReport({report,insights,renderVideo}:{report:Normal
   const communication=getRadarPoints(report.overall,COMM_RADAR_AXES);
   const points=tab==='hr'?communication:technical;
   const metric=points[selected]??points[0];
-  const questions=report.questions.filter(q=>filter==='all'||(filter==='evaluated'?q.percentage!==null:q.percentage===null));
+  const questions=report.questions.filter(q=>filter==='all'||(filter==='evaluated'?q.isGenerated:!q.isGenerated));
   const transcript=report.questions.map(q=>q.transcript).filter(Boolean).join('\n\n');
   const proof=report.questions[question]??report.questions[0];
   const score=(value:number|null|undefined)=>value==null?'Not evaluated':Math.round(value)+'/100';
   return <div className="space-y-6">
+    <ProviderAnalysis analysis={report.raw?.report?.overallResult??report.raw?.report?.overall_result??report.raw?.report??{}} showEmpty={report.isHR}/>
+    {report.isHR&&<p className="text-sm text-muted-foreground">Provider competency values are shown as supplied. An overall HR score is available only when the provider supplies it.</p>}
     <section className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-3" aria-label="Round summary">
-      {[['This round',score(report.overall.overallScore)],['Questions',String(report.questions.length)],['Reviewed',String(report.questions.filter(q=>q.percentage!==null).length)]].map(([label,value])=><div key={label} className="bg-card p-5"><p className="text-xs uppercase tracking-widest text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-semibold">{value}</p></div>)}
+      {[report.isHR?['Confidence',report.overall.confidenceScore==null?'Unavailable':String(report.overall.confidenceScore)]:['This round',score(report.overall.overallScore)],['Questions',String(report.questions.length)],['Evaluated',String(report.questions.filter(q=>q.isGenerated).length)]].map(([label,value])=><div key={label} className="bg-card p-5"><p className="text-xs uppercase tracking-widest text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-semibold">{value}</p></div>)}
     </section>
     <details className="rounded-xl border p-4"><summary className="cursor-pointer font-semibold">Round setup · {report.meta.roundType}</summary>
       <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">{Object.entries({'Job':report.meta.jobId,'Candidate':report.meta.candidateId,'Submitted':report.meta.submittedAt,'Status':report.meta.status}).map(([label,value])=><div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="break-all">{value||'Unavailable'}</dd></div>)}</dl>
     </details>
     <nav className="grid gap-3 sm:grid-cols-3" aria-label="Report views">
-      {[['technical','Technical depth',score(report.overall.overallScore)],['hr','HR readiness',score(report.overall.communication?.overall_score??report.overall.communication?.overallScore)],['questions','Question by question',report.questions.length+' questions']].map(([id,label,value])=><button key={id} aria-pressed={tab===id} onClick={()=>{setTab(id);setSelected(0)}} className={'rounded-xl border p-5 text-left transition '+(tab===id?'border-primary bg-primary/10':'bg-card hover:bg-muted')}><span className="block font-semibold">{label}</span><span className="mt-2 block text-sm text-muted-foreground">{value}</span></button>)}
+      {[...(!report.isHR?[['technical','Technical depth',score(report.overall.overallScore)]]:[]),['hr','Communication',score(report.overall.communication?.overall_score??report.overall.communication?.overallScore)],['questions','Question by question',report.questions.length+' questions']].map(([id,label,value])=><button key={id} aria-pressed={tab===id} onClick={()=>{setTab(id);setSelected(0)}} className={'rounded-xl border p-5 text-left transition '+(tab===id?'border-primary bg-primary/10':'bg-card hover:bg-muted')}><span className="block font-semibold">{label}</span><span className="mt-2 block text-sm text-muted-foreground">{value}</span></button>)}
     </nav>
     {tab==='questions'?<section className="space-y-4"><h2 className="text-xl font-semibold">What was asked and how the candidate answered</h2>
       <div className="flex gap-2">{['all','evaluated','pending'].map(value=><Button key={value} variant={filter===value?'default':'outline'} onClick={()=>{setFilter(value);setQuestion(0)}}>{value}</Button>)}</div>
       {questions.length?<QuestionReview questions={questions} selectedIndex={Math.min(question,questions.length-1)} onSelect={setQuestion} renderVideo={renderVideo}/>:<p>No questions match this filter.</p>}
     </section>:<section className="space-y-4">
-      <div><p className="text-xs uppercase tracking-widest text-primary">{tab==='hr'?'HR readiness':'Technical'}</p><h2 className="mt-1 text-2xl font-semibold">{tab==='hr'?'Communication and confidence':'Technical depth in this round'}</h2></div>
+      <div><p className="text-xs uppercase tracking-widest text-primary">{tab==='hr'?'Communication':'Technical'}</p><h2 className="mt-1 text-2xl font-semibold">{tab==='hr'?'Communication and confidence':'Technical depth in this round'}</h2></div>
       {points.length?<div className="grid gap-5 lg:grid-cols-2">
         <div className="rounded-2xl border bg-card p-5"><h3 className="font-semibold">Component breakdown</h3>
           <svg viewBox="0 0 400 400" className="mx-auto w-full max-w-md" role="group" aria-label="Interactive component scores">

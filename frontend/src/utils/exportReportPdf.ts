@@ -440,6 +440,25 @@ export async function exportInteractivePdfReport({
     currentY += 24;
   }
 
+  const providerOverall=report.raw?.report?.overallResult??report.raw?.report?.overall_result??report.raw?.report??{};
+  const providerEvidence=[
+    ['Personality insights',providerOverall.personalityInsights??providerOverall.personality_insights],
+    ['HR competencies',providerOverall.hrCompetencyAnalysis??providerOverall.hr_competency_analysis],
+    ['VILS competencies',providerOverall.vilsCompetencyAnalysis??providerOverall.vils_competency_analysis],
+    ...report.questions.filter(q=>q.interviewAnalysis).map(q=>['Question '+q.index+' provider feedback',q.interviewAnalysis]),
+  ];
+  for(const [title,value] of providerEvidence){
+    if(value==null)continue;
+    checkPageBreak(15);
+    doc.setFont('helvetica','bold');doc.setFontSize(10);
+    doc.text(String(title),margin,currentY);currentY+=6;
+    doc.setFont('helvetica','normal');doc.setFontSize(9);
+    for(const line of doc.splitTextToSize(JSON.stringify(value,null,2),contentWidth)){
+      checkPageBreak(6);doc.text(line,margin,currentY);currentY+=5;
+    }
+    currentY+=5;
+  }
+
   // ── FOOTERS ON ALL PAGES ───────────────────────────────────────────────────
   const totalPages = doc.getNumberOfPages();
   for (let i = 1; i <= totalPages; i++) {
@@ -478,6 +497,12 @@ export function exportInteractiveHtmlReport({
   const overall = report.overall.overallScore ?? 'N/A';
   const comm = report.overall.communication?.overall_score ?? report.overall.communication?.overallScore ?? 'N/A';
   const conf = report.overall.confidenceScore ?? 'N/A';
+  const providerOverall=report.raw?.report?.overallResult??report.raw?.report?.overall_result??report.raw?.report??{};
+  const hrEvidence={
+    personalityInsights:providerOverall.personalityInsights??providerOverall.personality_insights??null,
+    hrCompetencyAnalysis:providerOverall.hrCompetencyAnalysis??providerOverall.hr_competency_analysis??null,
+    vilsCompetencyAnalysis:providerOverall.vilsCompetencyAnalysis??providerOverall.vils_competency_analysis??null,
+  };
 
   const questionsHtml = report.questions
     .map(
@@ -497,6 +522,7 @@ export function exportInteractiveHtmlReport({
       <div class="q-transcript">
         <strong>Transcript:</strong> ${escapeHtml(q.transcript || q.message || 'No transcription recorded.')}
       </div>
+      ${q.interviewAnalysis?`<pre style="white-space:pre-wrap">${escapeHtml(JSON.stringify(q.interviewAnalysis,null,2))}</pre>`:''}
       ${
         q.videoUrl
           ? `<div class="q-video">
@@ -582,6 +608,8 @@ export function exportInteractiveHtmlReport({
       </div>
     </div>
 
+    <h2 class="section-title">Provider HR and personality analysis</h2>
+    <pre style="white-space:pre-wrap">${escapeHtml(JSON.stringify(hrEvidence,null,2))}</pre>
     <h2 class="section-title">Question Breakdown & Evidence</h2>
     ${questionsHtml}
 

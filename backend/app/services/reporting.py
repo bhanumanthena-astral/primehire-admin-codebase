@@ -156,7 +156,7 @@ async def capture(db,app,job,payload=None,*,report_available=False,submitted=Fal
         snapshot={field:record.get(field) for field in METADATA}
         snapshot.update(summaryId=stable(key,version,'summary'),orgId=org,sourceReportId=key,sourceReportVersion=version,
             sourceRoundId=record['roundId'],sourceAttemptId=attempt,summaryStatus=status,summaryGeneratedAt=stamp,
-            snapshot={field:content[field] for field in ['overview','feedback','skillProfile','communication','aiSummary','proctoring','schemaSupported']})
+            snapshot={field:content[field] for field in ['overview','feedback','skillProfile','communication','aiSummary','proctoring','schemaSupported','hrAnalysis']})
         await db.report_summaries.update_one({'_id':snapshot['summaryId']},{'$setOnInsert':snapshot},upsert=True)
         catalog={field:value for field,value in record.items() if field not in {'content','source'}}
         if previous and previous.get('controlStatus'):catalog['controlStatus']=previous['controlStatus']
@@ -248,7 +248,8 @@ async def detail(db,user,key,version=None):
     if not row:raise HTTPException(404,'Report version not found')
     metadata=public_metadata(row,series,app)
     versions=[public_metadata(item,series,app) async for item in db.report_versions.find({'orgId':user.org_id,'reportId':key},{'content':0,'source':0}).sort('version',-1).limit(200)]
-    content=dict(row['content']);content.pop('media',None)
+    content=presentation(row.get('source'),row.get('roundType',metadata['roundType'])) if row.get('source') else dict(row['content'])
+    content.pop('media',None)
     # Reconstruct additive answer fields for reports captured before MCQ review.
     source_content=presentation(row.get('source'),row.get('roundType',metadata['roundType']))
     source_questions=source_content.get('questions',[])
@@ -267,7 +268,7 @@ async def detail(db,user,key,version=None):
     original=await db.assessments.find_one({'orgId':user.org_id,'jobId':assessment_id}) if assessment_id else None
     content['assessmentQuestions']=[{key:q.get(key) for key in ['id','questionId','question_id','text','question','options','correctOption','correct_option']}
         for q in (original or {}).get('questions',[]) if isinstance(q,dict)]
-    if metadata['status'] in {'Not Started','Processing','Failed'}:content=None
+    if metadata['status'] in {'Not Started','Processing','Failed'} and not content.get('questions'):content=None
     if content:
         content=project_management_profile(content)
         if content.get('schemaSupported'):content['viewReport']=report_view_source(row.get('source'))
@@ -285,7 +286,8 @@ def report_view_source(source):
     source=deep_camel(obj(source))
     source=obj(source.get('data')) or source
     block=obj(source.get('report')) or source
-    report={key:block[key] for key in ['overallScore','overallResult','communicationAnalysis','status'] if key in block}
+    report={key:block[key] for key in ['overallScore','overallResult','communicationAnalysis','status',
+        'personalityInsights','hrCompetencyAnalysis','vilsCompetencyAnalysis'] if key in block}
     report['questionWiseResult']=[]
     for question in block.get('questionWiseResult',[]):
         if not isinstance(question,dict):continue

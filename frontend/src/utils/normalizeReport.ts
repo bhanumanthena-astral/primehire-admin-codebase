@@ -51,6 +51,7 @@ export function formatDate(dateStr: string | null | undefined): string {
 }
 
 export interface NormalizedQuestion {
+  interviewAnalysis?: Record<string,unknown> | null;
   mcq?: McqResult;
   key: string;
   index: number;
@@ -59,7 +60,7 @@ export interface NormalizedQuestion {
   /** Raw is_attempted passthrough (null when the source omits it — never inferred). */
   isAttempted: boolean | null;
   message: string | null;
-  maxScore: number;
+  maxScore: number | null;
   weightage: number | null;
   obtainedScore: number | null;
   percentage: number | null;
@@ -138,9 +139,9 @@ export function normalizeReport(raw: any): NormalizedReport | null {
     };
   } else if (isBasic) {
     overall = {
-      overallScore: reportBlock?.overall_score ?? reportBlock?.overallScore ?? null,
-      confidenceScore: null,
-      communication: reportBlock?.communication_analysis ?? reportBlock?.communicationAnalysis ?? null,
+      overallScore: reportBlock?.overall_score ?? reportBlock?.overallScore ?? reportBlock?.overall_result?.technical_analysis?.overall_score ?? reportBlock?.overallResult?.technicalAnalysis?.overallScore ?? null,
+      confidenceScore: reportBlock?.overall_result?.interview_analysis?.confidence ?? reportBlock?.overallResult?.interviewAnalysis?.confidence ?? reportBlock?.overallResult?.interviewAnalysis?.confidenceScore ?? null,
+      communication: reportBlock?.communication_analysis ?? reportBlock?.communicationAnalysis ?? reportBlock?.overall_result?.communication_analysis ?? reportBlock?.overallResult?.communicationAnalysis ?? null,
     };
   } else {
     const o = reportBlock?.overall_result || reportBlock?.overallResult || {};
@@ -152,7 +153,7 @@ export function normalizeReport(raw: any): NormalizedReport | null {
         o?.overallScore ??
         null,
       confidenceScore:
-        o?.interview_analysis?.confidence_score ?? o?.interviewAnalysis?.confidenceScore ?? null,
+        o?.interview_analysis?.confidence_score ?? o?.interviewAnalysis?.confidenceScore ?? o?.interview_analysis?.confidence ?? o?.interviewAnalysis?.confidence ?? null,
       communication: o?.communication_analysis ?? o?.communicationAnalysis ?? null,
     };
   }
@@ -161,10 +162,11 @@ export function normalizeReport(raw: any): NormalizedReport | null {
     const r = q.result || {};
     const tech = r.technical_analysis || r.technicalAnalysis || {};
     const interview = r.interview_analysis || r.interviewAnalysis || {};
-    const maxScore = q.max_score ?? q.maxScore ?? 100;
+    const maxScore = q.max_score ?? q.maxScore ?? null;
     const obtained = q.obtained_score ?? q.obtainedScore ?? null;
     const pct = obtained !== undefined && obtained !== null && maxScore ? Math.round((obtained / maxScore) * 100) : null;
     return {
+      interviewAnalysis: r.interview_analysis ?? r.interviewAnalysis ?? null,
       mcq: String(q.type??'').toUpperCase()==='MCQ'?normalizeMcq(q,raw?.assessment?.questions??raw?.assessmentQuestions??[]):undefined,
       key: String(q.id || q._id || q.video_id || q.videoId || idx),
       index: idx + 1,
@@ -179,7 +181,7 @@ export function normalizeReport(raw: any): NormalizedReport | null {
       transcript: r.transcript ?? null,
       relevancy: r.relevancy ?? null,
       technicalScore: tech?.overall_score ?? tech?.overallScore ?? null,
-      confidenceScore: interview?.confidence_score ?? interview?.confidenceScore ?? null,
+      confidenceScore: interview?.confidence_score ?? interview?.confidenceScore ?? interview?.confidence ?? null,
       communication: r.communication_analysis ?? r.communicationAnalysis ?? null,
       videoUrl: q.video_url || q.videoUrl || null,
     };

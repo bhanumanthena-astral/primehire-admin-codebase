@@ -1,4 +1,5 @@
 import {VideoPlayer} from '@/components/ui/video-player';
+import {AnswerAnalysis} from './ProviderAnalysis';
 import McqAnswerReview from './McqAnswerReview';
 import {Button} from '@/components/ui/button';
 import type React from 'react';
@@ -134,7 +135,7 @@ function QuestionDetail({ q, qkey, delay = 0, renderVideo }: { q: NormalizedQues
 
       {tab === 'Response' && (
         <div className="space-y-2.5">
-          <ScoreBar label="Obtained score" value={q.percentage} right={q.isGenerated ? `${q.obtainedScore} / ${q.maxScore}` : undefined} />
+          <ScoreBar label="Obtained score" value={q.percentage} right={q.obtainedScore!=null ? `${q.obtainedScore}${q.maxScore!=null?` / ${q.maxScore}`:''}` : 'Score unavailable'} />
           {q.weightage !== null && (
             <p className="text-xs text-muted-foreground">
               Weightage: <b className="text-foreground">{q.weightage}%</b>
@@ -152,6 +153,8 @@ function QuestionDetail({ q, qkey, delay = 0, renderVideo }: { q: NormalizedQues
       {tab === 'Transcript' && <TranscriptPanel text={q.transcript} />}
 
       {tab === 'Evaluation' && (
+        <div className="space-y-4">
+        <AnswerAnalysis analysis={q.interviewAnalysis}/>
         <div className="flex flex-wrap gap-2">
           {q.technicalScore !== null && <EvalChip label="Technical" value={q.technicalScore} />}
           {q.confidenceScore !== null && <EvalChip label="Confidence" value={q.confidenceScore} />}
@@ -182,6 +185,7 @@ function QuestionDetail({ q, qkey, delay = 0, renderVideo }: { q: NormalizedQues
               {q.message || 'No evaluation data for this question.'}
             </p>
           )}
+        </div>
         </div>
       )}
     </motion.div>
