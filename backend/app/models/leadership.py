@@ -8,13 +8,16 @@ EVENT_LIMIT = 60000
 
 async def portfolio(db, org_id, job_id=None):
     jobs = await db.jobs.find({'orgId': org_id}, {
-        '_id': 0, 'jobId': 1, 'title': 1, 'department': 1, 'lifecycleStatus': 1,
+        '_id': 0, 'jobId': 1, 'jobKey': 1, 'title': 1, 'department': 1, 'lifecycleStatus': 1,
         'status': 1, 'positionsTotal': 1, 'positionsFilled': 1, 'createdAt': 1,
         'closesAt': 1,
     }).sort([('createdAt', -1), ('jobId', 1)]).limit(ROLE_LIMIT + 1).to_list(ROLE_LIMIT + 1)
     limited = len(jobs) > ROLE_LIMIT
     jobs = jobs[:ROLE_LIMIT]
-    choices = [{'jobId': row['jobId'], 'title': row.get('title') or 'Untitled role'} for row in jobs]
+    choices = [
+        {'jobId': row['jobId'], 'jobKey': row.get('jobKey'), 'title': row.get('title') or 'Untitled role'}
+        for row in jobs
+    ]
     if job_id:
         selected = await db.jobs.find_one({'orgId': org_id, 'jobId': job_id}, {
             '_id': 0, 'jobId': 1, 'title': 1, 'department': 1, 'lifecycleStatus': 1,

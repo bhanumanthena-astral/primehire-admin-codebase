@@ -29,7 +29,7 @@ import { EmptyNote, PAButton } from './ui/primitives';
 import { LifecycleBadge, jobActionsFor } from './JobLifecycle';
 import { AssignModal, ConfirmAction, EditJobModal, ReopenModal } from './JobsPage';
 import {JobHiringProgress} from './JobHiringProgress';
-import { actorForUserId, ownerDisplayName, resolveOwner } from './assignees';
+import { actorForUserId, resolveOwner } from './assignees';
 
 const MANAGING_ROLES = new Set(['super_admin', 'admin', 'hr', 'recruiter']);
 
@@ -508,15 +508,17 @@ export default function JobDetailsPage({
           <InfoRow label="Positions" value={`${job.positionsTotal ?? 1} total · ${job.positionsFilled ?? 0} filled · ${job.positionsRemaining ?? '?'} left`} />
           <InfoRow
             label="Assignee"
+            wrap
             value={(
-              <span className="inline-flex items-center gap-1.5">
-                {ownerDisplayName(owner)}
+              <>
+                <span className="block">{owner.name || owner.email || 'Unassigned'}</span>
+                {owner.name && owner.email && owner.name !== owner.email && <span className="block">{owner.email}</span>}
                 {!owner.active && (owner.userId || owner.email) && (
                   <span className="rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-[0.6875rem] font-bold text-[var(--warning)]">
                     Inactive — preserved
                   </span>
                 )}
-              </span>
+              </>
             )}
           />
           <InfoRow label="Experience" value={fmtExp(job)} />
@@ -538,7 +540,7 @@ export default function JobDetailsPage({
           <InfoRow label="Location" value={job.location || '—'} />
           <InfoRow label="Opened At" value={fmtDate(job.openedAt)} />
           <InfoRow label="Closes At" value={fmtDate(job.closesAt)} />
-          <InfoRow label="Assignee Email" value={job.assigneeEmail || '—'} />
+          <InfoRow label="Assignee Email" value={job.assigneeEmail || '—'} wrap />
           <InfoRow label="Assigned Developer" value={job.assignedDeveloperName || 'Unassigned'} />
         </dl>
         {(job.keywords?.length ?? 0) > 0 && (
@@ -678,11 +680,11 @@ export default function JobDetailsPage({
   );
 }
 
-function InfoRow({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
+function InfoRow({ label, value, mono, wrap = false }: { label: string; value: React.ReactNode; mono?: boolean; wrap?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-b border-border py-2 last:border-0">
       <dt className="shrink-0 text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">{label}</dt>
-      <dd className={`min-w-0 truncate text-right text-[0.8125rem] font-semibold ${mono ? 'font-mono text-[0.75rem]' : ''}`} title={typeof value === 'string' ? value : undefined}>{value}</dd>
+      <dd className={`min-w-0 text-right text-[0.8125rem] font-semibold ${wrap ? '[overflow-wrap:anywhere]' : 'truncate'} ${mono ? 'font-mono text-[0.75rem]' : ''}`} title={typeof value === 'string' ? value : undefined}>{value}</dd>
     </div>
   );
 }

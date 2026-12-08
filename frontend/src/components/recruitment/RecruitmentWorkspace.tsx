@@ -299,11 +299,12 @@ export function RecruitmentWorkspace({
     query,
     jobPage,
   ]);
-  // Refresh notifications and delivery state without disrupting unsaved forms.
+  const viewingCandidate = !!(opened || candidate);
   useEffect(() => {
+    if (viewingCandidate) return;
     const id = setInterval(refresh, 30000);
     return () => clearInterval(id);
-  }, []);
+  }, [viewingCandidate]);
   async function open(row: Pick<Interview,'interviewId'>, initialTab:'brief'|'reviews'='brief') {
     setError("");
     try {
@@ -1062,7 +1063,7 @@ export function RecruitmentWorkspace({
       )}
     </div>
   );
-  const workspace = opened ? <InterviewReviewPage key={opened.interviewId} initial={opened} initialTab={openedTab}
+  const detail = opened ? <InterviewReviewPage key={opened.interviewId} initial={opened} initialTab={openedTab}
     onReviewSubmitted={interview=>{
       setReviewCompletion({interviewId:interview.interviewId,candidateName:interview.candidate.name,round:interview.round});
       setOpened(null);setView('interviews');setBucket('completed');setInterviewPage(0);
@@ -1076,7 +1077,11 @@ export function RecruitmentWorkspace({
       <CandidateRoadmapPage application={candidate} onClose={()=>setCandidate(null)}
         backLabel={view==='interviews'?'Back to interviews':view==='candidates'?'Back to candidates':'Back to overview'}
         onOpenReview={candidate.activeInterview || candidate.latestInterview ? ()=>void openRoadmapReview(candidate) : undefined}/>
-    </>:content;
+    </>:null;
+  const workspace = <>
+    <div hidden={viewingCandidate}>{content}</div>
+    {detail}
+  </>;
   return standalone ? (
     <div className="min-h-screen bg-background text-foreground">
       <header className="apple-toolbar border-b border-border">

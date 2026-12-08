@@ -25,7 +25,14 @@ export function JobCard({job,user,count,busy,onView,onUpload,onEdit,onAssign,onA
         <div className="bg-card px-3 py-2.5"><p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">Assessment links sent</p><p className="text-lg font-bold leading-6 tabular-nums">{job.pipeline?.linksSent??'—'}</p></div>
         <div className="bg-card px-3 py-2.5"><p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">Assessments completed</p><p className="text-lg font-bold leading-6 tabular-nums">{job.pipeline?.assessmentsCompleted??'—'}</p></div>
       </div>
-      <div className="flex items-center justify-between gap-2 text-xs"><span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground"><Users size={14}/><span className="truncate" title={job.assigneeEmail||''}>{job.assigneeName||job.assigneeEmail||'Unassigned'}</span></span><span className="shrink-0 text-muted-foreground">{filled} filled</span></div>
+      <div className="flex items-start justify-between gap-2 text-xs text-muted-foreground">
+        <span className="inline-flex min-w-0 items-start gap-1.5"><Users size={14} className="shrink-0" aria-hidden="true"/>
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            <span className="sr-only">Assignee </span>{job.assigneeName||job.assigneeEmail||'Unassigned'}
+            {job.assigneeName&&job.assigneeEmail&&job.assigneeName!==job.assigneeEmail&&<span className="block">{job.assigneeEmail}</span>}
+          </span>
+        </span><span className="shrink-0">{filled} filled</span>
+      </div>
       <div className="mt-2 h-0.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width:`${Math.min(100,total?filled/total*100:0)}%`}}/></div>
       <p className="mt-2 flex items-center gap-1 text-[0.6875rem] text-muted-foreground"><CalendarDays size={12}/>Closes {jobDate(job.closesAt)}</p>
       {admin&&<div className="mt-3"><JobStatusControl compact job={job} busy={busy} canRestoreArchived={user?.role==='super_admin'} onChange={onStatus}/></div>}

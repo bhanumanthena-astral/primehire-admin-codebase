@@ -26,6 +26,7 @@ it('searches names and emails across pages, resets selections and retains the fi
  await screen.findByText('Zoe');fireEvent.click(screen.getByRole('checkbox',{name:'Select Zoe'}));
  expect(screen.getByRole('button',{name:'Confirm / shortlist selected (1)'})).toBeEnabled();
  fireEvent.change(screen.getByRole('searchbox',{name:'Search candidates by name or email'}),{target:{value:' alex+test@example.test '}});
+ expect(screen.getByRole('button',{name:'Download candidate list'})).toBeDisabled();
  expect(screen.getByRole('button',{name:'Confirm / shortlist selected (0)'})).toBeDisabled();
  const filtered='/applications?jobId=job-a&skip=0&limit=50&invitationCandidates=true&includeInvitedCandidates=false&sortBy=name&descending=false&search=alex%2Btest%40example.test';
  await waitFor(()=>expect(recruitmentRequest).toHaveBeenCalledWith(filtered,undefined,'GET',expect.any(AbortSignal)));
@@ -40,6 +41,7 @@ it('changes the assessment candidate page size and resets to the first page',asy
  vi.mocked(recruitmentRequest).mockResolvedValue({items:[{applicationId:'app-a',candidate:{name:'Zoe'},currentStage:'SHORTLISTED'}],total:120} as any);
  render(<JobAssessmentCandidates job={job} onChooseAssessment={vi.fn()}/>);
  await screen.findByText('Zoe');
+ expect(screen.getByRole('combobox',{name:'Candidates per page'}).compareDocumentPosition(screen.getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
  fireEvent.click(screen.getByRole('button',{name:'Next page'}));
  await waitFor(()=>expect(recruitmentRequest).toHaveBeenCalledWith(expect.stringContaining('skip=50&limit=50'),undefined,'GET',expect.any(AbortSignal)));
  fireEvent.change(screen.getByRole('combobox',{name:'Candidates per page'}),{target:{value:'100'}});

@@ -440,6 +440,27 @@ def test_validate_settings_guards():
         raise AssertionError("dev real-send without allowlist must fail validation")
 
 
+@pytest.mark.parametrize('sender_org, sender_role, includes_contact', [
+    ('default', 'recruiter', True), ('default', 'admin', True), ('other', 'recruiter', False),
+])
+async def test_invite_uses_the_hiring_sender_when_the_job_has_no_contact(mock_db, sender_org, sender_role, includes_contact):
+    import json
+    from app.services.assessment_flow import handle_assessment_send
+    from app.services.outbox_crypto import decrypt_body
+
+    await mock_db.jobs.insert_one({'orgId': 'default', 'jobId': 'job', 'title': 'Engineer', 'assessmentJobId': 'assessment'})
+    await mock_db.applicants.insert_one({'orgId': 'default', 'applicantId': 'person', 'email': 'candidate@example.test'})
+    await mock_db.users.insert_one({'orgId': sender_org, 'userId': 'sender', 'role': sender_role, 'email': 'sender@example.test'})
+    await mock_db.applications.insert_one({
+        'orgId': 'default', 'applicationId': 'app', 'jobId': 'job', 'applicantId': 'person',
+        'currentStage': 'SHORTLISTED', 'assessment': {'link': 'https://assessment.example.test/start', 'state': 'link_created'},
+    })
+    result = await handle_assessment_send(mock_db, {'orgId': 'default', 'payload': {'applicationId': 'app', 'actorUserId': 'sender'}})
+    message = await mock_db.email_outbox.find_one({'messageId': result['queued'], 'kind': 'assessment_invite'})
+    body = json.loads(decrypt_body(message['payloadEncrypted']))
+    assert ('mailto:sender@example.test' in body['html']) is includes_contact
+
+
 async def test_generate_only_then_send_reuses_link_without_early_email(client, mock_db):
     _, _, application = _make_shortlisted(client)
     key = application['applicationId']

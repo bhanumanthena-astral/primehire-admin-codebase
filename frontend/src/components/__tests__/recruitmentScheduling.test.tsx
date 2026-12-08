@@ -1,12 +1,14 @@
 import React from 'react';
+import {MemoryRouter} from 'react-router-dom';
 import {beforeEach, expect, it, vi} from 'vitest';
-import {fireEvent, render, screen, waitFor, within} from '@testing-library/react';
+import {fireEvent, render as renderWithRouter, screen, waitFor, within} from '@testing-library/react';
 import {RecruitmentWorkspace} from '../recruitment/RecruitmentWorkspace';
 import {recruitmentRequest} from '../../lib/recruitmentApi';
 import {useAuth} from '../../lib/authContext';
 import {chooseSelect} from '../../test-select';
 vi.mock('../../lib/recruitmentApi', async original => ({...await original<any>(), recruitmentRequest:vi.fn()}));
 vi.mock('../../lib/authContext', () => ({useAuth:vi.fn()}));
+const render=(ui:React.ReactNode)=>renderWithRouter(ui,{wrapper:MemoryRouter});
 const candidate={applicationId:'app',applicantId:'person',jobId:'job',currentStage:'HR_ROUND',
   candidate:{name:'Handoff Candidate',email:'h***@example.test',phone:'******3210'},
   latestInterview:{interviewId:'manager-review',round:'managerial',status:'reviewed'},activeInterview:null};

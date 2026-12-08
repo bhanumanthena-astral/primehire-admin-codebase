@@ -12,7 +12,7 @@ export interface LeadershipRole {
 }
 export interface LeadershipData {
   generatedAt:string; days:number; windowStart:string; timezone:string; selectedJobId:string|null;
-  jobOptions:{jobId:string;title:string}[];
+  jobOptions:{jobId:string;title:string;jobKey?:string|null}[];
   summary:Record<string,number>;
   stages:{key:string;label:string;count:number}[];
   roles:LeadershipRole[];

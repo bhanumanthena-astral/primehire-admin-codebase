@@ -26,6 +26,7 @@ from ..models.hiring import (
 )
 from ..models.jobs import BackgroundJobRepository
 from ..models.organization import OrganizationRepository, default_settings
+from ..models.user import UserRepository
 from .email_send import queue_assessment_invite
 from .primehire_api import (
     UpstreamDuplicate,
@@ -234,6 +235,12 @@ async def _handle_assessment_send(db: Any, job: dict[str, Any]) -> dict[str, Any
         await _set_assessment(db, org_id, application_id,
                               {"state": "failed", "error": "Upstream gave no interview link."})
         return {"failed": "no link"}
+    contact_email = str(job_doc.get("assigneeEmail") or "").strip()
+    if not contact_email and actor != "system":
+        sender = await UserRepository(db).get_by_id(actor, org_id)
+        if sender and sender.get("isActive", True) and sender.get("role") in {"hr", "recruiter", "admin", "super_admin"}:
+            contact_email = str(sender.get("email") or "").strip()
+
     window_text = "Please complete it within 7 days."
     msg = await queue_assessment_invite(
         db, org_id=org_id, application_id=application_id,
@@ -242,7 +249,7 @@ async def _handle_assessment_send(db: Any, job: dict[str, Any]) -> dict[str, Any
         window_text=window_text, template=payload.get("template"), assessment_id=job_doc["assessmentJobId"],
         context={"start_time": assessment.get("windowStart"), "end_time": assessment.get("windowEnd"),
                  "round_type": job_doc.get("assessmentRoundType") or "Technical"},
-        contact_email=job_doc.get("assigneeEmail"),
+        contact_email=contact_email,
     )
     await _set_assessment(db, org_id, application_id,
                           {"state": "email_queued", "messageId": msg["messageId"], "error": None})

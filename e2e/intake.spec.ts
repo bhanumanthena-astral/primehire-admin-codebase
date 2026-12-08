@@ -27,6 +27,66 @@ async function centered(page:Page) {
   expect(rect.height).toBeLessThan(viewport.height);
 }
 
+async function signInFixtureRole(page:Page, role:'admin'|'leadership') {
+  await page.route('**/api/auth/login', async route=>{
+    const response=await route.fetch();
+    const session=await response.json();
+    await route.fulfill({response,json:{...session,user:{...session.user,role}}});
+  });
+  await page.goto('/login');
+  await page.getByPlaceholder('Enter Email / Phone No').fill('admin@example.com');
+  await page.getByPlaceholder('Passcode').fill('Browser-test-only-2026!');
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+}
+
+test('Executive Overview searches candidates and Jobs keeps account and status controls clear',async({page})=>{
+  await page.route('**/api/recruitment/applications?**',async route=>{
+    const search=new URL(route.request().url()).searchParams.get('search');
+    await route.fulfill({json:search==='Alex'?{total:1,items:[{applicationId:'fixture-app',jobTitle:'Seeded Demo Engineer',candidate:{name:'Alex Example'}}]}:{total:0,items:[]}});
+  });
+  await signInFixtureRole(page,'admin');
+  const header=page.getByRole('banner');
+  await expect(header.getByRole('link',{name:'Account profile'})).toHaveCount(1);
+  await expect(header.getByText('Demo Admin',{exact:true})).toHaveCount(0);
+  await header.getByRole('textbox',{name:'Search candidates'}).fill('Alex');
+  await expect(page.getByRole('region',{name:'Candidate search results'})).toContainText('Alex Example · Seeded Demo Engineer');
+  await page.getByRole('button',{name:'Manage jobs',exact:true}).click();
+  await page.getByRole('article',{name:'Seeded Demo Engineer'}).getByRole('button',{name:'Open workspace'}).click();
+  await expect(page.getByRole('heading',{name:'Seeded Demo Engineer',exact:true})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  const owner=page.locator('dt').filter({hasText:/^Assignee$/}).locator('xpath=following-sibling::dd');
+  await expect(owner).toContainText('Demo HR');
+  await expect(owner).toContainText('hr@example.com');
+  expect(await owner.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+  await page.getByRole('combobox',{name:'Change status for Seeded Demo Engineer'}).click();
+  const open=page.getByRole('option',{name:'Open · accepting resumes'});
+  await expect(open).toBeVisible();
+  const optionText=await open.locator('[data-slot=select-item-text]').boundingBox();
+  const selectedIcon=await open.locator('svg').boundingBox();
+  expect(optionText!.x+optionText!.width).toBeLessThanOrEqual(selectedIcon!.x);
+});
+
+test('Leadership role filter keeps long duplicate headings readable on mobile',async({page})=>{
+  const title='Engineering and Platform Operations Leadership and Delivery Manager';
+  await page.setViewportSize({width:390,height:844});
+  await page.route('**/api/leadership/dashboard?**',async route=>{
+    const selectedJobId=new URL(route.request().url()).searchParams.get('jobId');
+    await route.fulfill({json:{generatedAt:'2026-12-01T00:00:00Z',windowStart:'2026-11-01T00:00:00Z',days:30,selectedJobId,
+      jobOptions:[{jobId:'first',jobKey:'JOB-FIRST',title},{jobId:'second',jobKey:'JOB-SECOND',title}],
+      summary:{},stages:[],roles:[],trend:[],timing:[],aging:[],quality:{limited:false,notes:[]}}});
+  });
+  await signInFixtureRole(page,'leadership');
+  const filter=page.getByRole('combobox',{name:'Filter by role'});
+  await filter.click();
+  const first=page.getByRole('option',{name:`${title} · JOB-FIRST`});
+  const second=page.getByRole('option',{name:`${title} · JOB-SECOND`});
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  expect(await second.locator('[data-slot=select-item-text]').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+  await second.click();
+  await expect(filter).toContainText('JOB-SECOND');
+});
+
 test('DOCX review, correction, confirmation, ATS and responsive candidate dialog',async({page})=>{
   await login(page);
   await expect(page.getByRole('button',{name:'Upload resumes',exact:true})).toBeDisabled();
@@ -63,6 +123,13 @@ test('DOCX review, correction, confirmation, ATS and responsive candidate dialog
 test('ZIP keeps valid resumes, identifies unsafe entries and downloads its error report',async({page})=>{
   await login(page);
   await page.getByRole('radio',{name:'ZIP archive',exact:true}).check();
+  const uploader=page.getByLabel('Resume intake workspace').getByRole('form',{name:'Module 2 upload'});
+  const pickedFiles=uploader.getByText(/Selected files/);
+  const consent=uploader.getByRole('checkbox',{name:'Candidate consent confirmed'});
+  await uploader.getByLabel('Resume files',{exact:true}).setInputFiles({name:'batch.zip',mimeType:'application/zip',buffer:fixture('zip')});
+  await expect(pickedFiles).toBeVisible();
+  expect((await consent.boundingBox())!.y).toBeGreaterThan((await pickedFiles.boundingBox())!.y);
+  await expect(uploader.getByRole('button',{name:'Upload resumes',exact:true})).toBeDisabled();
   await upload(page,'batch.zip','zip','application/zip');
   await expect(page.getByRole('table',{name:'Resume and ATS review'}).getByRole('row').filter({hasText:'valid.docx'}).getByRole('button',{name:'Review profile'})).toBeVisible();
   await expect(page.getByRole('table',{name:'Resume and ATS review'}).getByRole('row').filter({hasText:'../unsafe.docx'}).getByText('Rejected',{exact:true})).toBeVisible();

@@ -233,6 +233,11 @@ export function LeadershipDashboard() {
   }
   const matching = data?.days === days && (data.selectedJobId || '') === jobId ? data : null;
   const title = navigation.find(item => item.key === view)!.label;
+  const titleCounts = new Map<string,number>();
+  for (const role of options) {
+    const normalized = role.title.trim().toLowerCase();
+    titleCounts.set(normalized, (titleCounts.get(normalized) ?? 0) + 1);
+  }
   return <div className="ld-workspace">
     <aside className="ld-sidebar">
       <div className="ld-brand"><span>EH</span><div>Elite HR<small>Leadership workspace</small></div></div>
@@ -242,7 +247,10 @@ export function LeadershipDashboard() {
     <main className="ld-main">
       <div className="ld-context"><span>Leadership <ChevronRight size={13}/> {title}</span><ModeToggle/></div>
       <header className="ld-heading"><div><h1>{title}</h1><p>{matching ? 'Updated ' + formatUpdated.format(new Date(matching.generatedAt)) + ' IST' : 'Hiring analytics'}</p></div>
-        <div className="ld-filters"><AppSelect aria-label="Filter by role" value={jobId} onValueChange={setJobId}><option value="">All roles</option>{options.map(role => <option value={role.jobId} key={role.jobId}>{role.title}</option>)}</AppSelect>
+        <div className="ld-filters"><AppSelect aria-label="Filter by role" value={jobId} onValueChange={setJobId} wrapOptions><option value="">All roles</option>{options.map(role => {
+          const duplicate = (titleCounts.get(role.title.trim().toLowerCase()) ?? 0) > 1;
+          return <option value={role.jobId} key={role.jobId}>{duplicate ? `${role.title} · ${role.jobKey || role.jobId}` : role.title}</option>;
+        })}</AppSelect>
           <AppSelect aria-label="Activity period" value={days} onValueChange={value => setDays(Number(value))}>{[7, 30, 90, 180].map(n => <option key={n} value={n}>Last {n} days</option>)}</AppSelect>
           <Button variant="outline" aria-label="Refresh" disabled={loading} onClick={() => setVersion(n => n + 1)}><RefreshCw size={15} className={loading ? 'animate-spin' : ''}/></Button></div>
       </header>

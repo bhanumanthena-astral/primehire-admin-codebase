@@ -460,12 +460,13 @@ function AdminDashboard() {
               <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
               <span className="truncate font-bold text-foreground">{activeMeta?.label ?? 'Overview'}</span>
             </nav>
-            {user?.role!=='admin'&&<div className="relative ml-auto min-w-0 flex-1 max-w-[220px] sm:max-w-[260px]">
+            {(user?.role!=='admin'||activeTab==='dashboard')&&<div className="relative ml-auto min-w-0 flex-1 max-w-[220px] sm:max-w-[260px]">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
                 type="text"
                 aria-label="Search candidates"
                 placeholder="Search candidates…"
+                maxLength={100}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="ehr-input w-full py-2 pl-8 pr-8 text-[0.78125rem]"
@@ -481,17 +482,6 @@ function AdminDashboard() {
               )}
             </div>}
             <ProfileLink/><ModeToggle />
-            <div className="hidden items-center gap-2 md:flex" aria-label="Signed in user">
-              <StaticTeamAvatar accountId={user?.userId} role={avatarRole(user?.role||'admin')} portrait className="workspace-account-picture"/>
-              <div className="leading-tight">
-                <div className="max-w-[120px] truncate text-[0.75rem] font-bold text-foreground">
-                  {user?.name || 'Administrator'}
-                </div>
-                <div className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground capitalize">
-                  {(user?.role || 'admin').replace('_', ' ')}
-                </div>
-              </div>
-            </div>
           </div>
         </header>
 
@@ -563,7 +553,7 @@ function AdminDashboard() {
           <Suspense fallback={<LoadingState label="Opening workspace…"/>}>
             {activeTab === 'reports' && <ReportsWorkspace/>}
             {activeTab === 'recruitment' && <RecruitmentWorkspace externalSearch={searchQuery} onSearchChange={setSearchQuery}/>}
-            {activeTab === 'dashboard' && (user?.role==='admin'?<AdminHome onNavigate={setActiveTab}/>:<Dashboard
+            {activeTab === 'dashboard' && (user?.role==='admin'?<AdminHome searchQuery={searchQuery} onNavigate={setActiveTab}/>:<Dashboard
                 assessments={assessments}
                 candidates={candidates}
                 filterRound={filterRound}

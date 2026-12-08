@@ -64,7 +64,7 @@ def render_assessment_invite(
     contact_email: str | None = None,
 ) -> dict[str, str]:
     company_name = company_name or settings.email_from_name
-    contact = f'<p>Need help? Contact your recruiter at <a href="mailto:{escape(contact_email, quote=True)}">{escape(contact_email)}</a>.</p>' if contact_email else ''
+    contact = f'<p>Need help? Contact your hiring team at <a href="mailto:{escape(contact_email, quote=True)}">{escape(contact_email)}</a>.</p>' if contact_email else ''
     if template:
         values = {**(context or {}), "candidate_name": candidate_name, "job_title": job_title,
                   "company": company_name, "link": link, "password": password}

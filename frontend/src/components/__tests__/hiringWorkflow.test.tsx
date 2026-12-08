@@ -49,6 +49,10 @@ it('previews selected finalized reports before queueing an HR email',async()=>{
  render(<ShareReports applicationId="app"/>);
  await userEvent.click(screen.getByText('Share Reports with HR'));
  await screen.findByText(/technical ·/);
+ fireEvent.click(screen.getByLabelText('About Copy Report Summary'));
+ expect(screen.getByText(/Copies the selected report summaries as plain text/)).toBeVisible();
+ fireEvent.click(screen.getByLabelText('About Copy Secure Report Link'));
+ expect(screen.getByText(/Recipients must sign in with access/)).toBeVisible();
  const writeText=vi.fn().mockResolvedValue(undefined);
  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText}});
  fireEvent.click(screen.getByRole('button',{name:'Copy Report Summary'}));

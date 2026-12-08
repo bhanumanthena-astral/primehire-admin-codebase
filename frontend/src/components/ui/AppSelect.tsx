@@ -12,10 +12,10 @@ function optionsFrom(children: React.ReactNode, disabled = false): Option[] {
 }
 
 /** Shadcn Select with option children, keeping existing form values intact. */
-export function AppSelect({children, value, defaultValue, onValueChange, className, name, required, disabled, ...props}:
+export function AppSelect({children, value, defaultValue, onValueChange, className, name, required, disabled, wrapOptions, ...props}:
   Omit<React.ComponentProps<typeof SelectTrigger>, 'onChange' | 'value' | 'defaultValue' | 'size'> & {
     value?: string | number; defaultValue?: string | number; onValueChange?: (value: string) => void;
-    name?: string; required?: boolean;
+    name?: string; required?: boolean; wrapOptions?: boolean;
   }) {
   const options = optionsFrom(children);
   const [open, setOpen] = React.useState(false);
@@ -25,8 +25,9 @@ export function AppSelect({children, value, defaultValue, onValueChange, classNa
     <SelectTrigger {...props} value={value === undefined ? undefined : String(value)} className={cn('min-h-9 w-full rounded-lg bg-card', className)}>
       <SelectValue />
     </SelectTrigger>
-    <SelectContent align="start" alignItemWithTrigger={false}>
-      {options.map((option, index) => <SelectItem key={`${option.value}-${index}`} value={option.value} data-value={option.value} disabled={option.disabled}>{option.label}</SelectItem>)}
+    <SelectContent align="start" alignItemWithTrigger={false} className={wrapOptions?'max-w-(--available-width) min-w-0':undefined}>
+      {options.map((option, index) => <SelectItem key={`${option.value}-${index}`} value={option.value} data-value={option.value} disabled={option.disabled}
+        className={wrapOptions?'[&>[data-slot=select-item-text]]:min-w-0 [&>[data-slot=select-item-text]]:whitespace-normal [&>[data-slot=select-item-text]]:[overflow-wrap:anywhere]':undefined}>{option.label}</SelectItem>)}
     </SelectContent>
   </Select>;
 }

@@ -1,6 +1,7 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render as renderWithRouter, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import {chooseSelect} from '../../test-select';
 import {MemoryRouter} from 'react-router-dom';
 function render(ui:React.ReactNode){return renderWithRouter(<MemoryRouter>{ui}</MemoryRouter>);}
 import { RecruitmentWorkspace } from "../recruitment/RecruitmentWorkspace";
@@ -204,6 +205,28 @@ it('opens a visible candidate-specific roadmap from the tracker card',async()=>{
   fireEvent.click(screen.getByRole('button',{name:'Back to overview'}));
   await waitFor(()=>expect(screen.queryByRole('region',{name:'Candidate roadmap'})).not.toBeInTheDocument());
   expect(screen.getByRole('button',{name:'Candidate roadmap'})).toHaveFocus();
+});
+
+it('keeps the job shortlist and original candidate card when returning from a profile',async()=>{
+  vi.mocked(useAuth).mockReturnValue({user:{role:'admin'},logout:vi.fn()} as any);
+  const app={applicationId:'shortlisted-app',jobId:'job',currentStage:'ROUND1_PENDING_ASSIGNMENT',
+    developerShortlist:{userId:'developer'},candidate:{name:'Shortlisted Candidate'}};
+  const request=vi.mocked(recruitmentRequest);
+  const fallback=request.getMockImplementation()!;
+  request.mockImplementation(async(path,...args)=>path.startsWith('/applications?')&&path.includes('developerShortlisted=true')
+    ? {items:[app],total:1} as any : fallback(path,...args));
+  render(<RecruitmentWorkspace scopedJobId="job" initialRound="technical"/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Candidates'}));
+  await chooseSelect(await screen.findByRole('combobox',{name:'Pipeline stage filter'}),'developer_shortlisted');
+  const open=await screen.findByRole('button',{name:'Candidate roadmap'});
+  request.mockClear();
+  fireEvent.click(open);
+  expect(await screen.findByRole('region',{name:'Candidate profile'})).toBeVisible();
+  expect(open).not.toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'Back to candidates'}));
+  expect(screen.getByRole('button',{name:'Candidate roadmap'})).toBe(open);
+  expect(screen.getByRole('combobox',{name:'Pipeline stage filter'})).toHaveTextContent('Developer shortlisted');
+  expect(request.mock.calls.filter(([path])=>path.startsWith('/applications?'))).toEqual([]);
 });
 
 it('opens HR candidate details and interview review as full pages and returns to the interview list',async()=>{

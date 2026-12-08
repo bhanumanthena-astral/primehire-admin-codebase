@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react';
 import {Input} from '@/components/ui/input';
 import {Textarea} from '@/components/ui/textarea';
 import {Button} from '@/components/ui/button';
+import {InfoDisclosure} from './ui/InfoDisclosure';
 import {workflowRequest,type HiringTemplate} from '../lib/hiringWorkflow';
 export function ShareReports({applicationId,canEmail=true}:{applicationId:string;canEmail?:boolean}){
  const [open,setOpen]=useState(false),[items,setItems]=useState<any[]>([]),[recipients,setRecipients]=useState<any[]>([]),[templates,setTemplates]=useState<HiringTemplate[]>([]);
@@ -18,7 +19,15 @@ export function ShareReports({applicationId,canEmail=true}:{applicationId:string
  {error&&<p role="alert" className="text-destructive">{error}</p>}{notice&&<p role="status">{notice}</p>}
  {items.map(item=><label key={item.id} className="flex gap-2 text-sm"><input type="checkbox" disabled={busy} checked={selected.includes(item.id)} onChange={e=>{setSelected(e.target.checked?[...selected,item.id]:selected.filter(id=>id!==item.id));invalidate();}}/>{item.round} · {item.kind==='review'?'Finalized interviewer evaluation':'Assessment report'} · Version {item.version}</label>)}
  {!items.length&&<p>No finalized reports are available for sharing.</p>}
- <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!selected.length} onClick={()=>void copy(false)}>Copy Report Summary</Button><Button variant="outline" disabled={!selected.length} onClick={()=>void copy(true)}>Copy Secure Report Link</Button></div>
+ <div className="grid gap-2 sm:grid-cols-2">
+  {[
+   {label:'Copy Report Summary', links:false, help:'Copies the selected report summaries as plain text for pasting into a message or document.'},
+   {label:'Copy Secure Report Link', links:true, help:'Copies links to the selected reports. Recipients must sign in with access to view them.'},
+  ].map(({label,links,help})=><div key={label} className="relative min-w-0 rounded-lg border">
+   <Button variant="ghost" className="h-auto min-h-10 w-full justify-start whitespace-normal px-2 pr-10 text-left" disabled={!selected.length} onClick={()=>void copy(links)}>{label}</Button>
+   <InfoDisclosure label={`About ${label}`}>{help}</InfoDisclosure>
+  </div>)}
+ </div>
  <label className="block text-sm">HR recipient<select disabled={busy} className="block w-full rounded border bg-background p-2" value={recipient} onChange={e=>{setRecipient(e.target.value);invalidate();}}><option value="">Choose recipient</option>{recipients.map(person=><option key={person.userId} value={person.userId}>{person.name} · {person.email}</option>)}</select></label>
  <label className="block text-sm">Company-side report template<select disabled={busy} className="block w-full rounded border bg-background p-2" value={template} onChange={e=>{setTemplate(e.target.value);invalidate();}}><option value="">Choose template</option>{templates.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
  {!gmail&&<p className="text-sm text-muted-foreground">Connect Google with Gmail sending permission to use Send via Gmail.</p>}
