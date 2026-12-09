@@ -408,7 +408,10 @@ async def test_compensation_permissions_and_question_answers(client, db):
             },
             headers=headers("technical_interviewer"),
         )
-    ).status_code == 404
+    ).status_code == 403  # The job's developer sees the interview but cannot change pay.
+    developer_view = await client.get(f"/api/recruitment/interviews/{key}", headers=headers("technical_interviewer"))
+    assert developer_view.status_code == 200 and "compensation" not in developer_view.json()
+    assert developer_view.json()["canCompensate"] is False
     profile = await client.put(
         "/api/recruitment/access/hr",
         json={
@@ -594,3 +597,47 @@ async def test_job_score_range_matches_zero_and_excludes_other_jobs(client, db):
         "jobId":"job","pipelineStage":"assessmentsCompleted","scoreField":"assessment","minimum":0,"maximum":0})
     assert result.status_code == 200, result.text
     assert result.json()["total"] == 1 and result.json()["items"][0]["applicationId"] == "app0"
+
+
+async def _attach_resume(db, tmp_path, monkeypatch, person="person0", **file_extra):
+    path = tmp_path / "resume.pdf"
+    path.write_bytes(b"%PDF-1.4 synthetic resume")
+    monkeypatch.setattr("app.services.storage.resolve_storage_key", lambda key: path)
+    await db["resume_files"].insert_one(
+        {"orgId": "default", "fileId": "file0", "storageKey": "resumes/x/y", **file_extra}
+    )
+    await db["applicants"].update_one(
+        {"applicantId": person}, {"$set": {"resume": {"fileId": "file0"}}}
+    )
+
+
+async def test_assigned_developer_can_view_original_resume_by_application(client, db, tmp_path, monkeypatch):
+    await _attach_resume(db, tmp_path, monkeypatch)
+    ok = await client.get("/api/recruitment/applications/app0/resume", headers=headers("technical_interviewer"))
+    assert ok.status_code == 200 and ok.content.startswith(b"%PDF")
+    assert ok.headers["cache-control"] == "no-store" and ok.headers["x-content-type-options"] == "nosniff"
+    assert (await client.get("/api/recruitment/applications/app0/resume", headers=headers("super_admin"))).status_code == 200
+
+
+async def test_application_resume_denied_to_unassigned_and_recruiter(client, db, tmp_path, monkeypatch):
+    await _attach_resume(db, tmp_path, monkeypatch)
+    assert (await client.get("/api/recruitment/applications/app0/resume", headers=headers("recruiter"))).status_code == 403
+    assert (await client.get("/api/recruitment/applications/app0/resume", headers=headers("managerial_interviewer"))).status_code == 404
+    assert (await client.get("/api/recruitment/applications/app0/resume", headers=headers("technical_interviewer", org="other"))).status_code in {401, 403, 404}
+    await db["jobs"].update_one({"jobId": "job"}, {"$set": {"assignedDeveloperUserId": "someone_else"}})
+    assert (await client.get("/api/recruitment/applications/app0/resume", headers=headers("technical_interviewer"))).status_code == 404
+
+
+async def test_application_resume_missing_quarantined_or_unknown(client, db, tmp_path, monkeypatch):
+    # No resume attached
+    assert (await client.get("/api/recruitment/applications/app1/resume", headers=headers("technical_interviewer"))).status_code == 404
+    assert (await client.get("/api/recruitment/applications/nope/resume", headers=headers("technical_interviewer"))).status_code == 404
+    await _attach_resume(db, tmp_path, monkeypatch, quarantined=True)
+    assert (await client.get("/api/recruitment/applications/app0/resume", headers=headers("technical_interviewer"))).status_code == 410
+
+
+async def test_application_resume_hidden_when_field_access_revoked(client, db, tmp_path, monkeypatch):
+    await _attach_resume(db, tmp_path, monkeypatch)
+    await client.put("/api/recruitment/access/technical_interviewer", json={"visibleFields": ["skills"], "expectedRevision": 0, "reason": "Hide resume"}, headers=headers())
+    denied = await client.get("/api/recruitment/applications/app0/resume", headers=headers("technical_interviewer"))
+    assert denied.status_code == 403

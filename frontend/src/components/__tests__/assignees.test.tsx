@@ -65,7 +65,7 @@ describe('assignee helpers', () => {
   it('names actors with former-user fallback', () => {
     expect(nameForUserId('u-alice', [ALICE])).toBe('Alice Rao');
     expect(nameForUserId('system:auto-close', [ALICE])).toBe('Automatic closure');
-    expect(nameForUserId('u-unknown', [ALICE])).toMatch(/Former user/);
+    expect(nameForUserId('u-unknown', [ALICE])).toMatch(/Former team member/);
     expect(nameForUserId(null, [ALICE])).toBe('—');
   });
 
@@ -101,7 +101,7 @@ describe('OwnersDirectory', () => {
 
   it('shows an empty state with no data', () => {
     render(<OwnersDirectory directory={[]} jobs={[]} counts={{}} onReassign={() => {}} onOpen={() => {}} />);
-    expect(screen.getByText('No owners or jobs to show yet.')).toBeInTheDocument();
+    expect(screen.getByText('No jobs to show yet.')).toBeInTheDocument();
   });
 });
 
@@ -124,7 +124,7 @@ describe('AssignModal (Slice 8)', () => {
   it('shows the current owner and active-only options with load', () => {
     openModal();
     expect(screen.getByText('Alice Rao')).toBeInTheDocument();
-    const select = screen.getByLabelText('New assignee') as HTMLSelectElement;
+    const select = screen.getByLabelText('New person') as HTMLSelectElement;
     fireEvent.click(select);
     expect(screen.getAllByRole('option')).toHaveLength(3); // placeholder + 2 active users
     expect(screen.getAllByRole('option').some(option=>/2 open/.test(option.textContent || ''))).toBe(true);
@@ -139,7 +139,7 @@ describe('AssignModal (Slice 8)', () => {
   it('reassigns, snapshots email and notifies (via endpoint)', async () => {
     vi.mocked(assignJob).mockResolvedValue(job({ assigneeUserId: 'u-bob', assigneeEmail: 'bob@acme.com' }));
     const { onSaved } = openModal();
-    await chooseSelect(screen.getByLabelText('New assignee'), 'u-bob');
+    await chooseSelect(screen.getByLabelText('New person'), 'u-bob');
     fireEvent.click(screen.getByRole('button', { name: 'Reassign' }));
     await waitFor(() => expect(vi.mocked(assignJob)).toHaveBeenCalledWith('job-1', 'bob@acme.com'));
     expect(onSaved).toHaveBeenCalled();
@@ -148,11 +148,11 @@ describe('AssignModal (Slice 8)', () => {
   it('shows API errors and preserves state', async () => {
     vi.mocked(assignJob).mockRejectedValue(new Error('FastAPI 422: bad assignee'));
     openModal();
-    await chooseSelect(screen.getByLabelText('New assignee'), 'u-bob');
+    await chooseSelect(screen.getByLabelText('New person'), 'u-bob');
     fireEvent.click(screen.getByRole('button', { name: 'Reassign' }));
     expect(await screen.findByText(/bad assignee/)).toBeInTheDocument();
     // Selection preserved for correction.
-    expect((screen.getByLabelText('New assignee') as HTMLSelectElement).value).toBe('u-bob');
+    expect((screen.getByLabelText('New person') as HTMLSelectElement).value).toBe('u-bob');
   });
 
   it('resyncs from the server on stale failure', async () => {
@@ -164,7 +164,7 @@ describe('AssignModal (Slice 8)', () => {
       <AssignModal job={job()} directory={[ALICE, BOB]} openCounts={{}}
         onClose={() => {}} onSaved={onSaved} onError={() => {}} onRefresh={onRefresh} />
     );
-    await chooseSelect(screen.getByLabelText('New assignee'), 'u-bob');
+    await chooseSelect(screen.getByLabelText('New person'), 'u-bob');
     fireEvent.click(screen.getByRole('button', { name: 'Reassign' }));
     await waitFor(() => expect(onRefresh).toHaveBeenCalledWith('job-1'));
     expect(onSaved).toHaveBeenCalledWith(fresh);
@@ -174,7 +174,7 @@ describe('AssignModal (Slice 8)', () => {
     let release!: (v: never) => void;
     vi.mocked(assignJob).mockImplementation(() => new Promise<never>((res) => { release = res; }));
     openModal();
-    await chooseSelect(screen.getByLabelText('New assignee'), 'u-bob');
+    await chooseSelect(screen.getByLabelText('New person'), 'u-bob');
     fireEvent.click(screen.getByRole('button', { name: 'Reassign' }));
     fireEvent.click(screen.getByRole('button', { name: 'Assigning…' }));
     expect(vi.mocked(assignJob)).toHaveBeenCalledTimes(1);

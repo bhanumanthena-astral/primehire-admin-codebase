@@ -67,7 +67,7 @@ async function apiRequest<T = any>(method: string, path: string, body?: any): Pr
       errorJson = { error: errorText };
     }
 
-    let msg = `Request failed with status ${response.status}`;
+    let msg = `Something went wrong (error ${response.status}). Please try again.`;
     if (typeof errorJson.detail === 'string') {
       msg = errorJson.detail;
     } else if (Array.isArray(errorJson.detail)) {
@@ -349,7 +349,7 @@ export const primehireClient = {
    */
   async resetCandidatePassword(candidateId: VerifiedCandidateUUID, newPassword: string): Promise<any> {
     if (!PASSWORD_RESET_ENABLED) {
-      throw new Error('Password reset feature is not yet available.');
+      throw new Error('Password reset is not available here. Please use the Forgot password link on the sign-in page.');
     }
     return apiRequest('PUT', `/candidate/${candidateId}/password?new_password=${encodeURIComponent(newPassword)}`);
   }

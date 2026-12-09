@@ -18,7 +18,7 @@ export function jobUtcInput(local: string): string {
     const displayed = Date.parse(`${jobLocalInput(new Date(guess).toISOString())}:00Z`);
     guess += target - displayed;
   }
-  if (jobLocalInput(new Date(guess).toISOString()) !== local) throw new Error('This time does not exist in the organization timezone.');
+  if (jobLocalInput(new Date(guess).toISOString()) !== local) throw new Error('This time does not exist in your company’s time zone. Please choose a different time.');
   return new Date(guess).toISOString();
 }
 export function jobDate(iso?: string | null): string {

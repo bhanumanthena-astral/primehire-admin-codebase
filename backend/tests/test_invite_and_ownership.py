@@ -150,4 +150,9 @@ def test_interviewer_can_onboard_without_jobs_access(client, role):
     assert setup(client,token).status_code == 200
     response = client.post('/api/auth/login',json={'email':user['email'],'password':PASSWORD})
     assert response.status_code == 200
-    assert client.get('/api/jobs',headers={'Authorization':f"Bearer {response.json()['accessToken']}"}).status_code == 403
+    jobs = client.get('/api/jobs',headers={'Authorization':f"Bearer {response.json()['accessToken']}"})
+    if role == 'technical_interviewer':
+        # Developers see only jobs they are assigned to review; a new account has none.
+        assert jobs.status_code == 200 and jobs.json() == []
+    else:
+        assert jobs.status_code == 403

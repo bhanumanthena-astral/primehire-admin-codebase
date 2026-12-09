@@ -95,7 +95,7 @@ async def get_current_user(
         )
 
     if impersonating and request is not None and request.method not in {"GET", "HEAD", "OPTIONS"}:
-        raise HTTPException(403, "View-as sessions are read-only")
+        raise HTTPException(403, "You are viewing as another person, so you can only look. Stop viewing as them to make changes.")
     if impersonating and db is None:
         raise HTTPException(503, "View-as account access is unavailable")
 
@@ -134,10 +134,10 @@ async def get_current_user(
                     await asyncio.sleep(0.15)
                     continue
                 logger.warning('Authorization database read unavailable after retry: %s', type(error).__name__)
-                raise HTTPException(status_code=503, detail="Authorization service temporarily unavailable. Please retry shortly.", headers={"Retry-After": "1"}) from None
+                raise HTTPException(status_code=503, detail="We cannot check your access right now. Please try again in a moment.", headers={"Retry-After": "1"}) from None
             except Exception as error:
                 logger.error('Authorization check failed: %s', type(error).__name__)
-                raise HTTPException(status_code=503, detail="Authorization service temporarily unavailable. Please retry shortly.", headers={"Retry-After": "1"}) from None
+                raise HTTPException(status_code=503, detail="We cannot check your access right now. Please try again in a moment.", headers={"Retry-After": "1"}) from None
 
     if role == "admin" and user is None:
         if db is None:

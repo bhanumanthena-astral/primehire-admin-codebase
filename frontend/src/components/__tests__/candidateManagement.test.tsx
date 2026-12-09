@@ -34,7 +34,7 @@ it('shows backend field-level errors while retaining the failed form',async()=>{
 
 it('paginates without a mount-time search debounce resetting the page',async()=>{
   vi.mocked(candidateRequest).mockResolvedValue({items:[],total:23});render(<CandidateDirectory/>);
-  await screen.findByText('No candidate profiles are available. Candidates appear here after an authorized creation or resume confirmation.');
+  await screen.findByText('No candidates yet. Candidates show up here after you upload and confirm their resumes.');
   fireEvent.click(screen.getByRole('button',{name:'Next'}));
   await waitFor(()=>expect(vi.mocked(candidateRequest).mock.calls.some(([path])=>path?.includes('skip=20'))).toBe(true));
   await new Promise(resolve=>setTimeout(resolve,350));expect(screen.getByText('Page 2')).toBeVisible();
@@ -54,7 +54,7 @@ it('preserves a comma inside one preferred location when editing another profile
   vi.mocked(candidateRequest).mockResolvedValue({});
   const person:any={candidateId:'person-test',revision:0,profile:{name:'Test Candidate',email:'synthetic@example.test',phone:'',preferredLocations:['New York, NY','Hyderabad']}};
   render(<CandidateProfileForm person={person} initial={person.profile} onCancel={vi.fn()} onSaved={vi.fn()}/>);
-  expect(screen.getByLabelText('Preferred locations (one per line)')).toHaveValue('New York, NY\nHyderabad');
+  expect(screen.getByLabelText('Preferred locations (one on each line)')).toHaveValue('New York, NY\nHyderabad');
   fireEvent.click(screen.getByRole('button',{name:'Save candidate details'}));
   await waitFor(()=>expect(candidateRequest).toHaveBeenCalled());
   expect((vi.mocked(candidateRequest).mock.calls[0][1] as any).profile.preferredLocations).toEqual(['New York, NY','Hyderabad']);

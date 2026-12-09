@@ -2,8 +2,8 @@ import {expect,it,vi,beforeEach} from 'vitest';
 import {render,screen,fireEvent,waitFor} from '@testing-library/react';
 import {MemoryRouter,Routes,Route,useNavigate} from 'react-router-dom';
 import {DeveloperAssessments} from '../recruitment/DeveloperAssessments';
-import {recruitmentRequest} from '../../lib/recruitmentApi';
-vi.mock('../../lib/recruitmentApi',async original=>({...await original<any>(),recruitmentRequest:vi.fn()}));
+import {recruitmentBlob,recruitmentRequest} from '../../lib/recruitmentApi';
+vi.mock('../../lib/recruitmentApi',async original=>({...await original<any>(),recruitmentRequest:vi.fn(),recruitmentBlob:vi.fn()}));
 const job={jobId:'job',title:'Backend Engineer',jdText:'Build Python services'};
 const candidate={applicationId:'app',jobId:'job',candidate:{name:'Candidate'},currentStage:'ASSESSMENT_COMPLETED',assessment:{score:82,status:'completed'},atsScore:75};
 beforeEach(()=>{
@@ -66,7 +66,7 @@ it('keeps failed selections and reports partial success without hiding the error
   ? {shortlistedIds:['app'],failed:[{applicationId:'changed',message:'Application changed; refresh first'}]} as any
   : {items:[candidate,{...candidate,applicationId:'changed',candidate:{name:'Changed Candidate'}}],total:2} as any);
  show();await screen.findByRole('checkbox',{name:'Select Candidate'});
- fireEvent.click(screen.getByRole('checkbox',{name:'Select eligible candidates on this page'}));
+ fireEvent.click(screen.getByRole('checkbox',{name:'Select candidates on this page'}));
  fireEvent.click(screen.getByRole('button',{name:'Shortlist selected (2)'}));
  expect(await screen.findByRole('alert')).toHaveTextContent('Changed Candidate: Application changed');
  await waitFor(()=>expect(screen.getByRole('button',{name:'Shortlist selected (1)'})).toBeEnabled());
@@ -76,7 +76,7 @@ it('excludes incomplete assessments from page selection and resets selection on 
  vi.mocked(recruitmentRequest).mockResolvedValue({items:[candidate,{...candidate,applicationId:'pending',candidate:{name:'Pending Candidate'},currentStage:'ASSESSMENT_PENDING',assessment:{}}],total:2} as any);
  const view=show();await screen.findByRole('checkbox',{name:'Select Candidate'});
  expect(screen.getByRole('checkbox',{name:'Select Pending Candidate'})).toBeDisabled();
- fireEvent.click(screen.getByRole('checkbox',{name:'Select eligible candidates on this page'}));
+ fireEvent.click(screen.getByRole('checkbox',{name:'Select candidates on this page'}));
  expect(screen.getByRole('button',{name:'Shortlist selected (1)'})).toBeEnabled();
  view.rerender(<MemoryRouter><DeveloperAssessments job={{...job,jobId:'other'}} canShortlist readOnly={false} onChanged={vi.fn()}/></MemoryRouter>);
  expect(screen.getByText('0 selected across all pages')).toBeVisible();
@@ -86,7 +86,7 @@ for(const scoreField of ['ats','assessment'])it(`keeps the ${scoreField} range a
  function Report(){const navigate=useNavigate();return <button onClick={()=>navigate(-1)}>Return to assessments</button>;}
  render(<MemoryRouter><Routes><Route path="/" element={<DeveloperAssessments job={job} canShortlist readOnly={false} onChanged={vi.fn()}/>}/><Route path="/reports/applications/app" element={<Report/>}/></Routes></MemoryRouter>);
  await screen.findByRole('button',{name:'View assessment reports'});
- fireEvent.change(screen.getByLabelText('Score to filter'),{target:{value:scoreField}});
+ fireEvent.change(screen.getByLabelText('Score to filter by'),{target:{value:scoreField}});
  fireEvent.change(screen.getByLabelText('Minimum score percentage'),{target:{value:'60'}});
  fireEvent.change(screen.getByLabelText('Maximum score percentage'),{target:{value:'90'}});
  fireEvent.click(screen.getByRole('button',{name:'Apply range'}));
@@ -97,8 +97,43 @@ for(const scoreField of ['ats','assessment'])it(`keeps the ${scoreField} range a
  fireEvent.click(screen.getByRole('button',{name:'Return to assessments'}));
  expect(screen.getByLabelText('Minimum score percentage')).toHaveValue(60);
  expect(screen.getByLabelText('Maximum score percentage')).toHaveValue(90);
- expect(screen.getByLabelText('Score to filter')).toHaveValue(scoreField);
+ expect(screen.getByLabelText('Score to filter by')).toHaveValue(scoreField);
  await waitFor(()=>expect(recruitmentRequest).toHaveBeenLastCalledWith(expect.stringContaining(`sortBy=ats&descending=false&scoreField=${scoreField}&minimum=60&maximum=90`),undefined,'GET',expect.any(AbortSignal)));
  fireEvent.click(screen.getByRole('button',{name:'Clear range filter'}));
  await waitFor(()=>expect(recruitmentRequest).toHaveBeenLastCalledWith(expect.not.stringContaining('minimum='),undefined,'GET',expect.any(AbortSignal)));
+});
+
+it('keeps existing rows visible while a new sort loads',async()=>{
+ show();await screen.findByRole('button',{name:'Shortlist for interview'});
+ let release:(v:any)=>void=()=>{};
+ vi.mocked(recruitmentRequest).mockImplementation(()=>new Promise(resolve=>{release=resolve;}) as any);
+ fireEvent.click(screen.getByRole('button',{name:'ATS score'}));
+ await waitFor(()=>expect(recruitmentRequest).toHaveBeenCalledWith(expect.stringContaining('sortBy=ats'),undefined,'GET',expect.any(AbortSignal)));
+ expect(screen.getByRole('rowheader',{name:/Candidate/})).toBeVisible();
+ expect(screen.queryByText('Loading assessments…')).not.toBeInTheDocument();
+ expect(screen.getByRole('table',{name:'Candidate assessments'})).toHaveAttribute('aria-busy','true');
+ release({items:[],total:0});
+ expect(await screen.findByText('No candidates match your filters.')).toBeVisible();
+});
+it('opens the original PDF resume in a dialog and closes it',async()=>{
+ vi.mocked(recruitmentRequest).mockImplementation(async()=>({items:[{...candidate,candidate:{name:'Candidate',hasResume:true}}],total:1}) as any);
+ vi.mocked(recruitmentBlob).mockResolvedValue(new Blob(['%PDF-1.4 x'],{type:'application/octet-stream'}));
+ (URL as any).createObjectURL=vi.fn(()=>'blob:resume');(URL as any).revokeObjectURL=vi.fn();
+ show();
+ fireEvent.click(await screen.findByRole('button',{name:'View resume'}));
+ expect(await screen.findByRole('dialog',{name:'Resume of Candidate'})).toBeVisible();
+ expect(recruitmentBlob).toHaveBeenCalledWith('/applications/app/resume');
+ expect(screen.getByTitle('Original resume')).toHaveAttribute('src','blob:resume');
+ fireEvent.click(screen.getByRole('button',{name:'Close'}));
+ expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+it('disables View resume when the candidate has no resume',async()=>{
+ show();expect(await screen.findByRole('button',{name:'View resume'})).toBeDisabled();
+});
+it('shows an error when the resume cannot be opened',async()=>{
+ vi.mocked(recruitmentRequest).mockImplementation(async()=>({items:[{...candidate,candidate:{name:'Candidate',hasResume:true}}],total:1}) as any);
+ vi.mocked(recruitmentBlob).mockRejectedValue(new Error('Resume is unavailable'));
+ show();
+ fireEvent.click(await screen.findByRole('button',{name:'View resume'}));
+ expect(await screen.findByRole('alert')).toHaveTextContent('Resume is unavailable');
 });

@@ -25,6 +25,6 @@ export async function loadLeadership(days:number,jobId:string,signal:AbortSignal
   const query=new URLSearchParams({days:String(days)});
   if(jobId)query.set('jobId',jobId);
   const response=await authFetch(`/api/leadership/dashboard?${query}`,{signal});
-  if(!response.ok)throw new Error(response.status===403?'Your account does not have leadership access.':'Could not load hiring intelligence. Please retry.');
+  if(!response.ok)throw new Error(response.status===403?'You do not have access to this page.':'We could not load the hiring numbers. Please try again.');
   return response.json();
 }

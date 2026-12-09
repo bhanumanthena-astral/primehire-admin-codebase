@@ -148,13 +148,13 @@ export default function BasicReport({
 
       {/* ── 4. Proctoring ── */}
       {violations && (
-        <Section id="proctoring" eyebrow="Session Integrity" title="Proctoring & Anti-Cheating Audit">
+        <Section id="proctoring" eyebrow="Session Integrity" title="Test integrity check">
           <ProctoringAudit violations={violations} />
         </Section>
       )}
 
       {/* ── 5. Recruiter Decision Support ── */}
-      <Section id="decision" eyebrow="Decision Support" title="Recruiter Decision Context & Follow-up Checklist">
+      <Section id="decision" eyebrow="Decision Support" title="Hiring decision notes and follow-up checklist">
         <RecruiterDecisionContext report={report} insights={insights} />
       </Section>
     </div>

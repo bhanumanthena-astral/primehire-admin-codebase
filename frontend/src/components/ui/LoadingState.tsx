@@ -2,7 +2,7 @@ import {Skeleton} from '@/components/ui/skeleton';
 import StatusMark from '../reactbits/StatusMark';
 import {cn} from '@/lib/utils';
 
-export function LoadingState({label='Loading data…', className, compact=false}: {label?:string; className?:string; compact?:boolean}) {
+export function LoadingState({label='Loading…', className, compact=false}: {label?:string; className?:string; compact?:boolean}) {
   return <div role="status" aria-live="polite" aria-busy="true" className={cn('w-full space-y-4 rounded-xl p-4', className)}>
     <StatusMark status="running" label={label} strike={false} className="text-muted-foreground"/>
     <div aria-hidden="true" className="space-y-3">

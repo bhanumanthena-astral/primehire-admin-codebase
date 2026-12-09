@@ -34,9 +34,11 @@ def source_files():
         for file in (FRONT/directory).rglob('*'):
             if file.is_symlink():raise ValueError('Symlinks cannot be exported')
             if file.is_file():
-                if file.name.startswith('.env') or file.suffix not in {
+                # Third-party license notices (e.g. react-bits.LICENSE.txt) must ship with the code.
+                license_notice=file.suffix=='.txt' and file.stem.upper().endswith('LICENSE')
+                if file.name.startswith('.env') or (not license_notice and file.suffix not in {
                     '.ts','.tsx','.js','.mjs','.css','.json','.svg','.md','.yml','.yaml',
-                    '.png','.jpg','.jpeg','.webp','.ico','.avif','.woff','.woff2'}:
+                    '.png','.jpg','.jpeg','.webp','.ico','.avif','.woff','.woff2'}):
                     raise ValueError('Unexpected frontend source file type')
                 source.append(file)
     return source

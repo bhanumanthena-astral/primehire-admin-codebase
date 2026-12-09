@@ -25,17 +25,17 @@ export function saveProfileAppearance(id: string, value: ProfileAppearance) {
 
 export async function prepareProfileImage(file: File): Promise<string> {
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('Choose a PNG, JPEG, or WebP image.');
-  if (file.size > 5 * 1024 * 1024) throw new Error('Choose an image smaller than 5 MB.');
+  if (file.size > 5 * 1024 * 1024) throw new Error('Please choose an image smaller than 5 MB.');
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
     image.src = url;
     await image.decode();
-    if (!image.naturalWidth || !image.naturalHeight) throw new Error('This image could not be read.');
+    if (!image.naturalWidth || !image.naturalHeight) throw new Error('We could not read this image.');
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 512;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Your browser could not prepare this image.');
+    if (!ctx) throw new Error('Your browser could not use this image. Please try another one.');
     const side = Math.min(image.naturalWidth, image.naturalHeight);
     ctx.drawImage(image, (image.naturalWidth-side)/2, (image.naturalHeight-side)/2, side, side, 0, 0, 512, 512);
     return canvas.toDataURL('image/webp', 0.85);

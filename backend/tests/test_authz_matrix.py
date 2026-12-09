@@ -102,12 +102,12 @@ AUTHZ_MATRIX = [
     # Until the Phase 3 field projection exists, interviewers get 403 on
     # every hiring read (deny by default; masking alone is not a boundary).
     ("POST", "/api/jobs", ["super_admin", "admin", "hr"], ["technical_interviewer", "managerial_interviewer"]),
-    ("GET", "/api/jobs", ["super_admin", "admin", "hr"], ["technical_interviewer", "managerial_interviewer"]),
-    ("GET", f"/api/jobs/{_SAMPLE_UUID}", ["super_admin", "admin", "hr"], ["technical_interviewer", "managerial_interviewer"]),
+    ("GET", "/api/jobs", ["super_admin", "admin", "hr", "technical_interviewer"], ["managerial_interviewer"]),
+    ("GET", f"/api/jobs/{_SAMPLE_UUID}", ["super_admin", "admin", "hr", "technical_interviewer"], ["managerial_interviewer"]),
     # --- Job lifecycle (PRD Jobs module; same role split as the job reads) ---
-    ("GET", f"/api/jobs/{_SAMPLE_UUID}/detail", ["super_admin", "admin", "hr"], ["technical_interviewer", "managerial_interviewer"]),
-    ("GET", f"/api/jobs/{_SAMPLE_UUID}/activity", ["super_admin", "admin", "hr"], ["technical_interviewer", "managerial_interviewer"]),
-    ("GET", f"/api/jobs/{_SAMPLE_UUID}/notifications", ["super_admin", "admin", "hr"], ["technical_interviewer", "managerial_interviewer"]),
+    ("GET", f"/api/jobs/{_SAMPLE_UUID}/detail", ["super_admin", "admin", "hr", "technical_interviewer"], ["managerial_interviewer"]),
+    ("GET", f"/api/jobs/{_SAMPLE_UUID}/activity", ["super_admin", "admin", "hr", "technical_interviewer"], ["managerial_interviewer"]),
+    ("GET", f"/api/jobs/{_SAMPLE_UUID}/notifications", ["super_admin", "admin", "hr", "technical_interviewer"], ["managerial_interviewer"]),
     ("POST", f"/api/jobs/{_SAMPLE_UUID}/close", ["super_admin", "admin"], ["hr", "recruiter", "viewer", "technical_interviewer", "managerial_interviewer"]),
     ("POST", f"/api/jobs/{_SAMPLE_UUID}/reopen", ["super_admin", "admin"], ["hr", "recruiter", "viewer", "technical_interviewer", "managerial_interviewer"]),
     ("POST", f"/api/jobs/{_SAMPLE_UUID}/archive", ["super_admin", "admin"], ["hr", "recruiter", "viewer", "technical_interviewer", "managerial_interviewer"]),
@@ -116,7 +116,7 @@ AUTHZ_MATRIX = [
     ("POST", "/api/jobs/check-duplicate", ["super_admin", "admin", "hr"], ["technical_interviewer", "managerial_interviewer"]),
     ("POST", "/api/admin/jobs/auto-close", ["super_admin", "admin"], ["hr", "recruiter", "viewer", "technical_interviewer", "managerial_interviewer"]),
     # --- Job listing extras (same role split as the job reads/writes) ---
-    ("GET", "/api/jobs/application-counts", ["super_admin", "admin", "hr"], ["technical_interviewer", "managerial_interviewer"]),
+    ("GET", "/api/jobs/application-counts", ["super_admin", "admin", "hr", "technical_interviewer"], ["managerial_interviewer"]),
     ("POST", f"/api/jobs/{_SAMPLE_UUID}/assign", ["super_admin", "admin"], ["hr", "recruiter", "viewer", "technical_interviewer", "managerial_interviewer"]),
     # --- JD template + parse (PRD Jobs §9-§11; job-creation flow) ---
     ("GET", "/api/jobs/jd-template", ["super_admin", "admin", "hr"], ["technical_interviewer", "managerial_interviewer"]),
@@ -212,8 +212,9 @@ for method, suffix in [
     ("GET", "/candidates?jobId=missing"), ("GET", "/items/missing"),
     ("GET", "/items/missing/versions"),
 ]:
-    AUTHZ_MATRIX.append((method, "/api/resume-intake" + suffix, _INTAKE_READERS, _INTAKE_INTERVIEWERS))
-AUTHZ_MATRIX.append(('GET','/api/resume-intake/items/missing/download',['super_admin','admin','hr','viewer'],['recruiter',*_INTAKE_INTERVIEWERS]))
+    # Assigned developers (technical interviewers) pass the guard; job scoping returns 404 elsewhere.
+    AUTHZ_MATRIX.append((method, "/api/resume-intake" + suffix, [*_INTAKE_READERS, "technical_interviewer"], ["managerial_interviewer"]))
+AUTHZ_MATRIX.append(('GET','/api/resume-intake/items/missing/download',['super_admin','admin','hr','viewer','technical_interviewer'],['recruiter','managerial_interviewer']))
 for method, suffix in [
     ("GET", "/template"), ("POST", "/upload"), ("POST", "/batches/missing/confirm"),
     ("POST", "/items/missing/associate"), ("POST", "/items/missing/reveal"),
@@ -233,7 +234,7 @@ _RECRUIT_READERS=['super_admin','admin','recruiter','hr','technical_interviewer'
 for method,suffix in [('POST','/runs'),('GET','/runs'),('GET','/runs/missing'),('GET','/matches'),('GET','/matches/missing'),('POST','/matches/missing/reuse')]:
     AUTHZ_MATRIX.append((method,'/api/recruitment/talent'+suffix,['super_admin','admin','recruiter'],['viewer','hr','technical_interviewer','managerial_interviewer']))
 for method,suffix in [('GET','/capabilities'),('GET','/jobs'),('GET','/applications'),('GET','/tracker'),('GET','/interviews'),
-    ('GET','/interviews/missing'),('GET','/interviews/missing/resume'),('GET','/interviews/missing/invitation.pdf'),
+    ('GET','/interviews/missing'),('GET','/interviews/missing/resume'),('GET','/applications/missing/resume'),('GET','/interviews/missing/invitation.pdf'),
     ('POST','/interviews/missing/reveal'),('GET','/notifications'),('POST','/notifications/missing/read'),
     ('PUT','/interviews/missing/compensation'),('POST','/interviews/missing/offer'),('POST','/interviews/missing/questions'),('PUT','/interviews/missing/questions')]:
     AUTHZ_MATRIX.append((method,'/api/recruitment'+suffix,_RECRUIT_READERS,['viewer']))
@@ -253,6 +254,13 @@ for _method, _suffix in [('POST',''),('POST','/csv/validate'),('POST','/csv/impo
 
 AUTHZ_MATRIX.append(('GET', '/api/job-assessments/missing/applications/missing/report',
     ['super_admin','admin','hr','recruiter'], ['viewer','technical_interviewer','managerial_interviewer']))
+
+# Hiring email templates: administrators manage; recruitment readers may preview.
+_TEMPLATE_NON_ADMINS = ['hr', 'recruiter', 'viewer', 'technical_interviewer', 'managerial_interviewer']
+for _method, _suffix in [('PUT', '/settings'), ('POST', '/templates/test-send')]:
+    AUTHZ_MATRIX.append((_method, '/api/hiring-workflow' + _suffix, ['super_admin', 'admin'], _TEMPLATE_NON_ADMINS))
+for _method, _suffix in [('GET', '/templates/presets'), ('POST', '/templates/preview')]:
+    AUTHZ_MATRIX.append((_method, '/api/hiring-workflow' + _suffix, _RECRUIT_READERS, ['viewer']))
 
 _AUTH_REQUIRED_ROWS = [
     (m, p) for m, p, allowed, _ in AUTHZ_MATRIX if allowed is not None

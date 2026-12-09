@@ -29,7 +29,7 @@ vi.mock('../../lib/authContext', () => ({
   useAuth: vi.fn(),
 }));
 
-vi.mock('../AdminHiringProgress',()=>({AdminHiringProgress:()=> <section aria-label="Guided hiring workflow">Guided hiring</section>}));
+vi.mock('../AdminHiringProgress',()=>({AdminHiringProgress:()=> <section aria-label="Step-by-step hiring guide">Guided hiring</section>}));
 vi.mock('../JobsPage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../JobsPage')>();
   return {
@@ -117,7 +117,7 @@ describe('Job Details (Slice 6)', () => {
     render(<JobDetailsPage jobId="job-9" onBack={() => {}} onChanged={() => {}} onDeleted={() => {}} />);
     await screen.findByRole('heading', { name: 'Senior Java Developer' });
     expect(screen.getByText((_, el) => el?.textContent === 'Applications (2)')).toBeInTheDocument();
-    expect(screen.getByText(/SHORTLISTED/)).toBeInTheDocument();
+    expect(screen.getByText(/Shortlisted/)).toBeInTheDocument();
   });
 
   it('renders rich-text JD safely (scripts stripped)', async () => {
@@ -135,7 +135,7 @@ describe('Job Details (Slice 6)', () => {
     const { rerender } = render(
       <JobDetailsPage jobId="nope" onBack={() => {}} onChanged={() => {}} onDeleted={() => {}} />
     );
-    expect(await screen.findByText('Job not found.')).toBeInTheDocument();
+    expect(await screen.findByText('We could not find this job.')).toBeInTheDocument();
     vi.mocked(fetchJobDetail).mockResolvedValue({
       job: JOB, applications: [], counts: { total: 0, active: 0 },
     } as never);
@@ -153,7 +153,7 @@ describe('Job Details (Slice 6)', () => {
     render(<JobDetailsPage jobId="job-9" onBack={() => {}} onChanged={() => {}} onDeleted={() => {}} />);
     expect(await screen.findByText(/No applications yet/)).toBeInTheDocument();
     expect(await screen.findByText('No activity recorded yet.')).toBeInTheDocument();
-    expect(screen.getByText('No assignment notifications queued yet.')).toBeInTheDocument();
+    expect(screen.getByText('No notifications yet.')).toBeInTheDocument();
   });
 
   it('renders the audit trail with who, what, old and new', async () => {
@@ -185,7 +185,7 @@ describe('Job Details (Slice 6)', () => {
     render(<JobDetailsPage jobId="job-9" onBack={() => {}} onChanged={() => {}} onDeleted={() => {}} />);
     await screen.findByRole('heading', { name: 'Senior Java Developer' });
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm close?' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close this job?' }));
     await waitFor(() => expect(vi.mocked(closeJob)).toHaveBeenCalledWith('job-9'));
     expect(screen.getAllByText('CLOSED').length).toBeGreaterThan(0);
   });
@@ -262,7 +262,7 @@ describe('Job Details notifications (Slice 9)', () => {
     render(<JobDetailsPage jobId="job-9" onBack={() => {}} onChanged={() => {}} onDeleted={() => {}} />);
     const section = await screen.findByLabelText('Notifications');
     await waitFor(()=>expect(section.textContent).toMatch(/Sent/));
-    await waitFor(()=>expect(section.textContent).toMatch(/Queued/));
+    await waitFor(()=>expect(section.textContent).toMatch(/Waiting to send/));
   });
 
   it('surfaces failed notifications without claiming delivery', async () => {
@@ -307,7 +307,7 @@ describe('Job Details audit refinement (Slice 10)', () => {
     render(<JobDetailsPage jobId="job-9" onBack={() => {}} onChanged={() => {}} onDeleted={() => {}} />);
     const timeline = await screen.findByLabelText('Activity');
     // user-srivani is not in the directory: snapshot id preserved, never fabricated.
-    await waitFor(()=>expect(timeline.textContent).toMatch(/Former user/));
+    await waitFor(()=>expect(timeline.textContent).toMatch(/Former team member/));
   });
 
   it('keeps automatic closure attributed to the system, not a human', async () => {

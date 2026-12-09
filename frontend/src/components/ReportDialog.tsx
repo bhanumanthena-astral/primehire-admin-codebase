@@ -150,20 +150,20 @@ function RealTechnicalReport({
   const copyTranscript = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
-    toast.success('Transcript copied to clipboard!');
+    toast.success('Transcript copied.');
     setTimeout(() => setCopiedId(null), 2000);
   };
 
   return (
     <div className="space-y-6 pt-2">
 
-      {/* ── Proctoring & Integrity Audit Banner ───────────────────── */}
+      {/* ── Test integrity check Banner ───────────────────── */}
       {hasFaceViolations && (
         <div className="p-4 bg-destructive/5 border border-destructive/20 rounded-xl space-y-2 shadow-2xs">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-destructive font-bold text-xs uppercase tracking-wider">
               <ShieldAlert className="w-4 h-4 text-destructive" />
-              Proctoring & Integrity Audit
+              Test integrity check
             </div>
             <span className="text-[0.6875rem] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded border border-rose-200">
               AI Monitored
@@ -172,13 +172,13 @@ function RealTechnicalReport({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-sans">
             <div className="bg-card border border-destructive/20 p-2.5 rounded-lg flex items-center justify-between text-xs">
-              <span className="text-muted-foreground font-medium">Ideal Environment:</span>
+              <span className="text-muted-foreground font-medium">Ideal conditions:</span>
               <span className="font-mono font-bold text-success bg-success/10 px-2 py-0.5 rounded border border-success/20">
                 {faceViolations.idealEnvironment ?? faceViolations.ideal_environment ?? 0}
               </span>
             </div>
             <div className="bg-card border border-destructive/20 p-2.5 rounded-lg flex items-center justify-between text-xs">
-              <span className="text-muted-foreground font-medium">Multiple Faces:</span>
+              <span className="text-muted-foreground font-medium">More than one face:</span>
               <span className={`font-mono font-bold px-2 py-0.5 rounded border ${
                 (faceViolations.multipleFacesDetected ?? faceViolations.multiple_faces_detected ?? 0) > 0
                   ? 'bg-destructive/10 text-destructive border-destructive/20'
@@ -188,7 +188,7 @@ function RealTechnicalReport({
               </span>
             </div>
             <div className="bg-card border border-destructive/20 p-2.5 rounded-lg flex items-center justify-between text-xs">
-              <span className="text-muted-foreground font-medium">Tab Switching:</span>
+              <span className="text-muted-foreground font-medium">Switched tabs or windows:</span>
               <span className={`font-mono font-bold px-2 py-0.5 rounded border ${
                 (faceViolations.tabSwitching ?? faceViolations.tab_switching ?? 0) > 0
                   ? 'bg-destructive/10 text-destructive border-destructive/20'
@@ -244,7 +244,7 @@ function RealTechnicalReport({
         <div className="bg-muted/80 border border-border/60 rounded-xl p-4 space-y-3 shadow-2xs">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <Mic className="w-4 h-4 text-accent" /> Communication Sub-Metric Analysis
+              <Mic className="w-4 h-4 text-accent" /> Communication details
             </h3>
             <span className="text-[0.6875rem] font-bold bg-card text-muted-foreground border border-border/60 px-2 py-0.5 rounded-full">
               Speech Analytics
@@ -401,7 +401,7 @@ function RealTechnicalReport({
                           )}
                         </div>
 
-                        {/* Right: Evaluation Metric Cards */}
+                        {/* Right: Score type Cards */}
                         <div className="space-y-3.5">
                           {/* Technical Score card */}
                           {qTech && (
@@ -512,7 +512,7 @@ export default function ReportDialog({ candidate, assessment, isOpen, onClose, o
       const data = await mockGetReport(candidate.id, allCandidates);
       setReport(data);
     } catch (err: any) {
-      setError(err.message || 'Failed to load report data');
+      setError(err.message || 'We could not load this report. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -524,10 +524,10 @@ export default function ReportDialog({ candidate, assessment, isOpen, onClose, o
     try {
       const updatedCandidates = await mockRegenerateReport(candidate.id, allCandidates);
       onReportUpdated(updatedCandidates);
-      toast.success('Evaluation report has been successfully regenerated!');
+      toast.success('A new report has been prepared.');
       await fetchReport();
     } catch (err: any) {
-      toast.error('Failed to regenerate report: ' + err.message);
+      toast.error('We could not prepare a new report. ' + err.message);
     } finally {
       setRegenerating(false);
     }
@@ -589,7 +589,7 @@ export default function ReportDialog({ candidate, assessment, isOpen, onClose, o
           {loading ? (
             <div className="py-24 flex flex-col items-center justify-center gap-3 text-muted-foreground">
               <RefreshCw className="w-8 h-8 animate-spin text-accent" />
-              <span className="text-xs font-bold text-muted-foreground">Retrieving evaluation metrics & response media...</span>
+              <span className="text-xs font-bold text-muted-foreground">Loading scores and recordings...</span>
             </div>
           ) : error ? (
             <div className="py-16 text-center text-destructive flex flex-col items-center gap-2">

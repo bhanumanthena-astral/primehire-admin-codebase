@@ -8,10 +8,10 @@ import type {HiringStage} from './JobHiringProgress';
 
 const stages=[
  {id:'resumesUploaded',label:'Upload resumes',action:'Add resumes for this job.'},
- {id:'atsTotal',label:'ATS screening',action:'Review scores and choose candidates for assessment.'},
- {id:'linksSent',label:'Assessments',action:'Assign an assessment, send invitations and review results.'},
+ {id:'atsTotal',label:'Resume screening',action:'Check match scores and pick who to assess.'},
+ {id:'linksSent',label:'Assessments',action:'Choose an assessment, send invitations and review results.'},
  {id:'technical',label:'Interviews',action:'Schedule interviews and record feedback.'},
- {id:'hr',label:'Hiring decision',action:'Review final feedback and complete the hiring decision.'},
+ {id:'hr',label:'Hiring decision',action:'Review all feedback and make the final hiring decision.'},
 ] as const;
 export function AdminHiringProgress({job,onChanged,onJobChanged}:{job:Job;onChanged:()=>void;onJobChanged:(job:Job)=>void}){
  const {user}=useAuth();
@@ -35,7 +35,7 @@ export function AdminHiringProgress({job,onChanged,onJobChanged}:{job:Job;onChan
  const current=stages[active];
  const stage=active===3?interviewRound:active===2&&results?'assessmentsCompleted':current.id;
  const counts=job.pipeline;
- return <section className="space-y-5 rounded-2xl border bg-card p-4 sm:p-6" aria-label="Guided hiring workflow">
+ return <section className="space-y-5 rounded-2xl border bg-card p-4 sm:p-6" aria-label="Step-by-step hiring guide">
   <header className="flex flex-wrap justify-between gap-3"><div><h2 className="text-xl font-semibold">Hire for {job.title}</h2><p className="mt-1 text-sm text-muted-foreground">{current.action}</p></div><Button variant="outline" onClick={onChanged}>Refresh progress</Button></header>
   <nav aria-label="Hiring steps" className="grid gap-2 sm:grid-cols-5">{stages.map((item,index)=><button key={item.id} aria-current={active===index?'step':undefined} onClick={()=>setActive(index)} className={'rounded-xl border p-3 text-left text-sm '+(active===index?'border-primary bg-primary/10':'hover:bg-muted')}><span className="mr-2 text-muted-foreground">{index+1}</span>{item.label}</button>)}</nav>
   {active===1&&counts&&<section aria-label="Screening progress" className="rounded-xl border p-4">

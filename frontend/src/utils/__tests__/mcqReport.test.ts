@@ -5,9 +5,9 @@ const base={id:'q-1',question:'Who owns ChatGPT?',type:'MCQ',options:['Google','
 describe('MCQ evidence',()=>{
  it('normalizes IDs and labels correct and incorrect answers',()=>{
    const correct=normalizeMcq({...base,option_id:' b '});
-   expect(correct.outcome).toBe('correct');expect(mcqSummary(correct)).toBe('You have selected the right option.');
+   expect(correct.outcome).toBe('correct');expect(mcqSummary(correct)).toBe('The candidate chose the right answer.');
    const incorrect=normalizeMcq({...base,option_id:'A'});
-   expect(incorrect.outcome).toBe('incorrect');expect(mcqSummary(incorrect)).toBe('You have selected the wrong option. Correct answer: B. OpenAI.');
+   expect(incorrect.outcome).toBe('incorrect');expect(mcqSummary(incorrect)).toBe('The candidate chose the wrong answer. Correct answer: B. OpenAI.');
  });
  it.each([-1,-8,'-1',' -8 ',null,undefined,'','  '])('treats %s as unanswered',id=>{
    expect(normalizeMcq({...base,option_id:id}).outcome).toBe('unanswered');

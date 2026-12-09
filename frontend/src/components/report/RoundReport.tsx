@@ -25,7 +25,7 @@ export default function RoundReport({report,insights,renderVideo}:{report:Normal
   const score=(value:number|null|undefined)=>value==null?'Not evaluated':Math.round(value)+'/100';
   return <div className="space-y-6">
     <ProviderAnalysis analysis={report.raw?.report?.overallResult??report.raw?.report?.overall_result??report.raw?.report??{}} showEmpty={report.isHR}/>
-    {report.isHR&&<p className="text-sm text-muted-foreground">Provider competency values are shown as supplied. An overall HR score is available only when the provider supplies it.</p>}
+    {report.isHR&&<p className="text-sm text-muted-foreground">Skill scores are shown as received. An overall HR score appears only when one is provided.</p>}
     <section className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-3" aria-label="Round summary">
       {[report.isHR?['Confidence',report.overall.confidenceScore==null?'Unavailable':String(report.overall.confidenceScore)]:['This round',score(report.overall.overallScore)],['Questions',String(report.questions.length)],['Evaluated',String(report.questions.filter(q=>q.isGenerated).length)]].map(([label,value])=><div key={label} className="bg-card p-5"><p className="text-xs uppercase tracking-widest text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-semibold">{value}</p></div>)}
     </section>
@@ -42,7 +42,7 @@ export default function RoundReport({report,insights,renderVideo}:{report:Normal
       <div><p className="text-xs uppercase tracking-widest text-primary">{tab==='hr'?'Communication':'Technical'}</p><h2 className="mt-1 text-2xl font-semibold">{tab==='hr'?'Communication and confidence':'Technical depth in this round'}</h2></div>
       {points.length?<div className="grid gap-5 lg:grid-cols-2">
         <div className="rounded-2xl border bg-card p-5"><h3 className="font-semibold">Component breakdown</h3>
-          <svg viewBox="0 0 400 400" className="mx-auto w-full max-w-md" role="group" aria-label="Interactive component scores">
+          <svg viewBox="0 0 400 400" className="mx-auto w-full max-w-md" role="group" aria-label="Score details">
             {[40,80,120].map(r=><circle key={r} cx="200" cy="200" r={r} fill="none" stroke="var(--border)"/>)}
             {points.map((p,i)=>{
               const angle=Math.PI*2/points.length;
@@ -61,12 +61,12 @@ export default function RoundReport({report,insights,renderVideo}:{report:Normal
         <div className="space-y-5 rounded-2xl border bg-card p-6">
           <div className="flex justify-between"><Button variant="outline" onClick={()=>setSelected((selected+points.length-1)%points.length)}>Previous component</Button><Button variant="outline" onClick={()=>setSelected((selected+1)%points.length)}>Next component</Button></div>
           <p className="text-xs uppercase tracking-widest text-muted-foreground">Selected component</p><h3 className="text-2xl font-semibold">{metric?.label}</h3><p className="text-4xl font-semibold text-primary">{score(metric?.value)}</p>
-          <p className="text-sm text-muted-foreground">Score provided by the assessment evaluation. Question transcripts below can be reviewed alongside the overall component score.</p>
-          <h4 className="text-sm font-semibold">Interview answer review</h4>
-          {proof?.mcq?<><p className="text-sm">{proof.question}</p><McqAnswerReview result={proof.mcq}/></>:proof?<><p className="text-sm">{proof.question}</p><blockquote className="border-l-2 border-primary pl-4 text-sm">{proof.transcript||'Transcript unavailable for this question.'}</blockquote><p className="text-sm">{proof.message}</p><Button variant="outline" onClick={()=>setTab('questions')}>Open question {proof.index}</Button></>:<p>Question evidence unavailable.</p>}
+          <p className="text-sm text-muted-foreground">Score from the assessment. You can read each question’s transcript below next to the overall score.</p>
+          <h4 className="text-sm font-semibold">Review of answers</h4>
+          {proof?.mcq?<><p className="text-sm">{proof.question}</p><McqAnswerReview result={proof.mcq}/></>:proof?<><p className="text-sm">{proof.question}</p><blockquote className="border-l-2 border-primary pl-4 text-sm">{proof.transcript||'Transcript unavailable for this question.'}</blockquote><p className="text-sm">{proof.message}</p><Button variant="outline" onClick={()=>setTab('questions')}>Open question {proof.index}</Button></>:<p>Nothing available for this question.</p>}
         </div>
-      </div>:<p className="rounded-xl border p-5">These metrics have not been evaluated.</p>}
-      {tab==='hr'&&<p className="text-sm text-muted-foreground">Behavioural competencies and speaking pace are unavailable in this report payload.</p>}
+      </div>:<p className="rounded-xl border p-5">These scores have not been worked out.</p>}
+      {tab==='hr'&&<p className="text-sm text-muted-foreground">Behaviour scores and speaking pace are not available in this report.</p>}
     </section>}
     <InsightPanels insights={insights}/>
     <details className="rounded-xl border p-5"><summary className="cursor-pointer font-semibold">Full transcript · {report.questions.length} questions</summary><div className="mt-4"><TranscriptPanel text={transcript||null}/></div></details>

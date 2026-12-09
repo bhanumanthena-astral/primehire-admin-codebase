@@ -32,10 +32,10 @@ export function GoogleCompletePage(){
   async function reconnect(){await redirect.start(async signal=>{
     if(user){const result=await googleRequest<{authorizationUrl:string}>('/connect',{returnTo:'/'},'POST',signal);return result.authorizationUrl;}
     const response=await publicFetch('/api/auth/google/start',{method:'POST',signal,credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnTo:'/'})});
-    const result=await response.json();if(!response.ok)throw new Error(result.detail||'Google sign-in could not start');return result.authorizationUrl;
+    const result=await response.json();if(!response.ok)throw new Error(result.detail||'We could not start Google sign-in');return result.authorizationUrl;
   });}
   return <main className="flex min-h-dvh items-center justify-center bg-background p-6"><section className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-card p-8">
-    <h1 className="text-xl font-semibold">{error?'Google connection needs attention':'Completing Google connection'}</h1>
-    {error?<><p role="alert" className="text-sm text-destructive">{error}</p><Button disabled={redirect.busy} onClick={()=>void reconnect()}>{redirect.busy?'Connecting…':user?'Connect Google Calendar again':'Try Google sign-in again'}</Button><Link to={user?'/':'/login'} className="block text-sm font-medium underline">{user?'Return to workspace':'Return to sign in'}</Link></>:<p role="status" className="text-sm text-muted-foreground">Verifying your account securely…</p>}
+    <h1 className="text-xl font-semibold">{error?'There is a problem with the Google connection':'Completing Google connection'}</h1>
+    {error?<><p role="alert" className="text-sm text-destructive">{error}</p><Button disabled={redirect.busy} onClick={()=>void reconnect()}>{redirect.busy?'Connecting…':user?'Connect Google Calendar again':'Try Google sign-in again'}</Button><Link to={user?'/':'/login'} className="block text-sm font-medium underline">{user?'Return to workspace':'Return to sign in'}</Link></>:<p role="status" className="text-sm text-muted-foreground">Checking your account…</p>}
   </section></main>;
 }

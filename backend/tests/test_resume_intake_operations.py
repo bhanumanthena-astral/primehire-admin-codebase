@@ -142,7 +142,9 @@ async def test_resume_versions_filter_permissions_before_pagination(client, db):
     assert len(last['items']) == 3 and not last['hasMore']
     assert len({r['itemId'] for r in first_page['items']+second['items']+last['items']}) == 13
     assert all('storageKey' not in row for row in first_page['items'])
-    assert (await client.get(path, headers=headers('technical_interviewer'))).status_code == 403
+    # Interviewers pass the route guard but never see resumes of jobs they do not own.
+    assert (await client.get(path, headers=headers('technical_interviewer'))).status_code == 404
+    assert (await client.get(path, headers=headers('managerial_interviewer'))).status_code == 403
 
 
 async def test_settings_revision_viewer_download_policy_and_active_actor(client, db):

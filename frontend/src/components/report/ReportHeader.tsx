@@ -120,7 +120,7 @@ export default function ReportHeader({
                 <FileText size={14} className="text-accent shrink-0" />
                 <div>
                   <p>Interactive PDF Report</p>
-                  <p className="text-[0.6875rem] font-normal text-muted-foreground">Selectable text & clickable links</p>
+                  <p className="text-[0.6875rem] font-normal text-muted-foreground">Text you can select and links you can click</p>
                 </div>
               </Button>
 
@@ -136,7 +136,7 @@ export default function ReportHeader({
                   <Globe size={14} className="text-accent shrink-0" />
                   <div>
                     <p>Standalone HTML Report</p>
-                    <p className="text-[0.6875rem] font-normal text-muted-foreground">Offline interactive file (.html)</p>
+                    <p className="text-[0.6875rem] font-normal text-muted-foreground">Interactive file you can open offline (.html)</p>
                   </div>
                 </Button>
               )}
@@ -153,7 +153,7 @@ export default function ReportHeader({
                   <Printer size={14} className="text-accent shrink-0" />
                   <div>
                     <p>Print / Save Vector PDF</p>
-                    <p className="text-[0.6875rem] font-normal text-muted-foreground">Browser system print dialog</p>
+                    <p className="text-[0.6875rem] font-normal text-muted-foreground">Print using your browser</p>
                   </div>
                 </Button>
               )}

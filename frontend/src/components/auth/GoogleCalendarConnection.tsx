@@ -29,15 +29,15 @@ export function GoogleCalendarConnection(){
     <Button aria-label="Google Calendar" variant="outline" size="sm" onClick={()=>setOpen(true)}><CalendarDays className="size-4"/><span className="hidden sm:inline">Google Calendar</span></Button>
     {open&&<Modal label="Google Calendar connection" onClose={()=>setOpen(false)} dismissible={!busy&&!redirect.busy} className="max-w-lg p-6">
       <h2 className="text-xl font-semibold">Google Calendar</h2>
-      <p className="mt-3 text-sm text-muted-foreground">Connect the Google account you use for Elite HR. When you are the assigned interviewer, we check for overlapping meetings on your primary calendar and add the interview with a reminder.</p>
-      <p className="mt-3 text-xs text-muted-foreground">Calendar access requires your consent. Your team sees availability, without the titles or details of your other meetings.</p>
-      {!connection&&!error&&<p role="status" className="mt-5 text-sm">Loading connection…</p>}
+      <p className="mt-3 text-sm text-muted-foreground">Connect the Google account you use for PrimeHire. When you are the interviewer, we check your main calendar for clashes and add the interview with a reminder.</p>
+      <p className="mt-3 text-xs text-muted-foreground">We need your permission to use your calendar. Your team only sees when you are free, not the titles or details of your other meetings.</p>
+      {!connection&&!error&&<p role="status" className="mt-5 text-sm">Loading…</p>}
       {error&&<p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
       {!connection&&error&&<Button variant="outline" className="mt-3" onClick={()=>setRetry(value=>value+1)}>Retry connection</Button>}
       {notice&&<p role="status" className="mt-4 text-sm">{notice}</p>}
       {connection&&<div className="mt-5 space-y-4">
-        <p className="rounded-lg bg-muted p-3 text-sm">{!connection.enabled?'Google OAuth needs administrator setup.':connection.connected?`Connected: ${connection.email}`:connection.status==='reconnect_required'?'Access expired. Reconnect your Google account.':'No Google Calendar connected.'}</p>
-        {connection.connected&&<p className="text-xs text-muted-foreground">Disconnecting leaves existing Google events in place. Reconnect to update or remove them from Elite HR.</p>}
+        <p className="rounded-lg bg-muted p-3 text-sm">{!connection.enabled?'Google sign-in needs to be set up by an administrator first.':connection.connected?`Connected: ${connection.email}`:connection.status==='reconnect_required'?'Access expired. Reconnect your Google account.':'No Google Calendar connected.'}</p>
+        {connection.connected&&<p className="text-xs text-muted-foreground">Disconnecting does not remove events already in your Google Calendar. Reconnect to update or remove them from PrimeHire.</p>}
         <div className="flex flex-wrap gap-2"><Button disabled={busy||redirect.busy||!connection.enabled||!!impersonatingUser} onClick={()=>void connect()}>{(busy||redirect.busy)&&<Loader2 className="size-4 animate-spin"/>}{redirect.busy?'Connecting…':connection.connected?'Reconnect':'Connect Google Calendar'}</Button>
           {connection.connected&&<Button variant="outline" disabled={busy||redirect.busy||!!impersonatingUser} onClick={()=>void disconnect()}>Disconnect</Button>}
         </div>

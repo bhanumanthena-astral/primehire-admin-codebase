@@ -13,7 +13,7 @@ class Answer(BaseModel):
 
 async def answer_question(db, org_id, question, days, job_id, history):
     if not settings.openrouter_api_key or not settings.openrouter_model:
-        raise HTTPException(503, 'The recruitment assistant needs administrator OpenRouter setup.')
+        raise HTTPException(503, 'The assistant has not been set up yet. Please ask an administrator.')
     data = await dashboard(db, org_id, days=days, job_id=job_id)
     context = {key: data[key] for key in ['generatedAt', 'days', 'summary', 'stages', 'timing', 'quality']}
     context['roles'] = data['roles'][:50]
@@ -57,10 +57,10 @@ async def answer_question(db, org_id, question, days, job_id, history):
             result = Answer.model_validate_json(content)
     except httpx.HTTPStatusError as error:
         if error.response.status_code == 429:
-            raise HTTPException(503, 'The AI provider is busy. Please retry shortly.', headers={'Retry-After': '30'}) from None
-        raise HTTPException(502, 'The AI provider could not answer. Please retry shortly.') from None
+            raise HTTPException(503, 'The AI service is busy. Please try again in a moment.', headers={'Retry-After': '30'}) from None
+        raise HTTPException(502, 'The AI service could not answer. Please try again in a moment.') from None
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
-        raise HTTPException(502, 'The AI provider could not answer. Please retry shortly.') from None
+        raise HTTPException(502, 'The AI service could not answer. Please try again in a moment.') from None
     return {'answer': result.answer if result.recruitment and result.answer.strip() else
         'I can help with recruitment and hiring questions only. Ask me about your pipeline, assessments, interviews or handoff delays.',
         'generatedAt': data['generatedAt'], 'scope': 'recruitment', 'limited': data['quality']['limited']}

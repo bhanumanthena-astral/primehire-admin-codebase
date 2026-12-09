@@ -69,7 +69,7 @@ describe('Jobs list (Slice 4)', () => {
     vi.mocked(fetchJobsPage).mockResolvedValue({ items: [], total: 0 });
     render(<JobsPage />);
     expect(await screen.findByText(
-      "You haven't created any jobs yet. Create your first job to start receiving applications."
+      "You have not created any jobs yet. Create your first job to start receiving applications."
     )).toBeInTheDocument();
   });
 
@@ -96,14 +96,36 @@ describe('Jobs list (Slice 4)', () => {
   });
 
   it('hides manage actions for interviewer roles', async () => {
+    // The assigned developer may open their own job's workspace but never manage the job.
     vi.mocked(useAuth).mockReturnValue({
-      user: { name: 'Rahul', role: 'technical_interviewer' },
+      user: { name: 'Rahul', role: 'technical_interviewer', userId: 'dev-1' },
     } as unknown as ReturnType<typeof useAuth>);
+    vi.mocked(fetchJobsPage).mockResolvedValue({ items: [{ ...JOB, assignedDeveloperUserId: 'dev-1' }], total: 1 });
     render(<JobsPage />);
     await screen.findByText('BE-1');
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Open workspace' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Open workspace/ })).toBeInTheDocument();
+  });
+
+  it('does not offer the workspace of a job assigned to another developer', async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: { name: 'Rahul', role: 'technical_interviewer', userId: 'dev-1' },
+    } as unknown as ReturnType<typeof useAuth>);
+    vi.mocked(fetchJobsPage).mockResolvedValue({ items: [{ ...JOB, assignedDeveloperUserId: 'dev-2' }], total: 1 });
+    render(<JobsPage />);
+    await screen.findByText('BE-1');
+    expect(screen.queryByRole('button', { name: /Open workspace/ })).not.toBeInTheDocument();
+  });
+
+  it('never shows managerial interviewers manage actions or the workspace', async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: { name: 'Meera', role: 'managerial_interviewer', userId: 'mgr-1' },
+    } as unknown as ReturnType<typeof useAuth>);
+    render(<JobsPage />);
+    await screen.findByText('BE-1');
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Open workspace/ })).not.toBeInTheDocument();
   });
 });
 
@@ -136,7 +158,7 @@ describe('Jobs lifecycle sync (Slice 7)', () => {
     expect(control).toBeEnabled();
     await chooseSelect(control,'OPEN');
     fireEvent.click(screen.getByRole('button',{name:'Confirm status change'}));
-    expect(screen.getByRole('dialog',{name:'Restore archived job · BE-1'})).toBeVisible();
+    expect(screen.getByRole('dialog',{name:'Bring back archived job · BE-1'})).toBeVisible();
     fireEvent.change(screen.getByLabelText('New closing date'),{target:{value:'2030-01-01T10:00'}});
     fireEvent.click(screen.getByRole('button',{name:'Restore job'}));
     await waitFor(()=>expect(reopenJob).toHaveBeenCalledWith('job-1',expect.any(String)));
@@ -158,7 +180,7 @@ describe('Jobs lifecycle sync (Slice 7)', () => {
     expect(fetchJobDetail).toHaveBeenCalledOnce();
     // Two-step confirm, then the details header flips to CLOSED.
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm close?' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close this job?' }));
     await waitFor(() => expect(vi.mocked(closeJob)).toHaveBeenCalledWith('job-1'));
     expect(screen.getAllByText('CLOSED').length).toBeGreaterThan(0);
     // Returning to the list refreshes counts and retains the server's current status.

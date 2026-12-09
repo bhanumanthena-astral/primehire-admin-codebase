@@ -10,7 +10,7 @@ export default function InsightPanels({ insights, delay = 0 }: { insights: Insig
       <Panel
         icon={AlertTriangle}
         iconColor="#e11d48"
-        title="Risk Signals & Flags"
+        title="Warning signs"
         items={insights.improvements}
         delay={delay + 0.1}
       />

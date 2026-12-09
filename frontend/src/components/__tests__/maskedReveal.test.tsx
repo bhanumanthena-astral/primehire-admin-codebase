@@ -9,6 +9,9 @@ vi.mock('../../lib/hiringApi', () => ({
   revealPii: vi.fn(),
   sendAssessments: vi.fn(),
 }));
+vi.mock('../../lib/authContext', () => ({
+  useAuth: () => ({ user: { userId: 'hr-1', role: 'hr', orgId: 'default' } }),
+}));
 
 const MASKED = {
   applicantId: 'a1',
@@ -40,12 +43,12 @@ describe('Applicants masking and reveal', () => {
     render(<ApplicantsPage onOpen={() => {}} />);
     expect(await screen.findByText('p***@example.com')).toBeInTheDocument();
     expect(screen.queryByText('priya.strong@example.com')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Reveal contact/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Show contact details/ })).toBeInTheDocument();
   });
 
   it('reveals only after an explicit click', async () => {
     render(<ApplicantsPage onOpen={() => {}} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Reveal contact/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Show contact details/ }));
     await waitFor(() => expect(revealPii).toHaveBeenCalledWith('a1', ['email', 'phone']));
     expect(await screen.findByText('priya.strong@example.com')).toBeInTheDocument();
   });

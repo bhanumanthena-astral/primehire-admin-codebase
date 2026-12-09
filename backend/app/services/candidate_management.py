@@ -267,7 +267,7 @@ async def create_assignment(db, user, key, payload):
         'revision':1,'createdAt':now(),'updatedAt':now(),'assignedBy':user.user_id}
     # Mongo unique index is the final guard against concurrent duplicate assignment.
     try: await db['candidate_assignments'].insert_one(row)
-    except DuplicateKeyError: raise HTTPException(409,'This assessment is already assigned to this candidate; repeat attempts are not enabled') from None
+    except DuplicateKeyError: raise HTTPException(409,'This candidate has already been given this assessment, and repeat attempts are not allowed.') from None
     await audit(db,user,'assessment_assigned',key,{'assignmentId':row['assignmentId'],'assessmentId':payload.assessmentId})
     return row
 

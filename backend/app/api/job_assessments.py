@@ -19,7 +19,7 @@ async def candidate_report(job_id: str, application_id: str, response: Response,
     from ..security.rate_limit import limiter
     budget = limiter.check(f'assessment-report:{user.org_id}:{user.user_id}', 30, 60)
     if not budget.allowed:
-        raise HTTPException(429, 'Too many report requests. Please retry shortly.', headers={'Retry-After': str(budget.retry_after)})
+        raise HTTPException(429, 'Too many requests. Please wait a moment and try again.', headers={'Retry-After': str(budget.retry_after)})
     from ..services.job_candidate_reports import read_report
     return await read_report(db, user, job_id, application_id)
 
@@ -83,7 +83,7 @@ async def assign(job_id: str, payload: Assign, user=Depends(require_permission('
         try:
             window = AssignmentCreate(assessmentId=payload.assessmentId, startDate=payload.startDate, endDate=payload.endDate, confirmed=True)
         except ValidationError:
-            raise HTTPException(422, 'Supply valid timezone-aware assignment dates') from None
+            raise HTTPException(422, 'Please give valid start and end dates and times.') from None
         service.validate_dates(window, assessment)
         for key in dict.fromkeys(payload.applicationIds):
             row = await db['applications'].find_one({'orgId': user.org_id, 'jobId': job_id, 'applicationId': key})

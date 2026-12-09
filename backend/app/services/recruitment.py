@@ -194,7 +194,7 @@ async def schedule(db, user, payload, *, existing=None):
         if existing:
             existing = await RecruitmentRepository(db, user.org_id).interview(key)
             if existing["revision"] != payload.expectedRevision:
-                raise HTTPException(409, "Interview changed; refresh first")
+                raise HTTPException(409, "This interview was changed by someone else. Please refresh the page.")
             if existing["status"] != "scheduled":
                 raise HTTPException(409, "Only scheduled interviews can be rescheduled")
             if (
@@ -207,7 +207,7 @@ async def schedule(db, user, payload, *, existing=None):
             if await db["recruit_reviews"].find_one(
                 {"orgId": user.org_id, "interviewId": key}
             ):
-                raise HTTPException(409, "A submitted review is being finalized")
+                raise HTTPException(409, "Your review is being saved. Please wait a moment.")
         overlap = {
             "orgId": user.org_id,
             "status": "scheduled",
@@ -267,13 +267,14 @@ async def schedule(db, user, payload, *, existing=None):
         from .hiring_workflow import preferences
         templates=(await preferences(db,user.org_id))['templates']
         selected_templates={}
-        for field,category in [('candidateReminderTemplateId','candidate_reminder'),('companyReminderTemplateId','company_reminder')]:
+        for field,category in [('candidateReminderTemplateId','candidate_reminder'),('companyReminderTemplateId','company_reminder'),
+                               ('candidateInviteTemplateId','interview_candidate'),('companyInviteTemplateId','interview_company')]:
             identifier=getattr(payload,field) if not existing or field in payload.model_fields_set else existing.get(field)
             values[field]=identifier
             template=next((t for t in templates if t['id']==identifier and t['category']==category),None)
             if template is None and identifier and existing and existing.get(field)==identifier:
                 template=existing.get(field.replace('Id',''))
-            if identifier and template is None:raise HTTPException(422,"Select a matching reminder template")
+            if identifier and template is None:raise HTTPException(422,"Select a matching email template")
             selected_templates[field.replace('Id','')]=template
         from .job_timezone import org_timezone
         values.update(timezone=await org_timezone(db,user.org_id),**selected_templates,
@@ -442,6 +443,8 @@ async def detail(db, user, key):
             "sendReminder",
             "candidateReminderTemplateId",
             "companyReminderTemplateId",
+            "candidateInviteTemplateId",
+            "companyInviteTemplateId",
             "timezone",
             "emailTemplate",
             "createdAt",
@@ -561,7 +564,7 @@ async def submit_review(db, user, key, payload):
                 {"orgId": user.org_id, "interviewId": key}
             ):
                 raise HTTPException(
-                    409, "A submitted review is being finalized; refresh shortly"
+                    409, "Your review is being saved. Please refresh in a moment."
                 )
             if aware(row["startsAt"]) > now():
                 raise HTTPException(409, "Submit the review after the interview starts")
@@ -723,7 +726,7 @@ async def cancel(db, user, key, payload):
         if await db["recruit_reviews"].find_one(
             {"orgId": user.org_id, "interviewId": key}
         ):
-            raise HTTPException(409, "A submitted review is being finalized")
+            raise HTTPException(409, "Your review is being saved. Please wait a moment.")
         target = {
             "technical": "ROUND1_PENDING_ASSIGNMENT",
             "managerial": "ROUND2_PENDING_ASSIGNMENT",

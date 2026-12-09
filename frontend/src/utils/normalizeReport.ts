@@ -285,13 +285,13 @@ export function generateInsights(report: NormalizedReport | null): Insights {
 
   if (weakQuestions.length > 0) {
     improvements.push(`${weakQuestions.length} question(s) scored below 45% threshold — denotes specific conceptual gaps`);
-    recommendations.push(`Cross-examine the candidate on topics covered in Q${weakQuestions.map((q) => q.index).join(', Q')}`);
+    recommendations.push(`Ask the candidate more about the topics in Q${weakQuestions.map((q) => q.index).join(', Q')}`);
   }
 
   if (comm) {
     if (comm.fluency !== undefined && comm.fluency < 50) {
-      improvements.push(`Fluency gap detected (${comm.fluency}/100) — candidate had hesitations or phrasing friction`);
-      recommendations.push('Assess live conversational fluency and stakeholder communication in team round');
+      improvements.push(`Speaking fluency was low (${comm.fluency}/100). The candidate hesitated or struggled to phrase answers.`);
+      recommendations.push('Check how fluently the candidate speaks, and how well they communicate with colleagues, in the team round');
     }
     if (comm.grammar !== undefined && comm.grammar < 50) {
       improvements.push(`Grammar accuracy scored below average (${comm.grammar}/100)`);
@@ -308,12 +308,12 @@ export function generateInsights(report: NormalizedReport | null): Insights {
     const tabSwitches = violations.tab_switch_count ?? violations.tabSwitches ?? violations.tab_switching ?? 0;
     const multipleFaces = violations.multiple_face_detected ?? violations.multipleFaceDetected ?? violations.multiple_faces_detected ?? 0;
     if (tabSwitches > 0) {
-      improvements.push(`Proctoring alert: ${tabSwitches} window/tab switch event(s) logged during session`);
-      recommendations.push('Review integrity log and verify candidate authentication during follow-up interview');
+      improvements.push(`Integrity alert: the candidate switched to another window or tab ${tabSwitches} time(s) during the test`);
+      recommendations.push('Ask the candidate about this in the follow-up interview');
     }
     if (multipleFaces > 0) {
-      improvements.push(`Proctoring alert: multiple face detection triggered ${multipleFaces} time(s)`);
-      recommendations.push('Inspect question video recordings for potential unauthorized assistance');
+      improvements.push(`Integrity alert: more than one face was seen ${multipleFaces} time(s)`);
+      recommendations.push('Watch the video answers to check whether the candidate had outside help');
     }
   }
 
@@ -329,12 +329,12 @@ export function generateInsights(report: NormalizedReport | null): Insights {
       ? `Candidate scored ${overall.overallScore}/100 overall across ${evaluatedCount} of ${questions.length} evaluated questions.${
           commScore ? ` Communication scored ${commScore}/100 with fluency at ${comm?.fluency ?? 'N/A'}/100.` : ''
         } ${weakQuestions.length ? `${weakQuestions.length} area(s) require technical verification.` : 'Performance remained consistent across all assessed questions.'}`
-      : `Evaluation pending or partial: ${evaluatedCount} of ${questions.length} question(s) currently processed.`;
+      : `Scoring is not finished: ${evaluatedCount} of ${questions.length} question(s) scored so far.`;
 
   return {
     summary,
-    strengths: strengths.length ? strengths : ['Candidate baseline evaluation in progress'],
-    improvements: improvements.length ? improvements : ['No critical risk signals flagged in this round'],
+    strengths: strengths.length ? strengths : ['Evaluation in progress'],
+    improvements: improvements.length ? improvements : ['No warning signs in this round'],
     recommendations,
   };
 }

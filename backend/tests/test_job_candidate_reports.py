@@ -62,7 +62,7 @@ async def test_pending_report_and_timeout_have_clear_errors_without_fabricated_s
     provider.assert_not_awaited()
     await ready(db)
     response=await module.get(BASE,headers=headers())
-    assert response.status_code==409 and 'pending' in response.json()['detail']
+    assert response.status_code==409 and 'still being prepared' in response.json()['detail']
     provider.side_effect=TimeoutError('Synthetic provider timeout')
     response=await module.get(BASE,headers=headers())
     assert response.status_code==503 and 'Synthetic' not in response.text

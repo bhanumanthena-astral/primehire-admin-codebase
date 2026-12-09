@@ -14,8 +14,8 @@ describe('Production frontend requires the current V2 backend',()=>{
     vi.stubEnv('DEV',false);vi.stubEnv('PROD',true);
     vi.mocked(intakeGet).mockRejectedValue(new Error('Unavailable'));
     render(<ResumeUploadPage/>);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Resume workspace is temporarily unavailable.');
-    fireEvent.click(screen.getByRole('button',{name:'Retry resume workspace'}));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Resume upload is not available right now. Please try again later.');
+    fireEvent.click(screen.getByRole('button',{name:'Try again'}));
     await waitFor(()=>expect(intakeGet).toHaveBeenCalledTimes(2));
   });
   it('does not enter legacy provider assessment creation on a partial production backend',async()=>{

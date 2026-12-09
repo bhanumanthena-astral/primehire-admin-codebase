@@ -40,7 +40,7 @@ export default function OwnersDirectory({
   if (directory.length === 0 && jobs.length === 0) {
     return (
       <div className="rounded-[1.25rem] border border-border bg-card shadow-[var(--shadow-card)]">
-        <EmptyNote>No owners or jobs to show yet.</EmptyNote>
+        <EmptyNote>No jobs to show yet.</EmptyNote>
       </div>
     );
   }
@@ -50,7 +50,7 @@ export default function OwnersDirectory({
       <div className="overflow-hidden rounded-[1.25rem] border border-border bg-card shadow-[var(--shadow-card)]">
         <div className="border-b border-border px-4 py-3">
           <h2 className="text-[0.875rem] font-semibold tracking-tight">Active owners</h2>
-          <p className="text-[0.75rem] text-muted-foreground">Only active users can receive new assignments.</p>
+          <p className="text-[0.75rem] text-muted-foreground">Only active team members can be given new jobs.</p>
         </div>
         {directory.length === 0 ? (
           <EmptyNote>Directory unavailable.</EmptyNote>
@@ -88,7 +88,7 @@ export default function OwnersDirectory({
       {inactiveOwners.length > 0 && (
         <div className="overflow-hidden rounded-[1.25rem] border border-border bg-card shadow-[var(--shadow-card)]">
           <div className="border-b border-border px-4 py-3">
-            <h2 className="text-[0.875rem] font-semibold tracking-tight">Preserved inactive owners</h2>
+            <h2 className="text-[0.875rem] font-semibold tracking-tight">Former team members</h2>
             <p className="text-[0.75rem] text-muted-foreground">
               Deactivated or deleted owners. Assignments and history are preserved — reassign from here.
             </p>
@@ -100,7 +100,7 @@ export default function OwnersDirectory({
                 <li key={id} className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[0.75rem] font-bold" title={id}>
-                      {snapshot || `Former user ${id.slice(0, 8)}`}
+                      {snapshot || `Former team member`}
                     </span>
                     <span className="rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-[0.6875rem] font-bold text-[var(--warning)]">
                       Inactive — preserved

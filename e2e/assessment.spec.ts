@@ -37,12 +37,12 @@ test('existing form creates a draft only after preview and confirmation, support
   await row.getByRole('button',{name:'View',exact:true}).click();
   await expect(page.getByText('Explain dictionary key uniqueness',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Preview publication',exact:true}).click();
-  const publish=page.getByRole('dialog',{name:'Confirm assessment publication',exact:true});
+  const publish=page.getByRole('dialog',{name:'Confirm publishing',exact:true});
   await expect(publish).toContainText('Its questions will be locked');
   await publish.getByRole('button',{name:'Confirm and publish',exact:true}).click();
   await expect(publish).not.toBeVisible();
   await expect(page.getByRole('button',{name:'Edit draft',exact:true})).toHaveCount(0);
-  await expect(page.getByText('Published questions are locked to protect candidate attempts. Create a new draft for a different configuration.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Questions cannot be changed after publishing, so candidates’ earlier answers stay fair. Create a new draft to make changes.',{exact:true})).toBeVisible();
   await page.screenshot({path:'test-results/assessment/published-details.png',fullPage:true});
 });
 
@@ -66,7 +66,7 @@ test('CSV groups validate, preview and confirm; duplicates do not recreate draft
   await expect(dialog.getByText('Explain Python tuples',{exact:true})).toBeVisible();
   await dialog.getByRole('button',{name:'Review import confirmation',exact:true}).click();
   await dialog.getByRole('button',{name:'Confirm import',exact:true}).click();
-  await expect(dialog.getByRole('region',{name:'Assessment import summary'})).toContainText('1 drafts created');
+  await expect(dialog.getByRole('region',{name:'Import summary'})).toContainText('1 drafts created');
   await dialog.getByLabel('Assessment CSV file').setInputFiles({name:'assessment.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
   await expect(dialog.getByText(/0 valid assessments · 1 invalid groups · 1 duplicates/)).toBeVisible();
   await expect(dialog.getByRole('button',{name:'Review import confirmation',exact:true})).toHaveCount(0);
@@ -101,7 +101,7 @@ test('Dutch BASIC CSV drafts retain their rubric when edited through the existin
   await dialog.getByLabel('Assessment CSV file').setInputFiles({name:'dutch.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
   await dialog.getByRole('button',{name:'Review import confirmation',exact:true}).click();
   await dialog.getByRole('button',{name:'Confirm import',exact:true}).click();
-  await expect(dialog.getByRole('region',{name:'Assessment import summary'})).toContainText('1 drafts created');
+  await expect(dialog.getByRole('region',{name:'Import summary'})).toContainText('1 drafts created');
   await dialog.getByRole('button',{name:'Close dialog',exact:true}).click();
   await page.getByLabel('Search assessment ID or job description').fill('Dutch Basic Assessment');
   const row=page.getByRole('row').filter({hasText:'Dutch Basic Assessment'});
@@ -115,7 +115,7 @@ test('Dutch BASIC CSV drafts retain their rubric when edited through the existin
   await preview.getByRole('button',{name:'Confirm and save draft',exact:true}).click();
   await page.getByLabel('Search assessment ID or job description').fill('Dutch Basic Assessment');
   await page.getByRole('row').filter({hasText:'Dutch Basic Assessment'}).getByRole('button',{name:'View',exact:true}).click();
-  await expect(page.getByText(/Expected reference answer: Updated grading rubric/)).toBeVisible();
+  await expect(page.getByText(/Model answer: Updated grading rubric/)).toBeVisible();
 });
 
 
@@ -124,7 +124,7 @@ test('job assessment actions own invitations while candidate reports open real r
   await page.getByRole('button',{name:/^Jobs/}).click();
   await page.getByRole('article',{name:'Workspace Report Engineer'}).getByRole('button',{name:'Open workspace',exact:true}).click();
   await page.getByRole('button',{name:'3. Assessments',exact:true}).click();
-  const linker=page.getByRole('region',{name:'Job assessment assignment'});
+  const linker=page.getByRole('region',{name:'Assessment for this job'});
   await expect(linker.getByRole('combobox',{name:'Published assessment'})).toBeVisible();
   await expect(linker.getByRole('table')).toHaveCount(0);
   await expect(linker.getByLabel('Assignment starts')).toHaveCount(0);
@@ -151,7 +151,7 @@ test('job assessment actions own invitations while candidate reports open real r
   await row.getByRole('button',{name:'View report',exact:true}).click();
   const report=page.getByRole('dialog',{name:'Assessment report for Workspace Candidate 0'});
   await expect(report.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
-  await expect(report.getByRole('button',{name:'Open preserved report & version history'})).toBeVisible();
+  await expect(report.getByRole('button',{name:'Open saved report and earlier versions'})).toBeVisible();
   await page.screenshot({path:'test-results/assessment/job-candidate-report.png',fullPage:true});
   await report.getByRole('button',{name:'Close dialog',exact:true}).click();
   await page.setViewportSize({width:390,height:844});

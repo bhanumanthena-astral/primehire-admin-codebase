@@ -95,12 +95,15 @@ Education
 B.Tech in Computer Science | Example University | 2020
 Skills
 Python SQL'''
-    profile=CandidateProfile.model_validate(enrich(text,{}))
+    # Same order as the worker: the deterministic parser finds the name, enrich adds sections.
+    from app.services.resume_extract import deterministic_parse
+    profile=CandidateProfile.model_validate(enrich(text,{'name':deterministic_parse(text)['name']}))
     assert profile.name=='Synthetic Candidate' and profile.experienceYears==3.5
     assert profile.summary=='Backend engineer building Python services.'
     assert profile.ugDegree.lower()=='b.tech' and profile.ugGraduationYear==2020
     assert profile.ugUniversity=='Example University' and profile.ugSpecialization=='Computer Science'
-    assert enrich('Backend Engineer\nSummary\nA useful overview.\nSkills\nPython',{})['name']==''
+    assert deterministic_parse('Backend Engineer\nSummary\nA useful overview.\nSkills\nPython')['name']==''
+    assert 'name' not in enrich('Backend Engineer\nSummary\nA useful overview.',{})  # enrich never invents a name
     assert enrich('Candidate Name: Synthetic Candidate\nEmail: x@example.com',{})['summary']==''
 
 

@@ -17,7 +17,7 @@ it('distinguishes jobs with the same long title and filters by the selected job'
   const title='A long engineering leadership role with multiple job openings';
   vi.mocked(loadLeadership).mockResolvedValue({...fixture,jobOptions:[{jobId:'a',jobKey:'JOB-A',title},{jobId:'b',jobKey:'JOB-B',title}]});
   mount();
-  await screen.findByText('Current pipeline');
+  await screen.findByText('Current hiring progress');
   const filter=screen.getByRole('combobox',{name:'Filter by role'});
   await chooseSelect(filter,'b');
   expect(filter).toHaveTextContent(`${title} · JOB-B`);
@@ -27,7 +27,7 @@ it('distinguishes jobs with the same long title and filters by the selected job'
 it('renders a distinct leadership view with metrics, drilldown and explicit refresh',async()=>{
   mount();
   expect(await screen.findByRole('heading',{name:'Hiring overview'})).toBeVisible();
-  await screen.findByText('Current pipeline');
+  await screen.findByText('Current hiring progress');
   expect(screen.queryByText('Invite Member')).not.toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Managerial approval → HR booking, 1 waiting 48 hours or more'})).toBeVisible();
   fireEvent.click(screen.getByRole('button',{name:'HR: 1 applications'}));
@@ -39,7 +39,7 @@ it('renders a distinct leadership view with metrics, drilldown and explicit refr
 
 it('filters the role portfolio from a stage and supports the role table search',async()=>{
   mount();
-  await screen.findByText('Current pipeline');
+  await screen.findByText('Current hiring progress');
   fireEvent.click(screen.getByRole('button',{name:'Role portfolio'}));
   fireEvent.change(screen.getByRole('textbox',{name:'Find a role or department'}),{target:{value:'unmatched'}});
   expect(screen.getByText('No roles match this view.')).toBeVisible();
@@ -63,7 +63,7 @@ it('handles an error and retries without stale metrics',async()=>{
   mount();
   expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
   fireEvent.click(screen.getByRole('button',{name:'Try again'}));
-  await screen.findByText('Current pipeline');
+  await screen.findByText('Current hiring progress');
 });
 
 it('aborts work on unmount and formats zero-hour durations correctly',()=>{

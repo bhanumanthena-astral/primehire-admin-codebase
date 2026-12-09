@@ -18,7 +18,7 @@ def database(db=Depends(get_db)):
     if settings.mongodb_database != 'primehire_admin_v2':
         raise HTTPException(404, 'Assessment Management V2 is not enabled on this database')
     if db is None:
-        raise HTTPException(503, 'Database unavailable')
+        raise HTTPException(503, 'We are having trouble reaching the database. Please try again in a moment.')
     return db
 
 
@@ -41,7 +41,7 @@ async def writable(db, user, row=None):
         raise HTTPException(403, 'You do not have permission to change this assessment')
     limit = limiter.check(f'assessment-management:{user.org_id}:{user.user_id}', 60, 60)
     if not limit.allowed:
-        raise HTTPException(429, 'Too many changes; retry shortly', headers={'Retry-After': str(limit.retry_after)})
+        raise HTTPException(429, 'You are making changes too quickly. Please wait a moment and try again.', headers={'Retry-After': str(limit.retry_after)})
 
 
 async def serialize(db, user, row):

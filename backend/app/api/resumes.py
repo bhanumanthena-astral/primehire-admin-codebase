@@ -60,7 +60,7 @@ async def upload_resumes(
     db: Any = Depends(get_db),
 ) -> dict[str, Any]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     if settings.resume_module_v2_enabled:
         raise HTTPException(status_code=409, detail="Use the V2 resume intake workflow for upload and human review.")
     if consent.strip().lower() not in ("true", "1", "yes", "on"):
@@ -190,7 +190,7 @@ async def list_batches(
     db: Any = Depends(get_db),
 ) -> list[ResumeBatchPublic]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     query = {"orgId":current_user.org_id}
     if current_user.role not in {"super_admin", "admin"}:
         owned_ids = [d['jobId'] async for d in db['jobs'].find({'orgId':current_user.org_id, 'assigneeUserId':current_user.user_id}, {'jobId':1})]
@@ -206,13 +206,13 @@ async def get_batch(
     db: Any = Depends(get_db),
 ) -> dict[str, Any]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     batch_repo = ResumeBatchRepository(db)
     batch = await batch_repo.get(batch_id, current_user.org_id)
     if not batch:
-        raise HTTPException(status_code=404, detail="Batch not found.")
+        raise HTTPException(status_code=404, detail="We could not find this upload.")
     if current_user.role not in {"super_admin", "admin"} and not await JobRepository(db, owner_id=current_user.user_id).get_by_key(batch.get("jobKey", ""), current_user.org_id):
-        raise HTTPException(status_code=404, detail="Batch not found.")
+        raise HTTPException(status_code=404, detail="We could not find this upload.")
     file_repo = ResumeFileRepository(db)
     files_docs = await file_repo.list_for_batch(batch_id, current_user.org_id)
     return {
@@ -229,7 +229,7 @@ async def download_file(
 ) -> FileResponse:
     require_original_resume(current_user)
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     file_repo = ResumeFileRepository(db)
     doc = await file_repo.get(file_id, current_user.org_id)
     if not doc:

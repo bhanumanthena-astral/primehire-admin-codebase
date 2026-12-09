@@ -22,7 +22,7 @@ export function JobCandidateReports({job,onSchedule,completedOnly,onScheduleSele
   async function refreshReports(){
     setSyncing(true);setError('');
     try{if(canManage)await syncJobAssessmentResults(job.jobId);setRevision(value=>value+1);}
-    catch(cause){setError(cause instanceof Error?cause.message:'Could not sync assessment results');}
+    catch(cause){setError(cause instanceof Error?cause.message:'We could not refresh the assessment results. Please try again.');}
     finally{setSyncing(false);}
   }
   const [report,setReport]=useState<Application|null>(null);
@@ -33,7 +33,7 @@ export function JobCandidateReports({job,onSchedule,completedOnly,onScheduleSele
   const listPath=`/applications?jobId=${encodeURIComponent(job.jobId)}&skip=${page*50}&limit=50`+
     (completedOnly?'&pipelineStage=assessmentsCompleted':'')+
     (range?'&scoreField=assessment&minimum='+range[0]+'&maximum='+range[1]:'');
-  useEffect(()=>{const controller=new AbortController();setLoading(true);setItems([]);setError('');
+  useEffect(()=>{const controller=new AbortController();setLoading(true);setError('');
     void recruitmentRequest<Page<Application>>(listPath,undefined,'GET',controller.signal)
       .then(value=>{if(!controller.signal.aborted){setItems(value.items);setTotal(value.total);}})
       .catch(cause=>{if(!controller.signal.aborted)setError(cause.message);})
@@ -42,13 +42,13 @@ export function JobCandidateReports({job,onSchedule,completedOnly,onScheduleSele
   },[listPath,revision]);
   return <section aria-label="Candidate reports" className="space-y-4">
     <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className="text-xl font-bold">Candidate reports</h2><p className="mt-1 text-sm text-muted-foreground">Review candidate scores and move directly to interview scheduling.</p></div>
+      <div><h2 className="text-xl font-bold">Candidate reports</h2><p className="mt-1 text-sm text-muted-foreground">Review candidate scores and go straight to scheduling interviews.</p></div>
       <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>window.location.assign(`/reports?jobId=${encodeURIComponent(job.jobId)}`)}>Open Reports workspace</Button><Button variant="outline" disabled={loading||syncing} onClick={()=>void refreshReports()}><RefreshCw className="mr-2 h-4 w-4"/>Refresh reports</Button></div>
     </header>
     {completedOnly&&<><JobScoreFilter label="Assessment score range" range={range} busy={loading||selecting} count={total} onClear={()=>setSelected([])} onChange={v=>{setRange(v);setPage(0)}}
       onSelect={canManage?async()=>{setSelecting(true);try{const rows=await matchingApplications(range?listPath:listPath+'&scoreField=assessment');setSelected(rows.filter(eligible))}catch(e){setError(e instanceof Error?e.message:'Selection failed')}finally{setSelecting(false)}}:undefined}/>
       {canManage&&<Button disabled={!selected.length||selecting} onClick={()=>onScheduleSelected?.(selected)}>Schedule interviews ({selected.length})</Button>}</>}
-    {error?<div role="alert" className="rounded-xl border p-4 text-sm text-destructive">{error}<Button variant="outline" className="ml-3" onClick={()=>setRevision(value=>value+1)}>Retry candidate reports</Button></div>:loading?<p role="status">Loading candidate reportsâ€¦</p>:<div className="rounded-2xl border bg-card p-1">
+    {error?<div role="alert" className="rounded-xl border p-4 text-sm text-destructive">{error}<Button variant="outline" className="ml-3" onClick={()=>setRevision(value=>value+1)}>Try loading reports again</Button></div>:loading&&!items.length?<p role="status">Loading candidate reportsâ€¦</p>:<div className="rounded-2xl border bg-card p-1">
       <Table><caption className="sr-only">Candidate reports for {job.title}</caption>
         <TableHeader><TableRow>{completedOnly&&<TableHead>Select</TableHead>}{['Candidate name','ATS score','Pipeline stage','Assessment score',...(completedOnly?['Assessment status','Completed date']:[]),'Actions'].map(label=><TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
         <TableBody>{items.map(row=>{
@@ -63,14 +63,14 @@ export function JobCandidateReports({job,onSchedule,completedOnly,onScheduleSele
             <TableCell className="tabular-nums">{assessmentScoreLabel(row)}</TableCell>
             {completedOnly&&<><TableCell>{row.assessment?.status||"Unavailable"}</TableCell><TableCell>{row.assessment?.completedAt?new Date(row.assessment.completedAt).toLocaleString():"Unavailable"}</TableCell></>}
             <TableCell><div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" disabled={!canViewReports||!hasReport} title={!hasReport?'The assessment report is not ready yet':undefined} onClick={()=>setReport(row)}><FileText className="mr-1.5 h-3.5 w-3.5"/>View report</Button>
-              <Button variant="outline" size="sm" disabled={!canSchedule} title={terminal?'This application is no longer active':!canManage?'Interview scheduling permission is required':undefined} onClick={()=>onSchedule(row)}><CalendarDays className="mr-1.5 h-3.5 w-3.5"/>{row.activeInterview?'Reschedule interview':'Schedule interview'}</Button>
+              <Button variant="outline" size="sm" disabled={!canViewReports||!hasReport} title={!hasReport?'The report is not ready yet':undefined} onClick={()=>setReport(row)}><FileText className="mr-1.5 h-3.5 w-3.5"/>View report</Button>
+              <Button variant="outline" size="sm" disabled={!canSchedule} title={terminal?'This application is no longer active':!canManage?'You need permission to schedule interviews':undefined} onClick={()=>onSchedule(row)}><CalendarDays className="mr-1.5 h-3.5 w-3.5"/>{row.activeInterview?'Reschedule interview':'Schedule interview'}</Button>
             </div></TableCell>
           </TableRow>;
         })}{!items.length&&<TableRow><TableCell colSpan={5} className="h-28 text-center text-muted-foreground">No candidates for this job yet.</TableCell></TableRow>}</TableBody>
       </Table>
     </div>}
-    {!error&&!loading&&<footer className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground"><span>{total} candidates Â· Page {page+1} of {Math.max(1,Math.ceil(total/50))}</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={!page} onClick={()=>setPage(value=>value-1)}>Previous reports</Button><Button variant="outline" size="sm" disabled={(page+1)*50>=total} onClick={()=>setPage(value=>value+1)}>Next reports</Button></div></footer>}
+    {!error&&!(loading&&!items.length)&&<footer className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground"><span>{total} candidates · Page {page+1} of {Math.max(1,Math.ceil(total/50))}</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={!page} onClick={()=>setPage(value=>value-1)}>Previous reports</Button><Button variant="outline" size="sm" disabled={(page+1)*50>=total} onClick={()=>setPage(value=>value+1)}>Next reports</Button></div></footer>}
     {report&&<JobCandidateReportDialog key={report.applicationId} job={job} application={report} onClose={()=>setReport(null)}/>}
   </section>;
 }

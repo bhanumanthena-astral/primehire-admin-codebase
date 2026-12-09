@@ -56,7 +56,7 @@ describe('L1 resilience chips', () => {
     render(<ResumeUploadPage />);
     fireEvent.click(await screen.findByText('batch-1'));
     expect(await screen.findByText('AI scoring pending')).toBeInTheDocument();
-    expect(screen.getByText('AI unavailable — deterministic score used')).toBeInTheDocument();
+    expect(screen.getByText('AI is unavailable. A standard score was used instead.')).toBeInTheDocument();
   });
 
   it('shows no LLM chips when llmStatus is done or absent', async () => {
@@ -67,7 +67,7 @@ describe('L1 resilience chips', () => {
     fireEvent.click(await screen.findByText('batch-1'));
     await waitFor(() => expect(screen.getByText('f1.pdf')).toBeInTheDocument());
     expect(screen.queryByText('AI scoring pending')).not.toBeInTheDocument();
-    expect(screen.queryByText('AI unavailable — deterministic score used')).not.toBeInTheDocument();
+    expect(screen.queryByText('AI is unavailable. A standard score was used instead.')).not.toBeInTheDocument();
   });
 });
 
@@ -89,12 +89,12 @@ describe('Diagnostics LLM health card', () => {
 
   it('renders breaker, bucket, queue and last error plus retry action', async () => {
     render(<DiagnosticsPage />);
-    expect(await screen.findByLabelText('LLM health card')).toBeInTheDocument();
-    expect(screen.getByText(/breaker open/)).toBeInTheDocument();
-    expect(screen.getByText(/queued 3/)).toBeInTheDocument();
-    expect(screen.getByText(/429s last hour: 7/)).toBeInTheDocument();
-    expect(screen.getByText(/last error: rate_limited/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry failed LLM jobs' }));
+    expect(await screen.findByLabelText('AI service status card')).toBeInTheDocument();
+    expect(screen.getByText(/Temporarily paused after errors/)).toBeInTheDocument();
+    expect(screen.getByText(/3 tasks waiting/)).toBeInTheDocument();
+    expect(screen.getByText(/too frequent in the last hour: 7/)).toBeInTheDocument();
+    expect(screen.getByText(/Last problem: rate_limited/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry stopped AI tasks' }));
     await waitFor(() => expect(vi.mocked(retryFailedLlmJobs)).toHaveBeenCalledTimes(1));
   });
 });

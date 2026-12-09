@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response, status
 
@@ -49,6 +50,7 @@ from ..security.mfa import (
 )
 from ..security.passwords import hash_password, verify_password, validate_password_policy
 from ..security.rate_limit import limiter
+from ..services.email_send import queue_password_reset, recipient_allowed
 from ..security.tokens import (
     create_access_token,
     create_mfa_token,
@@ -68,7 +70,7 @@ REFRESH_COOKIE_NAME = "primehire_refresh_token"
 @router.post("/accept-invite")
 async def accept_invite(payload: AcceptInviteRequest, request: Request, db: Any = Depends(get_db)):
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     result = limiter.check(f"invite:{request.client.host if request.client else 'unknown'}", 10, 60)
     if not result.allowed:
         raise HTTPException(status_code=429, detail="Too many attempts; try again later", headers={"Retry-After":str(result.retry_after)})
@@ -76,22 +78,22 @@ async def accept_invite(payload: AcceptInviteRequest, request: Request, db: Any 
     invites = InvitationRepository(db)
     invitation = await invites.get_valid(token_hash, "invite")
     if not invitation:
-        raise HTTPException(status_code=400, detail="Invalid or expired invitation")
+        raise HTTPException(status_code=400, detail="This invitation link is not valid or has expired. Please ask for a new one.")
     user = await UserRepository(db).get_by_id(invitation["userId"], invitation["orgId"])
     if not user or not user.get("isActive", True) or user.get("passwordHash"):
-        raise HTTPException(status_code=400, detail="Invalid or expired invitation")
+        raise HTTPException(status_code=400, detail="This invitation link is not valid or has expired. Please ask for a new one.")
     try:
         password_hash = hash_password(payload.newPassword)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     if await invites.consume(token_hash, "invite") is None:
-        raise HTTPException(status_code=400, detail="Invalid or expired invitation")
+        raise HTTPException(status_code=400, detail="This invitation link is not valid or has expired. Please ask for a new one.")
     saved = await db["users"].update_one(
         {"userId":user["userId"], "orgId":user["orgId"], "isActive":True, "passwordHash":""},
         {"$set":{"passwordHash":password_hash,"updatedAt":utcnow()}},
     )
     if saved.modified_count != 1:
-        raise HTTPException(status_code=400, detail="Invalid or expired invitation")
+        raise HTTPException(status_code=400, detail="This invitation link is not valid or has expired. Please ask for a new one.")
     await AuditLogRepository(db).log(org_id=user["orgId"], actor_user_id=user["userId"],
         action="user.password_setup", resource_type="user", resource_id=user["userId"],
         details={"source":"invitation"}, ip_address="")
@@ -128,7 +130,7 @@ async def login(
     db: Any = Depends(get_db),
 ) -> Any:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     client_ip = request.client.host if request.client else "unknown"
     rate_key = f"login:{client_ip}:{payload.email.strip().lower()}"
@@ -226,7 +228,7 @@ async def verify_mfa(
     db: Any = Depends(get_db),
 ) -> TokenResponse:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     try:
         decoded = decode_mfa_token(payload.mfaToken)
@@ -299,7 +301,7 @@ async def refresh_tokens(
     primehire_refresh_token: str | None = Cookie(None),
 ) -> TokenResponse:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     raw_token = primehire_refresh_token or request.headers.get("X-Refresh-Token")
     if not raw_token:
@@ -394,7 +396,7 @@ async def get_me(
     db: Any = Depends(get_db),
 ) -> UserPublic:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     user_repo = UserRepository(db)
     user = await user_repo.get_by_id(current_user.user_id, current_user.org_id)
     if not user:
@@ -409,7 +411,7 @@ async def change_password(
     db: Any = Depends(get_db),
 ) -> dict[str, bool]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     user_repo = UserRepository(db)
     user = await user_repo.get_by_id(current_user.user_id)
@@ -440,7 +442,7 @@ async def enroll_mfa(
     db: Any = Depends(get_db),
 ) -> MfaEnrollResponse:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     user_repo = UserRepository(db)
     user = await user_repo.get_by_id(current_user.user_id)
@@ -459,7 +461,7 @@ async def confirm_mfa(
     db: Any = Depends(get_db),
 ) -> MfaConfirmResponse:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     if not verify_totp_code(payload.secret, payload.code):
         raise HTTPException(status_code=400, detail="Invalid verification code")
@@ -485,67 +487,111 @@ async def confirm_mfa(
 @router.post("/reset-password-request")
 async def reset_password_request(
     payload: ResetPasswordRequest,
+    request: Request,
     db: Any = Depends(get_db),
 ) -> dict[str, str]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
-    if settings.is_production:
-        # The legacy local flow returns its token to simulate email delivery.
-        # Until a verified reset-mail flow exists, public callers must never
-        # receive a credential capable of changing another user's password.
+    origin = settings.password_reset_origin.strip().rstrip("/") or (
+        "https://elitehr.vils.ai" if settings.is_production else "http://localhost:3000"
+    )
+    base = urlsplit(origin)
+    valid_scheme = base.scheme == "https" or (
+        not settings.is_production and base.scheme == "http" and base.hostname in {"localhost", "127.0.0.1"}
+    )
+    if (not valid_scheme or not base.hostname or base.username is not None or base.path or base.query or base.fragment
+            or settings.email_dry_run or not settings.zeptomail_api_key.strip() or not settings.outbox_encryption_key):
         raise HTTPException(
             status_code=503,
             detail="Password reset is temporarily unavailable. Contact your administrator.",
         )
 
-    user_repo = UserRepository(db)
-    inv_repo = InvitationRepository(db)
-    user = await user_repo.get_by_email(payload.email, org_id=payload.orgId)
+    email = payload.email.strip().lower()
+    company_id = (payload.orgId or "").strip()
+    client_ip = request.client.host if request.client else "unknown"
+    for key, limit in ((f"reset-request:ip:{client_ip}", 100), (f"reset-request:email:{email}", 5)):
+        decision = limiter.check(key, limit, 15 * 60)
+        if not decision.allowed:
+            raise HTTPException(status_code=429, detail="Too many attempts. Please wait a few minutes and try again.",
+                                headers={"Retry-After": str(decision.retry_after)})
+
+    result = {"message": "If an eligible account matches, we’ll email a password reset link."}
+    query = {"email": email}
+    if company_id:
+        query["orgId"] = company_id
+    users = await db["users"].find(query).limit(2).to_list(2)
+    if len(users) != 1:
+        return result
+    user = users[0]
+    password_hash = user.get("passwordHash")
+    if not user.get("isActive", True) or not password_hash or not recipient_allowed(user["email"]):
+        return result
 
     token = generate_opaque_token()
-    if user:
-        await inv_repo.create_invitation(
-            user_id=user["userId"],
-            org_id=user["orgId"],
-            token_hash=hash_token(token),
-            kind="password_reset",
-            created_by="system",
-            expires_at=utcnow() + timedelta(hours=2),
-        )
-
-    # Return resetUrl (simulated email delivery in Phase 1)
-    return {
-        "message": "If the account exists, a reset link has been issued.",
-        "resetUrl": f"/reset-password?token={token}" if user else "",
-    }
+    token_hash = hash_token(token)
+    await InvitationRepository(db).create_invitation(
+        user_id=user["userId"],
+        org_id=user["orgId"],
+        token_hash=token_hash,
+        kind="password_reset",
+        created_by="system",
+        expires_at=utcnow() + timedelta(minutes=30),
+        credential_fingerprint=hash_token(f"{email}:{password_hash}"),
+    )
+    await queue_password_reset(
+        db, user=user, token_hash=token_hash, link=f"{origin}/reset-password#token={token}",
+    )
+    return result
 
 
 @router.post("/reset-password")
 async def reset_password(
     payload: ResetPasswordConfirm,
+    request: Request,
+    response: Response,
     db: Any = Depends(get_db),
 ) -> dict[str, bool]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
+    client_ip = request.client.host if request.client else "unknown"
+    decision = limiter.check(f"reset-confirm:ip:{client_ip}", 100, 15 * 60)
+    if not decision.allowed:
+        raise HTTPException(status_code=429, detail="Too many attempts. Please wait a few minutes and try again.",
+                            headers={"Retry-After": str(decision.retry_after)})
+
+    invalid_link = HTTPException(status_code=400, detail="This reset link is invalid or has expired. Request a new one.")
+    token_hash = hash_token(payload.token)
     inv_repo = InvitationRepository(db)
-    inv = await inv_repo.get_valid(hash_token(payload.token), kind="password_reset")
-    if not inv:
-        raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+    inv = await inv_repo.get_valid(token_hash, kind="password_reset")
+    if not inv or not inv.get("credentialFingerprint"):
+        raise invalid_link
+    user = await UserRepository(db).get_by_id(inv["userId"], inv["orgId"])
+    if not user or not user.get("isActive", True) or not user.get("passwordHash"):
+        raise invalid_link
+    if inv["credentialFingerprint"] != hash_token(f"{user['email']}:{user['passwordHash']}"):
+        raise invalid_link
 
     try:
         new_hash = hash_password(payload.newPassword)
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
 
-    user_repo = UserRepository(db)
-    await user_repo.update(inv["userId"], {"passwordHash": new_hash})
-    await inv_repo.mark_used(hash_token(payload.token))
+    if not await inv_repo.get_valid(token_hash, kind="password_reset"):
+        raise invalid_link
+    # A conditional write makes all links issued for this credential single-use across concurrent requests.
+    saved = await db["users"].update_one(
+        {"userId": user["userId"], "orgId": user["orgId"], "isActive": {"$ne": False},
+         "email": user["email"], "passwordHash": user["passwordHash"]},
+        {"$set": {"passwordHash": new_hash, "updatedAt": utcnow()}},
+    )
+    if saved.modified_count != 1:
+        raise invalid_link
 
-    # Revoke all existing sessions for this user
-    session_repo = SessionRepository(db)
-    await session_repo.revoke_all_for_user(inv["userId"])
+    await SessionRepository(db).revoke_all_for_user(user["userId"])
+    await inv_repo.mark_used(token_hash)
+    _clear_refresh_cookie(response)
     return {"ok": True}
 
 
@@ -556,7 +602,7 @@ async def view_as(
     db: Any = Depends(get_db),
 ) -> dict[str, Any]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     user_repo = UserRepository(db)
     target = await user_repo.get_by_id(payload.targetUserId)
@@ -595,7 +641,7 @@ async def list_sessions(
     db: Any = Depends(get_db),
 ) -> list[SessionPublic]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     session_repo = SessionRepository(db)
     docs = await session_repo.list_for_user(current_user.user_id)
@@ -620,7 +666,7 @@ async def revoke_session_by_id(
     db: Any = Depends(get_db),
 ) -> dict[str, bool]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     session = await db["sessions"].find_one({"sessionId": session_id})
     if not session or session.get("userId") != current_user.user_id:

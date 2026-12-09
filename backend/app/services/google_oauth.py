@@ -162,7 +162,7 @@ async def link_identity(db, user, claims):
     query = {'orgId': user['orgId'], 'userId': user['userId']}
     current = await db['google_identities'].find_one(query)
     if current and current['subject'] != claims['sub']:
-        raise HTTPException(409, 'Use the Google account already linked to your Elite HR account')
+        raise HTTPException(409, 'Use the Google account already linked to your PrimeHire account')
     try:
         await db['google_identities'].update_one({**query, 'subject': claims['sub']}, {'$setOnInsert': {
             **query, 'subject': claims['sub'], 'createdAt': utcnow()}}, upsert=True)

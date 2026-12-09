@@ -47,7 +47,7 @@ export function nameForUserId(
   if (userId === 'system:auto-close') return 'Automatic closure';
   const found = directory.find((u) => u.userId === userId);
   if (found) return found.name || found.email;
-  return `Former user ${userId.slice(0, 8)}`;
+  return `Former team member`;
 }
 
 export interface ActorInfo {
@@ -74,7 +74,7 @@ export function actorForUserId(
   if (found) {
     return { name: found.name || found.email, email: found.email || '', system: false };
   }
-  return { name: `Former user ${userId.slice(0, 8)}`, email: '', system: false };
+  return { name: `Former team member`, email: '', system: false };
 }
 
 /** Count open (non-closed, non-archived) jobs per assignee id. */

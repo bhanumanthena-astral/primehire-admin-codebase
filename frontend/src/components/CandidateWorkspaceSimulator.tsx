@@ -180,10 +180,10 @@ export default function CandidateWorkspaceSimulator({
 
   const handlePasswordLogin = () => {
     if (passwordInput.trim() === candidate.password) {
-      toast.success('Access credentials authenticated. Commencing system check.');
+      toast.success('Password accepted. Let\'s check your microphone and camera.');
       setStep('CALIBRATION');
     } else {
-      toast.error('Invalid access password. Please copy the password from the table.');
+      toast.error('That password is not correct. Please copy it again from the candidate list.');
     }
   };
 
@@ -221,7 +221,7 @@ export default function CandidateWorkspaceSimulator({
         [currentQuestion.id]: customTranscript
       }));
     }
-    toast.success('Audio answer recorded and transcribed successfully.');
+    toast.success('Your spoken answer was recorded.');
   };
 
   const handleMCQSelect = (opt: string) => {
@@ -384,14 +384,14 @@ export default function CandidateWorkspaceSimulator({
       {/* Simulation Top bar — on-brand gradient */}
       <div className="bg-gradient-primary text-primary-foreground px-6 py-2 flex items-center justify-between text-xs font-semibold select-none shrink-0 shadow-[var(--shadow-glow)]">
         <div className="flex items-center gap-2">
-          <span className="bg-primary-foreground/15 border border-primary-foreground/20 text-primary-foreground text-[0.6875rem] px-2 py-0.5 rounded-full uppercase tracking-wide font-semibold">Simulator active</span>
+          <span className="bg-primary-foreground/15 border border-primary-foreground/20 text-primary-foreground text-[0.6875rem] px-2 py-0.5 rounded-full uppercase tracking-wide font-semibold">Preview mode</span>
           <span>Testing End-to-End Candidate Lifecycle for: <span className="underline">{candidate.name}</span> ({assessment.jobTitle})</span>
         </div>
         <Button variant="ghost"
           onClick={onClose}
           className="bg-primary-foreground/10 hover:bg-primary-foreground/20 border border-primary-foreground/20 text-primary-foreground px-3 py-1 rounded-full text-[0.6875rem] font-semibold cursor-pointer transition"
         >
-          Close Simulator & Return
+          Close preview
         </Button>
       </div>
 
@@ -405,7 +405,7 @@ export default function CandidateWorkspaceSimulator({
                 <Lock className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-xl font-semibold tracking-tight">Access Verification Required</h3>
+                <h3 className="text-xl font-semibold tracking-tight">Enter the password to continue</h3>
                 <p className="text-muted-foreground text-xs mt-1.5">
                   Welcome to the PrimeHire evaluation sandbox. Please enter the generated password to proceed with the assessment simulation.
                 </p>
@@ -415,7 +415,7 @@ export default function CandidateWorkspaceSimulator({
                 <div className="relative">
                   <Input
                     type="text"
-                    placeholder="Enter Candidate Password"
+                    placeholder="Enter the candidate’s password"
                     value={passwordInput}
                     onChange={(e) => setPasswordInput(e.target.value)}
                     className="w-full bg-muted/40 border border-border/60 rounded-lg px-4 py-2.5 text-center text-sm font-mono tracking-widest text-white focus:outline-hidden focus:border-primary focus:ring-1 focus:ring-primary"
@@ -435,7 +435,7 @@ export default function CandidateWorkspaceSimulator({
                   onClick={handlePasswordLogin}
                   className="w-full bg-gradient-primary hover:shadow-[var(--shadow-glow)] hover:-translate-y-0.5 text-primary-foreground font-bold py-2.5 px-4 rounded-lg text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
                 >
-                  <Play className="w-3.5 h-3.5" /> Start Assessment Simulation
+                  <Play className="w-3.5 h-3.5" /> Start practice assessment
                 </Button>
               </div>
             </div>
@@ -445,7 +445,7 @@ export default function CandidateWorkspaceSimulator({
           {step === 'CALIBRATION' && (
             <div className="p-8 flex-1 flex flex-col justify-between space-y-8">
               <div className="space-y-2">
-                <h3 className="text-lg font-bold text-white">System & Hardware Calibration</h3>
+                <h3 className="text-lg font-bold text-white">Microphone and camera check</h3>
                 <p className="text-xs text-muted-foreground">
                   Please calibrate your mic and camera to ensure speech-to-answer responses process with maximum transcription fidelity.
                 </p>
@@ -458,7 +458,7 @@ export default function CandidateWorkspaceSimulator({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Mic className={`w-4 h-4 ${micActive ? 'text-success' : 'text-muted-foreground'}`} />
-                      <span className="text-xs font-bold">Microphone Channel</span>
+                      <span className="text-xs font-bold">Microphone</span>
                     </div>
                     <Button variant="ghost"
                       onClick={() => setMicActive(!micActive)}
@@ -471,7 +471,7 @@ export default function CandidateWorkspaceSimulator({
                   </div>
 
                   <div className="space-y-2 py-4">
-                    <div className="text-[0.6875rem] text-muted-foreground font-semibold uppercase">Real-Time Decibels</div>
+                    <div className="text-[0.6875rem] text-muted-foreground font-semibold uppercase">Sound level</div>
                     <div className="h-6 w-full bg-background rounded overflow-hidden p-1 flex items-center gap-0.5">
                       {Array.from({ length: 24 }).map((_, i) => {
                         const active = micActive && (micLevel / 100 * 24) > i;
@@ -497,7 +497,7 @@ export default function CandidateWorkspaceSimulator({
                     {micActive ? (
                       <span className="text-success font-semibold flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Signal detected: OK</span>
                     ) : (
-                      <span>Microphone inactive. Click activate above to test.</span>
+                      <span>Microphone is off. Click the button above to test it.</span>
                     )}
                   </div>
                 </div>
@@ -507,7 +507,7 @@ export default function CandidateWorkspaceSimulator({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Video className={`w-4 h-4 ${camActive ? 'text-accent' : 'text-muted-foreground'}`} />
-                      <span className="text-xs font-bold">Camera Feed</span>
+                      <span className="text-xs font-bold">Camera</span>
                     </div>
                     <Button variant="ghost"
                       onClick={() => setCamActive(!camActive)}
@@ -536,7 +536,7 @@ export default function CandidateWorkspaceSimulator({
                     ) : (
                       <div className="text-muted-foreground text-center space-y-1">
                         <MicOff className="w-5 h-5 mx-auto opacity-50" />
-                        <span className="text-[0.6875rem] block">Feed Disconnected</span>
+                        <span className="text-[0.6875rem] block">Camera off</span>
                       </div>
                     )}
                   </div>
@@ -557,7 +557,7 @@ export default function CandidateWorkspaceSimulator({
                   }}
                   className="bg-gradient-primary hover:shadow-[var(--shadow-glow)] hover:-translate-y-0.5 text-primary-foreground text-xs font-bold py-2 px-5 rounded-lg transition flex items-center gap-1 shadow-sm"
                 >
-                  Confirm & Proceed <ArrowRight className="w-3.5 h-3.5" />
+                  Continue <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
               </div>
             </div>
@@ -669,7 +669,7 @@ export default function CandidateWorkspaceSimulator({
                             onClick={stopRecording}
                             className="mx-auto px-6 py-2 bg-destructive hover:bg-destructive text-destructive-foreground text-xs font-bold rounded-lg shadow-md transition cursor-pointer"
                           >
-                            Finish & Transcribe Answer
+                            Finish answer
                           </Button>
                         </div>
                       )}
@@ -702,7 +702,7 @@ export default function CandidateWorkspaceSimulator({
                             }}
                             className="w-full bg-background/60 border border-border rounded-lg p-3 text-xs text-slate-200 focus:outline-hidden focus:border-primary"
                             rows={4}
-                            placeholder="Type or speak response details..."
+                            placeholder="Type or speak your answer..."
                           />
                           <p className="text-[0.6875rem] text-muted-foreground italic">
                             Tip: Feel free to edit the generated speech transcript above to simulate different answer depths.
@@ -790,7 +790,7 @@ export default function CandidateWorkspaceSimulator({
                   onClick={triggerEvaluationProcess}
                   className="px-6 py-2 bg-success hover:bg-success text-success-foreground rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-lg animate-pulse"
                 >
-                  <Sparkles className="w-3.5 h-3.5" /> Submit Assessment for AI Grading
+                  <Sparkles className="w-3.5 h-3.5" /> Submit assessment
                 </Button>
               </div>
             </div>
@@ -804,7 +804,7 @@ export default function CandidateWorkspaceSimulator({
               </div>
               
               <div className="space-y-1">
-                <h4 className="text-lg font-bold text-white">Processing Assessment Submission</h4>
+                <h4 className="text-lg font-bold text-white">Submitting your assessment</h4>
                 <p className="text-xs text-muted-foreground max-w-md mx-auto">
                   Our simulated AI proctor and grading system is analyzing candidate inputs. Please remain on this screen.
                 </p>
@@ -867,7 +867,7 @@ export default function CandidateWorkspaceSimulator({
               </div>
               
               <div>
-                <h4 className="text-xl font-semibold tracking-tight">Assessment Simulation Complete!</h4>
+                <h4 className="text-xl font-semibold tracking-tight">Practice assessment complete!</h4>
                 <p className="text-xs text-muted-foreground mt-1.5 max-w-sm mx-auto">
                   Excellent! You have successfully completed the test flow for <span className="font-bold text-white">{candidate.name}</span>. The evaluation has compiled instantly.
                 </p>
@@ -875,11 +875,11 @@ export default function CandidateWorkspaceSimulator({
 
               <div className="p-4 bg-card/60 border border-border rounded-xl max-w-md mx-auto w-full text-left space-y-2">
                 <div className="text-xs text-muted-foreground font-bold uppercase tracking-wider text-center border-b border-border pb-2">
-                  Simulation Metadata Log
+                  Practice session details
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Evaluation Mode:</span>
-                  <span className="font-semibold text-accent font-mono">AI Sandbox Engine</span>
+                  <span className="font-semibold text-accent font-mono">AI scoring</span>
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Questions Answered:</span>

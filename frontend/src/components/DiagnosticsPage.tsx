@@ -6,7 +6,7 @@ import { Diagnostics, fetchDiagnostics, retryFailedLlmJobs, retryJob, retryOutbo
 import { EmptyNote, Pill, SectionHeader } from './ui/primitives';
 import DryRunBanner from './DryRunBanner';
 
-/** Admin diagnostics (Slice C): outbox + worker visibility, manual retries. */
+/** System health for admins: email delivery, background tasks and AI service status. */
 export default function DiagnosticsPage() {
   const [data, setData] = useState<Diagnostics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -18,7 +18,7 @@ export default function DiagnosticsPage() {
     try {
       setData(await fetchDiagnostics());
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load diagnostics.');
+      setError(e instanceof Error ? e.message : 'We could not load the system health details. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -35,7 +35,7 @@ export default function DiagnosticsPage() {
       await retryOutboxMessage(id);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Retry failed.');
+      setError(e instanceof Error ? e.message : 'We could not resend this email. Please try again.');
     }
   }
 
@@ -44,7 +44,7 @@ export default function DiagnosticsPage() {
       await retryJob(id);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Retry failed.');
+      setError(e instanceof Error ? e.message : 'We could not retry this task. Please try again.');
     }
   }
 
@@ -54,104 +54,119 @@ export default function DiagnosticsPage() {
       setError(null);
       await load();
       if (r.retried === 0) {
-        setError('No dead LLM jobs to retry.');
+        setError('There are no stopped AI tasks to retry.');
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Retry failed.');
+      setError(e instanceof Error ? e.message : 'We could not retry the AI tasks. Please try again.');
     }
   }
 
+  const emailStatusLabel: Record<string, string> = {
+    pending: 'waiting to send',
+    sent: 'sent',
+    failed: 'failed',
+    dead: 'stopped',
+    sending: 'sending',
+    dry_run: 'test mode (not delivered)',
+    suppressed: 'skipped',
+  };
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const waitText = (seconds: number) => {
+    if (seconds < 90) return `${Math.round(seconds)} seconds`;
+    if (seconds < 5400) return `${Math.round(seconds / 60)} minutes`;
+    if (seconds < 172800) return `${Math.round(seconds / 3600)} hours`;
+    return `${Math.round(seconds / 86400)} days`;
+  };
+  const capacityStateLabel = (state: string) => (state === 'paused' ? 'Paused' : state === 'ok' || state === 'healthy' ? 'Healthy' : state.charAt(0).toUpperCase() + state.slice(1));
+
   return (
-    <div className="space-y-4" aria-label="Diagnostics">
+    <div className="space-y-4" aria-label="System health">
       <SectionHeader
-        eyebrow="Operations"
-        title="Diagnostics"
-        subtitle="Email outbox and background-job health. Bodies are never listed here."
+        eyebrow="Administration"
+        title="System Health"
+        subtitle="See whether emails are going out and background tasks are running. Email contents are never shown here."
       />
       {data && <DryRunBanner dryRun={data.dryRun} />}
-      {loading && <div aria-label="Loading diagnostics" className="rounded-xl border p-4"><StatusMark status="running" label="Loading diagnostics…" strike={false}/><Skeleton index={1} className="mt-4 h-16 rounded-lg" aria-hidden="true"/></div>}
+      {loading && <div aria-label="Loading system health" className="rounded-xl border p-4"><StatusMark status="running" label="Loading system health…" strike={false}/><Skeleton index={1} className="mt-4 h-16 rounded-lg" aria-hidden="true"/></div>}
       {!loading && error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {!loading && !error && data && (
         <>
-          {data.capacity?.enabled && <section className="space-y-3 rounded-xl border p-4" aria-label="Free tier capacity">
-            <h3 className="font-semibold">Free tier capacity Â· {data.capacity.state}</h3>
-            <p className="text-sm">CPU used: {data.capacity.cpuUsedPercent == null ? 'Waiting for sample' : `${data.capacity.cpuUsedPercent}%`} · GPU: not available on this VM</p>
-            <p className="text-sm">Memory available: {data.capacity.memoryAvailablePercent ?? 'Unknown'}% Â· Disk available: {data.capacity.diskAvailablePercent ?? 'Unknown'}% Â· Reserved: 30%</p>
-            {Date.now() - Date.parse(data.capacity.checkedAt) > 60000 && <p role="alert" className="text-sm text-destructive">Capacity monitor is stale. Check the resume worker.</p>}
+          {data.capacity?.enabled && <section className="space-y-3 rounded-xl border p-4" aria-label="Server capacity">
+            <h3 className="font-semibold">Server capacity · {capacityStateLabel(data.capacity.state)}</h3>
+            <p className="text-sm">Processor in use: {data.capacity.cpuUsedPercent == null ? 'Still measuring' : `${data.capacity.cpuUsedPercent}%`}</p>
+            <p className="text-sm">Memory free: {data.capacity.memoryAvailablePercent ?? 'Unknown'}% · Disk space free: {data.capacity.diskAvailablePercent ?? 'Unknown'}% · Kept in reserve: 30%</p>
+            {Date.now() - Date.parse(data.capacity.checkedAt) > 60000 && <p role="alert" className="text-sm text-destructive">Capacity readings are out of date. Please check that resume processing is running.</p>}
             {data.capacity.reasons.map(reason => <p key={reason} role={data.capacity?.state === 'paused' ? 'alert' : 'status'} className="text-sm">{reason}</p>)}
-            <p className="text-xs opacity-70">Parsing and new uploads pause at the 30% reserve threshold. This monitors the host; verify Oracle billing and tenancy quotas separately.</p>
-            {!!data.capacityAlerts?.length && <details><summary className="cursor-pointer text-sm">Recent capacity alerts</summary>{data.capacityAlerts.map((alert, i) => <p key={i} className="mt-2 text-xs">{new Date(alert.checkedAt).toLocaleString()} Â· {alert.state} Â· {alert.reasons.join(' ')}</p>)}</details>}
+            <p className="text-xs opacity-70">Resume reading and new uploads pause automatically when free capacity drops below 30%. This only checks the server itself, so also review your hosting plan and usage limits with your provider.</p>
+            {!!data.capacityAlerts?.length && <details><summary className="cursor-pointer text-sm">Recent capacity warnings</summary>{data.capacityAlerts.map((alert, i) => <p key={i} className="mt-2 text-xs">{new Date(alert.checkedAt).toLocaleString()} · {capacityStateLabel(alert.state)} · {alert.reasons.join(' ')}</p>)}</details>}
           </section>}
           <div className="flex flex-wrap gap-2 text-sm">
-            <span>Outbox: {Object.entries(data.outbox).map(([k, v]) => `${k} ${v}`).join(' Â· ') || 'empty'}</span>
-            <span className="opacity-60">Allowlist: {data.allowlistConfigured ? 'set' : 'not set'}</span>
+            <span>Emails: {Object.entries(data.outbox).map(([k, v]) => `${v} ${emailStatusLabel[k] ?? k}`).join(' · ') || 'none yet'}</span>
+            <span className="opacity-60">Approved recipient list: {data.allowlistConfigured ? 'in use' : 'not set up'}</span>
           </div>
           <div className="space-y-2">
-            <h3 className="text-sm font-semibold">Failed emails ({data.failedOutbox.length})</h3>
-            {data.failedOutbox.length === 0 && <EmptyNote>No failed emails.</EmptyNote>}
+            <h3 className="text-sm font-semibold">Emails that could not be sent ({data.failedOutbox.length})</h3>
+            {data.failedOutbox.length === 0 && <EmptyNote>All emails were sent successfully.</EmptyNote>}
             {data.failedOutbox.map((m) => (
               <div key={m.messageId} className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm">
-                <Pill tone="danger">failed</Pill>
-                <span className="font-mono text-xs">{m.messageId.slice(0, 8)}</span>
-                <span className="text-xs opacity-70">{m.kind} â†’ {m.toMasked}</span>
+                <Pill tone="danger">Not sent</Pill>
+                <span className="text-xs opacity-70">{String(m.kind).replaceAll('_', ' ')} → {m.toMasked}</span>
                 <span className="text-xs text-destructive">{m.lastError || ''}</span>
                 <Button variant="ghost" onClick={() => void onRetryOutbox(m.messageId)} className="ml-auto text-xs text-sky-600 hover:underline">
-                  Retry
+                  Try again
                 </Button>
               </div>
             ))}
           </div>
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-semibold">LLM health</h3>
+              <h3 className="text-sm font-semibold">AI service status</h3>
               <Button variant="ghost" onClick={() => void onRetryFailedLlm()} className="ml-auto text-xs text-sky-600 hover:underline">
-                Retry failed LLM jobs
+                Retry stopped AI tasks
               </Button>
             </div>
-            {!data.llm && <EmptyNote>No LLM activity recorded yet.</EmptyNote>}
+            {!data.llm && <EmptyNote>The AI service has not been used yet.</EmptyNote>}
             {data.llm && (
-              <div className="rounded-xl border px-3 py-2 text-sm" aria-label="LLM health card">
+              <div className="rounded-xl border px-3 py-2 text-sm" aria-label="AI service status card">
                 <div className="flex flex-wrap items-center gap-2">
                   <Pill tone={data.llm.breaker.state === 'closed' ? 'success' : 'warning'}>
-                    breaker {data.llm.breaker.state}
+                    {data.llm.breaker.state === 'closed' ? 'Working normally' : 'Temporarily paused after errors'}
                   </Pill>
-                  <span className="font-mono text-xs">{data.llm.providerModel}</span>
+                  <span className="text-xs opacity-70">Model: {data.llm.providerModel}</span>
                   <span className="text-xs opacity-70">
-                    bucket {data.llm.bucket.tokens}/{data.llm.bucket.capacity} @ {data.llm.bucket.rpm}/min
+                    Request allowance: {data.llm.bucket.tokens} of {data.llm.bucket.capacity} left (refills at {data.llm.bucket.rpm} per minute)
                   </span>
-                  <span className="text-xs opacity-70">queued {data.llm.queuedJobs}</span>
+                  <span className="text-xs opacity-70">{plural(data.llm.queuedJobs, 'task', 'tasks')} waiting</span>
                   {data.llm.oldestWaitingSeconds != null && (
                     <span className="text-xs opacity-70">
-                      oldest waiting {Math.round(data.llm.oldestWaitingSeconds)}s
+                      Longest wait: {waitText(data.llm.oldestWaitingSeconds)}
                     </span>
                   )}
-                  <span className="text-xs opacity-70">429s last hour: {data.llm.rateLimitedLastHour}</span>
+                  <span className="text-xs opacity-70">Requests refused for being too frequent in the last hour: {data.llm.rateLimitedLastHour}</span>
                 </div>
                 {data.llm.lastError ? (
                   <p className="mt-1 text-xs text-destructive">
-                    last error: {data.llm.lastError.error} Â· {data.llm.lastError.promptVersion} Â·{' '}
-                    {data.llm.lastError.latencyMs}ms
+                    Last problem: {data.llm.lastError.error} · took {data.llm.lastError.latencyMs}ms
                   </p>
                 ) : (
-                  <p className="mt-1 text-xs opacity-60">no recent LLM errors</p>
+                  <p className="mt-1 text-xs opacity-60">No recent AI problems</p>
                 )}
                 {data.llm.fakeProvider !== 'off' && (
-                  <p className="mt-1 text-xs text-warning">fake provider active: {data.llm.fakeProvider} (dev only)</p>
+                  <p className="mt-1 text-xs text-warning">Test AI is switched on ({data.llm.fakeProvider}). Do not use this for real candidates.</p>
                 )}
               </div>
             )}
           </div>
           <div className="space-y-2">
-            <h3 className="text-sm font-semibold">Dead jobs ({data.deadJobs.length})</h3>
-            {data.deadJobs.length === 0 && <EmptyNote>No dead jobs.</EmptyNote>}
+            <h3 className="text-sm font-semibold">Stopped background tasks ({data.deadJobs.length})</h3>
+            {data.deadJobs.length === 0 && <EmptyNote>No background tasks have stopped.</EmptyNote>}
             {data.deadJobs.map((j) => (
               <div key={j.jobId} className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm">
-                <Pill tone="danger">dead</Pill>
-                <span className="font-mono text-xs">{j.jobId.slice(0, 8)}</span>
-                <span className="text-xs opacity-70">{j.kind} Â· {j.entityType}:{String(j.entityKey).slice(0, 8)}</span>
+                <Pill tone="danger">Stopped</Pill>
+                <span className="text-xs opacity-70">{String(j.kind).replaceAll('_', ' ')}</span>
                 <span className="text-xs text-destructive">{j.lastError || ''}</span>
                 <Button variant="ghost" onClick={() => void onRetryJob(j.jobId)} className="ml-auto text-xs text-sky-600 hover:underline">
-                  Retry
+                  Try again
                 </Button>
               </div>
             ))}

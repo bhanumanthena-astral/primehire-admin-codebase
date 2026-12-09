@@ -156,7 +156,7 @@ def test_bulk_empty_and_oversize_rejected():
 
 def test_candidates_mongo_unconfigured_503():
     def _boom():
-        raise HTTPException(status_code=503, detail="MongoDB is not configured")
+        raise HTTPException(status_code=503, detail="The database is not set up yet. Please contact support.")
 
     app.dependency_overrides[candidates_api._db] = _boom
     try:

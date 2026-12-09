@@ -44,10 +44,10 @@ export function JobCard({job,user,count,busy,onView,onUpload,onEdit,onAssign,onA
         <div className="ml-auto flex items-center gap-0.5">
         {hasJobAccess(user,'edit',job)&&job.lifecycleStatus!=='ARCHIVED'&&<Button variant="ghost" size="icon-xs" onClick={onEdit} title="Edit job" aria-label={`Edit ${job.title}`} className="rounded-lg text-muted-foreground"><Pencil size={14}/></Button>}
         {admin&&job.lifecycleStatus!=='ARCHIVED'&&<Button variant="ghost" size="icon-xs" onClick={onAssign} title="Assign job" aria-label={`Assign ${job.title}`} className="rounded-lg text-muted-foreground"><Users size={14}/></Button>}
-        {admin&&job.lifecycleStatus!=='ARCHIVED'&&<Button variant="ghost" size="icon-xs" onClick={onAccess} title="Assignee access" aria-label={`Access for ${job.title}`} className="rounded-lg text-muted-foreground"><ShieldCheck size={14}/></Button>}
+        {admin&&job.lifecycleStatus!=='ARCHIVED'&&<Button variant="ghost" size="icon-xs" onClick={onAccess} title="Who can access" aria-label={`Access for ${job.title}`} className="rounded-lg text-muted-foreground"><ShieldCheck size={14}/></Button>}
         </div>
       </div>
-      {!active&&!admin&&<p className="text-xs text-muted-foreground">{open ? remaining===0?'All positions are filled':'Resume intake is unavailable' : (job.lifecycleStatus||'DRAFT')==='DRAFT'?'Awaiting publication':job.lifecycleStatus==='ON_HOLD'?'Hiring is paused':job.lifecycleStatus==='CLOSED'?'Hiring is complete':'This job is archived'} · Resume uploads are unavailable.</p>}
+      {!active&&!admin&&<p className="text-xs text-muted-foreground">{open ? remaining===0?'All positions are filled':'Not accepting resumes right now' : (job.lifecycleStatus||'DRAFT')==='DRAFT'?'Awaiting publication':job.lifecycleStatus==='ON_HOLD'?'Hiring is paused':job.lifecycleStatus==='CLOSED'?'Hiring is complete':'This job is archived'} · Resume uploads are unavailable.</p>}
       <span className="sr-only">{job.jobKey}</span>
     </div>
   </article>;

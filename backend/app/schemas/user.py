@@ -129,15 +129,15 @@ class ChangePasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    email: str
-    orgId: str | None = None
+    email: str = Field(min_length=1, max_length=254)
+    orgId: str | None = Field(default=None, max_length=128)
 
 
 class ResetPasswordConfirm(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    token: str
-    newPassword: str
+    token: str = Field(min_length=20, max_length=256)
+    newPassword: str = Field(max_length=128)
 
 
 class AcceptInviteRequest(BaseModel):

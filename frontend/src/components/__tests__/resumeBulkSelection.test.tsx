@@ -14,7 +14,7 @@ it('selects matching resumes across pages and deletes only after confirmation',a
  expect(intakeGet).toHaveBeenCalledWith('/batches/batch-a?status=unsupported_format&skip=1&limit=100');
  fireEvent.click(screen.getByRole('button',{name:'Delete selected resumes'}));
  expect(intakeMutate).not.toHaveBeenCalled();expect(screen.getByRole('button',{name:'Confirm deletion'})).toBeDisabled();
- fireEvent.change(screen.getByLabelText('Bulk deletion reason'),{target:{value:'Remove unsupported uploads'}});
+ fireEvent.change(screen.getByLabelText('Reason for deleting'),{target:{value:'Remove unsupported uploads'}});
  fireEvent.click(screen.getByRole('button',{name:'Confirm deletion'}));
  expect(await screen.findByText('2 resumes deleted.')).toBeVisible();
  expect(intakeMutate).toHaveBeenCalledWith('/items/i1',{reason:'Remove unsupported uploads',expectedRevision:2},'DELETE');
@@ -29,7 +29,7 @@ it('allows page selection, cancel and clearing without deleting',()=>{
 it('reports partial failure and keeps failed selections',async()=>{
  vi.mocked(intakeMutate).mockRejectedValueOnce(new Error('Resume changed. Refresh before deleting.'));
  show();fireEvent.click(screen.getByRole('button',{name:'Select all matching resumes'}));await screen.findByText('2 selected across all pages');
- fireEvent.click(screen.getByRole('button',{name:'Delete selected resumes'}));fireEvent.change(screen.getByLabelText('Bulk deletion reason'),{target:{value:'Remove unsupported uploads'}});fireEvent.click(screen.getByRole('button',{name:'Confirm deletion'}));
+ fireEvent.click(screen.getByRole('button',{name:'Delete selected resumes'}));fireEvent.change(screen.getByLabelText('Reason for deleting'),{target:{value:'Remove unsupported uploads'}});fireEvent.click(screen.getByRole('button',{name:'Confirm deletion'}));
  expect(await screen.findByText('1 resume deleted. 1 could not be deleted. Refresh before retrying.')).toBeVisible();
  expect(screen.getByRole('alert')).toHaveTextContent('unsupported.txt: Resume changed.');expect(screen.getByText('1 selected across all pages')).toBeVisible();
 });

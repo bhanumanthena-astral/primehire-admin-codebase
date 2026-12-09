@@ -272,14 +272,14 @@ export default function CandidateManagement({
       onSetCandidates(updated);
       const target = updated.find(c => c.id === candId);
       if (target && (await syncCandidateToServer(target)) === 'failed') {
-        toast.warning('Status synced from PrimeHire, but saving it to the server failed.');
+        toast.warning('We found the latest status but could not save it. Please try again.');
       } else if (target?.submittedDate) {
-        toast.success(`Synced! Assessment completed: ${target.submittedDate}`);
+        toast.success(`Status updated. The assessment was completed on ${target.submittedDate}.`);
       } else {
-        toast.info('Interview not completed yet.');
+        toast.info('The candidate has not completed the assessment yet.');
       }
     } catch (err: any) {
-      toast.error('Failed to sync status: ' + err.message);
+      toast.error('We could not check the latest status. ' + err.message);
     } finally {
       setSyncingId(null);
     }
@@ -288,18 +288,18 @@ export default function CandidateManagement({
   const handleUpdatePasswordSubmit = async () => {
     if (!passwordEditCandId) return;
     if (!newCandPassword.trim()) {
-      toast.error('New Password cannot be empty.');
+      toast.error('Please enter a new password.');
       return;
     }
     setIsSavingPassword(true);
     try {
       const updated = await mockResetCandidatePassword(passwordEditCandId as any, candidates, newCandPassword.trim());
       onSetCandidates(updated);
-      toast.success('Candidate password updated successfully!');
+      toast.success('The candidate\'s password has been updated.');
       setPasswordEditCandId(null);
       setNewCandPassword('');
     } catch (err: any) {
-      toast.error('Failed to update password: ' + err.message);
+      toast.error('We could not update the password. ' + err.message);
     } finally {
       setIsSavingPassword(false);
     }
@@ -309,13 +309,13 @@ export default function CandidateManagement({
     try {
       const updated = await mockRegenerateReport(candId as any, candidates);
       onSetCandidates(updated);
-      toast.success('Report regeneration requested successfully!');
+      toast.success('We are preparing a new report.');
       const regenTarget = updated.find(c => c.id === candId);
       if (regenTarget && (await syncCandidateToServer(regenTarget)) === 'failed') {
-        toast.warning('Regeneration requested, but server sync failed.');
+        toast.warning('A new report was requested, but we could not save the status. Please refresh the page.');
       }
     } catch (err: any) {
-      toast.error('Failed to regenerate report: ' + err.message);
+      toast.error('We could not prepare a new report. ' + err.message);
     }
   };
 
@@ -363,7 +363,7 @@ export default function CandidateManagement({
       if (exists >= 0) {
         const updated = [...prev];
         updated[exists] = newBadge;
-        toast.info(`Updated filter for "${metricLabel}"`);
+        toast.info(`Filter changed for "${metricLabel}"`);
         return updated;
       }
       toast.success(`Filter added: ${metricLabel} → ${rangeLabel}`);
@@ -404,7 +404,7 @@ export default function CandidateManagement({
       <SectionHeader
         eyebrow="Directory & pipeline"
         title="Candidate Directory Workspace"
-        subtitle="Which candidates require status sync, credential updates, or report evaluation inspection?"
+        subtitle="Which candidates need a status check, a new password or a report review?"
         icon={<Users className="w-5 h-5" />}
       />
 
@@ -455,7 +455,7 @@ export default function CandidateManagement({
             {/* 2. Metric */}
             {pickerRound !== 'ALL' && (
               <div className="space-y-1 min-w-[170px]">
-                <label className="eyebrow block">Metric</label>
+                <label className="eyebrow block">Score</label>
                 <AppSelect
                   value={pickerL2 || ''}
                   onValueChange={(e) => {
@@ -477,7 +477,7 @@ export default function CandidateManagement({
             {/* 3. Sub-Metric */}
             {pickerShowL3 && (
               <div className="space-y-1 min-w-[170px]">
-                <label className="eyebrow block">Sub-Metric</label>
+                <label className="eyebrow block">Score detail</label>
                 <AppSelect
                   value={pickerL3 || ''}
                   onValueChange={(e) => {
@@ -582,7 +582,7 @@ export default function CandidateManagement({
           <Table>
             <TableHeader className="bg-card border-b border-border/60">
               <TableRow>
-                <TableHead>Candidate Identity</TableHead>
+                <TableHead>Candidate</TableHead>
                 <TableHead>Assessment Profile</TableHead>
                 <TableHead>Round</TableHead>
                 <TableHead>Assigned</TableHead>
@@ -642,7 +642,7 @@ export default function CandidateManagement({
                           <Button variant="ghost"
                             onClick={() => handleCheckStatus(c.id)}
                             disabled={syncingId === c.id}
-                            title="Sync status with API"
+                            title="Check latest status"
                             className="p-1.5 rounded-full border border-border/70 text-foreground hover:bg-muted cursor-pointer transition disabled:opacity-50"
                           >
                             <RefreshCw className={`w-3.5 h-3.5 ${syncingId === c.id ? 'animate-spin' : ''}`} />
@@ -651,7 +651,7 @@ export default function CandidateManagement({
                         <Button variant="ghost"
                           onClick={() => assessment && onOpenReport(c, assessment)}
                           disabled={c.reportStatus !== 'GENERATED'}
-                          title={c.reportStatus !== 'GENERATED' ? 'Report not generated yet' : 'View report'}
+                          title={c.reportStatus !== 'GENERATED' ? 'Report not ready yet' : 'View report'}
                           className={`p-1.5 rounded-full border border-border/70 text-foreground hover:bg-muted cursor-pointer transition ${
                             c.reportStatus !== 'GENERATED' ? 'opacity-40 cursor-not-allowed' : ''
                           }`}
@@ -705,7 +705,7 @@ export default function CandidateManagement({
               {filteredCandidates.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={8}>
-                    <EmptyNote>No candidate records match the active filter criteria.</EmptyNote>
+                    <EmptyNote>No candidates match your filters. Try changing or clearing them.</EmptyNote>
                   </TableCell>
                 </TableRow>
               )}
@@ -714,7 +714,7 @@ export default function CandidateManagement({
         </div>
         <div className="p-3 bg-muted/40 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
           <span className="tnum tabular-nums">Showing <strong className="text-foreground">{filteredCandidates.length}</strong> of <strong className="text-foreground">{candidates.length}</strong> total candidates</span>
-          <span className="text-[0.6875rem] font-mono">Preserving filter context</span>
+          <span className="text-[0.6875rem] font-mono">Keeping your filters</span>
         </div>
       </Panel>
 
@@ -731,11 +731,11 @@ export default function CandidateManagement({
               </p>
             </div>
             <div className="space-y-1">
-              <label className="eyebrow block">New Password Key *</label>
+              <label className="eyebrow block">New password *</label>
               <Input
                 value={newCandPassword}
                 onChange={(e) => setNewCandPassword(e.target.value)}
-                placeholder="Enter password credential..."
+                placeholder="Enter a new password..."
                 className="rounded-full"
               />
             </div>

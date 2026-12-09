@@ -31,12 +31,12 @@ test('Admin imports JD locally, reviews, saves, publishes, holds and resumes', a
   await page.getByRole('button', {name:'Sign in',exact:true}).click();
   await page.getByRole('button', {name:/Jobs/}).first().click();
   await page.getByRole('button', {name:/Create Job/i}).click();
-  await page.getByRole('radio', {name:/JD Document/}).click();
-  await page.getByLabel('Upload JD file').setInputFiles('e2e/fixtures/job.docx');
+  await page.getByRole('radio', {name:/Job description document/}).click();
+  await page.getByLabel('Upload job description file').setInputFiles('e2e/fixtures/job.docx');
   await expect(page.getByText(/Local extraction complete/)).toBeVisible();
   await expect(page.getByLabel('Job Title', {exact:true})).toHaveValue('Browser Demo Engineer');
   await page.getByRole('button',{name:'Create job',exact:true}).click();
-  await expect(page.getByText('Job created successfully.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Your job has been created.',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:/Back to Jobs/}).click();
   await page.getByRole('article',{name:'Browser Demo Engineer'}).getByRole('button',{name:'View job',exact:true}).click();
   await page.getByRole('button',{name:'Publish',exact:true}).click();

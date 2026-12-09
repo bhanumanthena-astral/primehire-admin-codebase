@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from ..security.deps import get_db, require_permission, get_current_user
 from ..security.recruitment import job_allowed, app_allowed, writable
 from ..services import hiring_workflow as service
+from ..services import interview_templates as templates
 
 router = APIRouter(prefix="/api/hiring-workflow", tags=["hiring-workflow"])
 
@@ -14,15 +15,62 @@ def database(db=Depends(get_db)):
     return db
 
 
-class Template(BaseModel):
+TemplateCategory = Literal[
+    "rejection", "candidate_reminder", "company_reminder", "report_share",
+    "interview_candidate", "interview_company",
+]
+
+
+class TemplateContent(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    category: TemplateCategory
+    format: Literal["text", "html"] = "text"
+    subject: str = Field(min_length=1, max_length=300)
+    body: str = Field(min_length=1, max_length=templates.HTML_BODY_LIMIT)
+
+    @model_validator(mode="after")
+    def valid_body(self):
+        if self.format == "html":
+            if self.category not in templates.HTML_CATEGORIES:
+                raise ValueError("HTML is available for interview and reminder templates only")
+            self.body = templates.sanitize_html(self.body)
+            if not templates.has_content(self.body):
+                raise ValueError("The HTML email has no visible content after removing unsafe markup")
+        elif len(self.body) > templates.TEXT_BODY_LIMIT:
+            raise ValueError("Plain-text emails can be at most 16,000 characters")
+        return self
+
+
+class Template(TemplateContent):
     id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
     name: str = Field(min_length=1, max_length=120)
-    category: Literal[
-        "rejection", "candidate_reminder", "company_reminder", "report_share"
-    ]
-    subject: str = Field(min_length=1, max_length=300)
-    body: str = Field(min_length=1, max_length=16000)
+
+
+class TemplatePreview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    template: TemplateContent
+    values: dict[str, str] = Field(default_factory=dict, max_length=len(templates.VARIABLES))
+
+    @model_validator(mode="after")
+    def known_values(self):
+        if any(key not in templates.VARIABLES or len(value) > 300 for key, value in self.values.items()):
+            raise ValueError("Use known template variables of at most 300 characters")
+        return self
+
+
+class TemplateTest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    template: TemplateContent
+    requestId: str = Field(min_length=8, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
+
+
+def template_admin(user=Depends(get_current_user)):
+    """Hiring email templates are managed by administrators only."""
+    if user.role not in {"admin", "super_admin"}:
+        raise HTTPException(403, "Only an administrator can change email templates.")
+    if not user.is_super_admin and "users.manage" not in user.permissions:
+        raise HTTPException(403, "Template management permission required")
+    return user
 
 
 class Preferences(BaseModel):
@@ -97,16 +145,34 @@ async def save_interview_traits(
 @router.put("/settings")
 async def save(
     payload: Preferences,
-    user=Depends(get_current_user),
+    user=Depends(template_admin),
     db=Depends(database),
 ):
     writable(user)
-    if user.role not in {"admin", "super_admin", "hr"}:
-        raise HTTPException(403, "Administrator access required")
-    permission = "assessments.manage" if user.role == "hr" else "users.manage"
-    if not user.is_super_admin and permission not in user.permissions:
-        raise HTTPException(403, "Template management permission required")
     return await service.save_preferences(db, user, payload)
+
+
+@router.get("/templates/presets")
+async def template_presets(user=Depends(require_permission("recruitment.view"))):
+    return {"items": templates.PRESETS, "variables": list(templates.VARIABLES)}
+
+
+@router.post("/templates/preview")
+async def template_preview(
+    payload: TemplatePreview, user=Depends(require_permission("recruitment.view"))
+):
+    subject, html = templates.render(
+        payload.template.model_dump(), templates.preview_variables(payload.values)
+    )
+    return {"subject": subject, "html": html}
+
+
+@router.post("/templates/test-send")
+async def template_test_send(
+    payload: TemplateTest, user=Depends(template_admin), db=Depends(database)
+):
+    writable(user)
+    return await service.queue_template_test(db, user, payload)
 
 
 @router.get("/jobs/{job_id}/traits/{round}")

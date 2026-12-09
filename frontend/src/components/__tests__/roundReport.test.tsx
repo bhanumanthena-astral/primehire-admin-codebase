@@ -9,7 +9,7 @@ it('switches report views and preserves real zero scores and missing metrics',()
  render(<RoundReport report={report} insights={{} as any}/>);
  expect(screen.getAllByText('0/100').length).toBeGreaterThan(0);
  fireEvent.click(screen.getByRole('button',{name:/Communication/}));
- expect(screen.getByText('These metrics have not been evaluated.')).toBeVisible();
+ expect(screen.getByText('These scores have not been worked out.')).toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:/Question by question/}));
  expect(screen.getByText('No questions match this filter.')).toBeVisible();
 });

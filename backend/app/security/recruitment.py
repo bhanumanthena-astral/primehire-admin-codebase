@@ -37,12 +37,12 @@ def enabled(db):
     if not settings.recruitment_portals_enabled:
         raise HTTPException(404, "Recruitment portals are not enabled")
     if db is None:
-        raise HTTPException(503, "Database unavailable")
+        raise HTTPException(503, "We are having trouble reaching the database. Please try again in a moment.")
 
 
 def writable(user):
     if user.impersonating:
-        raise HTTPException(403, "View-as sessions are read-only")
+        raise HTTPException(403, "You are viewing as another person, so you can only look. Stop viewing as them to make changes.")
     from .rate_limit import limiter
 
     result = limiter.check(f"recruitment:{user.org_id}:{user.user_id}", 120, 60)
@@ -110,7 +110,7 @@ async def visible_query(db, user):
             {'orgId': user.org_id, 'assignedDeveloperUserId': user.user_id}, {'jobId': 1}
         ).limit(5001).to_list(5001)
         if len(rows) > 5000:
-            raise HTTPException(422, "Use a narrower workspace filter")
+            raise HTTPException(422, "There are too many results. Please narrow your filters.")
         return {'orgId': user.org_id, 'jobId': {'$in': [row['jobId'] for row in rows]}}
     if user.role == "recruiter":
         from .job_permissions import job_access
@@ -141,7 +141,7 @@ async def visible_query(db, user):
         .to_list(5001)
     )
     if len(rows) > 5000:
-        raise HTTPException(422, "Use a narrower workspace filter")
+        raise HTTPException(422, "There are too many results. Please narrow your filters.")
     return {
         "orgId": user.org_id,
         "$or": [{"applicationId": {"$in": list({r["applicationId"] for r in rows})}},

@@ -93,13 +93,13 @@ it("allows loading older resume versions instead of hiding history after the fir
       onChanged={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByText("Resume versions you can access"));
+  fireEvent.click(screen.getByText("Resume versions you can see"));
   fireEvent.click(
-    await screen.findByRole("button", { name: "Load more resume versions" }),
+    await screen.findByRole("button", { name: "Show more versions" }),
   );
   expect(await screen.findByText("older.docx")).toBeInTheDocument();
   expect(screen.getByText("newer.docx")).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "Load more resume versions" }),
+    screen.queryByRole("button", { name: "Show more versions" }),
   ).not.toBeInTheDocument();
 });

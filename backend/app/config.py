@@ -58,6 +58,7 @@ class Settings(BaseSettings):
 
     # Auth (required in production; auth routes land with the feature).
     jwt_secret: str = Field(default="", repr=False)
+    password_reset_origin: str = ""
 
     # Writable dir for uploads/resumes/storage (see §3). Relative paths resolve
     # against the backend dir; absolute paths are used as-is.

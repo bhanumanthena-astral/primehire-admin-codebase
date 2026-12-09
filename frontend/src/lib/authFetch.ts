@@ -26,7 +26,7 @@ export function setAuthFailureHandler(handler: () => void) {
 }
 
 class RefreshUnavailableError extends Error {
-  constructor(public response: Response) { super('Authorization service temporarily unavailable'); }
+  constructor(public response: Response) { super('We cannot check your access right now'); }
 }
 
 async function refreshAccessToken(session: AuthSession): Promise<string | null> {
@@ -52,7 +52,7 @@ async function refreshAccessToken(session: AuthSession): Promise<string | null> 
       return session.token;
     } catch (error) {
       if (error instanceof RefreshUnavailableError) throw error;
-      throw new RefreshUnavailableError(new Response(JSON.stringify({detail:'Authorization service temporarily unavailable. Please retry shortly.'}), {status:503,headers:{'Content-Type':'application/json','Retry-After':'1'}}));
+      throw new RefreshUnavailableError(new Response(JSON.stringify({detail:'We cannot check your access right now. Please try again in a moment.'}), {status:503,headers:{'Content-Type':'application/json','Retry-After':'1'}}));
     } finally {
       session.refresh = undefined;
     }

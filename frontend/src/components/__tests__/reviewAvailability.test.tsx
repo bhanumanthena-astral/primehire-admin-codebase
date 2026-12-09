@@ -21,12 +21,12 @@ it('shows the opening time and enables review at the server-time boundary withou
   render(<InterviewDialog initial={interview} onClose={vi.fn()} onChanged={vi.fn()} onReschedule={vi.fn()}/>);
   fireEvent.click(screen.getByRole('tab',{name:'Reviews & decision'}));
   expect(screen.getByRole('button',{name:'Submit review'})).toBeDisabled();
-  expect(screen.getByText(/Review submission opens at/)).toBeVisible();
+  expect(screen.getByText(/You can submit your review from/)).toBeVisible();
   fireEvent.change(screen.getByLabelText('Candidate strengths'),{target:{value:'Strong reasoning examples'}});
   act(()=>vi.advanceTimersByTime(3000));
   expect(screen.getByRole('button',{name:'Submit review'})).toBeEnabled();
   expect(screen.getByLabelText('Candidate strengths')).toHaveValue('Strong reasoning examples');
-  expect(screen.queryByText(/Review submission opens at/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/You can submit your review from/)).not.toBeInTheDocument();
 });
 
 it('shows the previous and updated booking and the saved rescheduling reason',()=>{

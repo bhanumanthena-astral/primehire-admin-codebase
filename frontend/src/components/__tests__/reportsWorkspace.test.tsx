@@ -20,7 +20,7 @@ it('hides version export and management from admins but preserves report PDF dow
  setup({detail:{metadata,content,versions:[metadata],versionCount:1,canExport:true,canManageVersions:true}});
  renderWorkspace('/reports/r1');
  expect((await screen.findAllByRole('button',{name:'Download PDF'})).length).toBeGreaterThan(0);
- expect(screen.queryByRole('button',{name:'Export this version'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Download this version'})).not.toBeInTheDocument();
  expect(screen.queryByRole('button',{name:'Archive version'})).not.toBeInTheDocument();
  expect(screen.queryByRole('button',{name:'Invalidate version'})).not.toBeInTheDocument();
  expect(screen.queryByRole('button',{name:'Restore version'})).not.toBeInTheDocument();
@@ -29,13 +29,13 @@ it('preserves version controls for super admins',async()=>{
  vi.mocked(useAuth).mockReturnValue({user:{role:'super_admin'}} as any);
  setup({detail:{metadata,content,versions:[metadata],versionCount:1,canExport:true,canManageVersions:true}});
  renderWorkspace('/reports/r1');
- expect(await screen.findByRole('button',{name:'Export this version'})).toBeVisible();
+ expect(await screen.findByRole('button',{name:'Download this version'})).toBeVisible();
  expect(screen.getByRole('button',{name:'Archive version'})).toBeVisible();
 });
 it('lists context and preserves server filters when paginating',async()=>{
  setup();renderWorkspace('/reports?status=Completed');
  await screen.findByText('Asha Rao');
- await chooseSelect(screen.getByRole('combobox',{name:'Report round type'}),'TECHNICAL');
+ await chooseSelect(screen.getByRole('combobox',{name:'Round'}),'TECHNICAL');
  await waitFor(()=>expect(vi.mocked(reportingRequest).mock.calls.some(([path])=>path.includes('roundType=TECHNICAL')&&path.includes('status=Completed'))).toBe(true));
  fireEvent.click(screen.getByRole('button',{name:'Next reports'}));
  await waitFor(()=>expect(vi.mocked(reportingRequest).mock.calls.some(([path])=>path.includes('skip=25')&&path.includes('roundType=TECHNICAL')&&path.includes('status=Completed'))).toBe(true));
@@ -48,21 +48,21 @@ it('opens exactly the selected report and preserves zero without inventing a max
  expect(screen.getAllByText('Source question').length).toBeGreaterThan(0);
  expect(screen.queryByText('0 / 100')).not.toBeInTheDocument();
  expect(screen.queryByRole('button',{name:'Download PDF'})).not.toBeInTheDocument();
- expect(screen.queryByRole('button',{name:'Export this version'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Download this version'})).not.toBeInTheDocument();
 });
 it('shows generation state for completed rounds whose report is still processing',async()=>{
  setup({detail:{metadata:{...metadata,status:'Processing',canView:false},content:null,versions:[metadata]}});renderWorkspace('/reports/r1');
- expect(await screen.findByText(/round may be complete while its report is still processing/)).toBeVisible();
+ expect(await screen.findByText(/round may be finished, but its report is still being prepared/)).toBeVisible();
  expect(screen.queryByText('Source question')).not.toBeInTheDocument();
 });
 it('preserves a direct historical version and displays its context',async()=>{
  setup({detail:{metadata:{...metadata,isCurrent:false},content,versions:[{...metadata,version:2},metadata],versionCount:2}});renderWorkspace('/reports/r1?version=1');
- expect(await screen.findByText(/historical or controlled report/)).toBeVisible();
+ expect(await screen.findByText(/older or restricted report/)).toBeVisible();
  expect(vi.mocked(reportingRequest).mock.calls.some(([path])=>path==='/reports/r1?version=1')).toBe(true);
 });
 it('does not fabricate Technical sections for unsupported round schemas',()=>{
  render(<StoredReportEvidence content={{...content,schemaSupported:false}} reportId="r1" version={1}/>);
- expect(screen.getByRole('heading',{name:'Round-specific schema unavailable'})).toBeVisible();
+ expect(screen.getByRole('heading',{name:'Details for this round are not available'})).toBeVisible();
  expect(screen.queryByText('Question analysis')).not.toBeInTheDocument();
 });
 it('shows a recoverable permission error without report evidence',async()=>{
@@ -88,7 +88,7 @@ it('takes developers directly to the only application report',async()=>{
  vi.mocked(reportingRequest).mockImplementation(async (path,...args)=>path==='/applications/app1'?{reports:[metadata]} as any:implementation(path,...args));
  renderWorkspace('/reports/applications/app1');
  expect(await screen.findByRole('navigation',{name:'Report views'})).toBeVisible();
- expect(screen.queryByText('Previous round summaries')).not.toBeInTheDocument();
+ expect(screen.queryByText('Earlier round summaries')).not.toBeInTheDocument();
 });
 it('lets developers choose between application reports without snapshot history',async()=>{
  vi.mocked(useAuth).mockReturnValue({user:{role:'technical_interviewer'}} as any);
@@ -97,7 +97,7 @@ it('lets developers choose between application reports without snapshot history'
  vi.mocked(reportingRequest).mockImplementation(async (path,...args)=>path==='/applications/app1'?{job:{title:'Backend Engineer'},reports:[metadata,{...metadata,reportId:'r2',roundType:'BASIC'}]} as any:implementation(path,...args));
  renderWorkspace('/reports/applications/app1');
  expect(await screen.findAllByRole('button',{name:'Open report'})).toHaveLength(2);
- expect(screen.queryByText('Previous round summaries')).not.toBeInTheDocument();
+ expect(screen.queryByText('Earlier round summaries')).not.toBeInTheDocument();
  fireEvent.click(screen.getAllByRole('button',{name:'Open report'})[0]);
  expect(await screen.findByRole('navigation',{name:'Report views'})).toBeVisible();
 });

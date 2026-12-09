@@ -27,23 +27,23 @@ beforeEach(()=>{
 it('finds an unscheduled HR candidate from the interview filter and defaults scheduling to HR',async()=>{
   render(<RecruitmentWorkspace/>);
   fireEvent.click(await screen.findByRole('button',{name:'Interviews'}));
-  await chooseSelect(screen.getByRole('combobox',{name:'Interview view filter'}),'hr_scheduling_pending');
+  await chooseSelect(screen.getByRole('combobox',{name:'Show'}),'hr_scheduling_pending');
   await waitFor(()=>expect(recruitmentRequest).toHaveBeenCalledWith(
     '/applications?jobId=&stage=&schedulingRound=hr&search=&skip=0',undefined,'GET',expect.any(AbortSignal)));
   expect(await screen.findByRole('heading',{name:'Handoff Candidate'})).toBeVisible();
-  expect(screen.getByRole('button',{name:'View candidate & reviews'})).toBeVisible();
+  expect(screen.getByRole('button',{name:'View candidate and reviews'})).toBeVisible();
   fireEvent.click(screen.getByRole('button',{name:'Schedule HR interview'}));
   const dialog=await screen.findByRole('dialog');
   expect(within(dialog).getByRole('combobox',{name:'Interview round'})).toHaveTextContent('HR');
-  expect(screen.queryByLabelText('Manual exception reason')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Reason for skipping the usual order')).not.toBeInTheDocument();
   expect(vi.mocked(recruitmentRequest).mock.calls.some(([path,body])=>path==='/interviews'&&!!body)).toBe(false);
 });
 
 it('uses the same pending queue for tracker counts and bulk selection',async()=>{
   render(<RecruitmentWorkspace/>);
-  const counts=await screen.findByRole('region',{name:'Pending interview scheduling'});
-  fireEvent.click(within(counts).getByRole('button',{name:'1 HR interview scheduling pending'}));
-  await screen.findByRole('heading',{name:'HR interview scheduling pending'});
+  const counts=await screen.findByRole('region',{name:'Waiting to be scheduled'});
+  fireEvent.click(within(counts).getByRole('button',{name:'1 HR interview not scheduled yet'}));
+  await screen.findByRole('heading',{name:'HR interview not scheduled yet'});
   fireEvent.click(screen.getByRole('button',{name:'Select all eligible candidates'}));
   await waitFor(()=>expect(recruitmentRequest).toHaveBeenCalledWith(
     '/applications?jobId=&stage=&schedulingRound=hr&search=&skip=0&limit=100'));
@@ -57,8 +57,8 @@ it('keeps unassigned scheduling queues out of interviewer controls',async()=>{
     ? {canManage:false,canReview:true,workerReady:true} as any : previous(...args));
   render(<RecruitmentWorkspace/>);
   fireEvent.click(await screen.findByRole('button',{name:'My interviews'}));
-  fireEvent.click(screen.getByRole('combobox',{name:'Interview view filter'}));
-  expect(screen.queryByRole('option',{name:'HR interview scheduling pending'})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('combobox',{name:'Show'}));
+  expect(screen.queryByRole('option',{name:'HR interview not scheduled yet'})).not.toBeInTheDocument();
 });
 
 it('connects the global search to all candidate stages and finds profiles beyond the first page',async()=>{
@@ -71,7 +71,7 @@ it('connects the global search to all candidate stages and finds profiles beyond
   });
   const page=render(<RecruitmentWorkspace externalSearch=""/>);
   fireEvent.click(await screen.findByRole('button',{name:'Interviews'}));
-  await chooseSelect(screen.getByRole('combobox',{name:'Interview view filter'}),'completed');
+  await chooseSelect(screen.getByRole('combobox',{name:'Show'}),'completed');
   page.rerender(<RecruitmentWorkspace externalSearch="Ankit"/>);
   expect(await screen.findByRole('heading',{name:'Handoff Candidate'})).toBeVisible();
   expect(screen.getByRole('button',{name:'Candidates'})).toHaveAttribute('aria-current','page');

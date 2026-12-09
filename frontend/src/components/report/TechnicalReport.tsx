@@ -106,8 +106,8 @@ export default function TechnicalReport({
       <Section
         id="profile"
         eyebrow="Competency Profile"
-        title="Technical Depth & Question Topics"
-        hint="Derived grouping from question text. Scores reflect actual per-question candidate evaluations."
+        title="Technical depth by topic"
+        hint="Questions are grouped by topic. Scores come from each question’s evaluation."
         action={
           <div className="flex flex-wrap gap-1.5 text-[0.6875rem] font-semibold text-muted-foreground">
             <span className="rounded-full bg-muted px-2.5 py-1">Evaluated {aggregates.evaluated}/{questions.length}</span>
@@ -187,7 +187,7 @@ export default function TechnicalReport({
                     />
                   ))}
                 <div className="col-span-2">
-                  <ScoreBar label="Delivery Confidence" value={overall.confidenceScore} right="Assessment delivery score" />
+                  <ScoreBar label="Delivery Confidence" value={overall.confidenceScore} right="Speaking and delivery score" />
                 </div>
               </div>
             </div>
@@ -204,8 +204,8 @@ export default function TechnicalReport({
       <Section
         id="evidence"
         eyebrow="Interview Evidence"
-        title="Spoken Transcripts & Recordings"
-        hint="Recorded candidate answers. Videos play in the question review above."
+        title="Spoken answers and recordings"
+        hint="The candidate’s recorded answers. Videos play in the question review above."
       >
         <div className="space-y-3">
           {questions.map((q) =>
@@ -228,13 +228,13 @@ export default function TechnicalReport({
 
       {/* ── 5. Proctoring & Session Integrity ── */}
       {violations && (
-        <Section id="proctoring" eyebrow="Session Integrity" title="Proctoring & Anti-Cheating Audit">
+        <Section id="proctoring" eyebrow="Session Integrity" title="Test integrity check">
           <ProctoringAudit violations={violations} />
         </Section>
       )}
 
       {/* ── 6. Recruiter Decision Support ── */}
-      <Section id="decision" eyebrow="Decision Support" title="Recruiter Decision Context & Follow-up Checklist">
+      <Section id="decision" eyebrow="Decision Support" title="Hiring decision notes and follow-up checklist">
         <RecruiterDecisionContext report={report} insights={insights} />
       </Section>
     </div>

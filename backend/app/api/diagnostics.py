@@ -40,7 +40,7 @@ async def get_diagnostics(
     db: Any = Depends(get_db),
 ) -> dict[str, Any]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     outbox = EmailOutboxRepository(db)
     jobs = BackgroundJobRepository(db)
     failed_outbox = await outbox.list_meta(current_user.org_id, status="failed", limit=20)
@@ -66,7 +66,7 @@ async def get_outbox_message(
     db: Any = Depends(get_db),
 ) -> dict[str, Any]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = EmailOutboxRepository(db)
     msg = await repo.get(message_id, current_user.org_id, include_body=True)
     if not msg:
@@ -74,7 +74,7 @@ async def get_outbox_message(
     body: str | None = None
     # Dry-run records only: real sends are wiped, pending real-mode bodies
     # stay encrypted at rest and are never displayed.
-    if msg.get("sentVia") == "dry_run" and msg.get("payloadEncrypted"):
+    if msg.get("kind") != "password_reset" and msg.get("sentVia") == "dry_run" and msg.get("payloadEncrypted"):
         try:
             body = decrypt_body(str(msg["payloadEncrypted"]))
         except Exception:  # noqa: BLE001
@@ -91,7 +91,7 @@ async def retry_outbox_message(
     db: Any = Depends(get_db),
 ) -> dict[str, Any]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = EmailOutboxRepository(db)
     if not await repo.requeue(message_id, current_user.org_id):
         raise HTTPException(status_code=404, detail="Only failed messages can be retried.")
@@ -105,7 +105,7 @@ async def retry_job(
     db: Any = Depends(get_db),
 ) -> dict[str, Any]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = BackgroundJobRepository(db)
     if not await repo.requeue(job_id, current_user.org_id):
         raise HTTPException(status_code=404, detail="Only dead/failed jobs can be retried.")
@@ -130,7 +130,7 @@ async def retry_failed_llm_jobs(
     repeat the call for larger backlogs.
     """
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = BackgroundJobRepository(db)
     dead = await repo.list_by_org(current_user.org_id, status="dead", limit=200)
     retried = 0
@@ -159,6 +159,6 @@ async def get_capacity(current_user: CurrentUser = Depends(require_permission("a
     if current_user.role != 'super_admin':
         raise HTTPException(403, 'Only Super Admin can view deployment capacity.')
     if db is None:
-        raise HTTPException(503, 'Database unavailable')
+        raise HTTPException(503, 'We are having trouble reaching the database. Please try again in a moment.')
     return {'enabled': settings.free_tier_guard_enabled or settings.resource_guard_enabled,
         'capacity': await db['deployment_health'].find_one({'_id': 'local-capacity'}, {'_id': 0})}

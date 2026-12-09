@@ -4,7 +4,7 @@ import {Input} from '@/components/ui/input';
 import {Person,Profile,candidateRequest,CandidateManagementError} from '../../lib/candidateManagementApi';
 
 const fields=[['name','Candidate name',100],['email','Email ID',254],['phone','Phone number',35],['currentLocation','Current location',100],
-  ['preferredLocations','Preferred locations (one per line)',5050],['experienceYears','Total experience (years)',6],['currentCompany','Current company',150],
+  ['preferredLocations','Preferred locations (one on each line)',5050],['experienceYears','Total experience (years)',6],['currentCompany','Current company',150],
   ['currentDesignation','Current designation',100],['department','Department',100],['role','Role',100],['industry','Industry',100],['skills','Key skills (comma separated)',2600],['headline','Resume headline',250]] as const;
 
 export function CandidateProfileForm({person,initial,onCancel,onSaved}:{person:Person;initial:Profile;onCancel:()=>void;onSaved:()=>void}){

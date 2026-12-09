@@ -30,7 +30,7 @@ it('searches names and emails across pages, resets selections and retains the fi
  expect(screen.getByRole('button',{name:'Confirm / shortlist selected (0)'})).toBeDisabled();
  const filtered='/applications?jobId=job-a&skip=0&limit=50&invitationCandidates=true&includeInvitedCandidates=false&sortBy=name&descending=false&search=alex%2Btest%40example.test';
  await waitFor(()=>expect(recruitmentRequest).toHaveBeenCalledWith(filtered,undefined,'GET',expect.any(AbortSignal)));
- expect(await screen.findByText('No candidates match this name or email.')).toBeVisible();
+ expect(await screen.findByText('No candidates match your search.')).toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:'Refresh results'}));
  await waitFor(()=>expect(vi.mocked(recruitmentRequest).mock.calls.filter(([path])=>path===filtered).length).toBeGreaterThan(1));
  fireEvent.click(screen.getByRole('button',{name:'Clear search'}));
@@ -65,7 +65,7 @@ it('keeps resume and scheduling stages under the job and supports exit',async()=
  fireEvent.click(screen.getByRole('button',{name:'3. Assessments'}));expect(await screen.findByText('Assessment scope: job-a')).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'5. Interview scheduling'}));expect(await screen.findByText('Schedule scope: job-a')).toBeInTheDocument();
  expect(fetchJobDetail).toHaveBeenCalledOnce();
- fireEvent.click(screen.getByRole('button',{name:'Exit to jobs'}));expect(exit).toHaveBeenCalledOnce();
+ fireEvent.click(screen.getByRole('button',{name:'Back to jobs'}));expect(exit).toHaveBeenCalledOnce();
 });
 it('shows scores, selects explicit candidates and queues invitations after confirmation',async()=>{
  vi.mocked(sendAssessments).mockResolvedValue({accepted:1,total:1,items:[{applicationId:'app-a',result:'accepted'}]} as any);
@@ -76,7 +76,7 @@ it('shows scores, selects explicit candidates and queues invitations after confi
  expect(screen.getByRole('button',{name:'Confirm action'})).toBeDisabled();
  fireEvent.change(screen.getByLabelText('Invitation template'),{target:{value:'tpl-invite'}});
  fireEvent.click(screen.getByRole('button',{name:'Confirm action'}));await waitFor(()=>expect(sendAssessments).toHaveBeenCalledWith(['app-b'],false,expect.objectContaining({id:'tpl-invite'})));
- fireEvent.click(screen.getByRole('button',{name:'WhatsApp · paid add-on'}));expect(await screen.findByText('WhatsApp invitations cost extra')).toBeInTheDocument();expect(screen.getByRole('button',{name:'Manager enablement unavailable until pricing is configured'})).toBeDisabled();
+ fireEvent.click(screen.getByRole('button',{name:'WhatsApp (paid add-on)'}));expect(await screen.findByText('WhatsApp invitations cost extra')).toBeInTheDocument();expect(screen.getByRole('button',{name:'A manager can turn this on after the price per message is set up'})).toBeDisabled();
 });
 
 it('opens the complete applications directory inside the job and returns to details',async()=>{
@@ -92,7 +92,7 @@ it('generates links separately without requesting email delivery',async()=>{
  await screen.findByRole('heading',{name:'Engineer'});
  fireEvent.click(screen.getByRole('button',{name:'3. Assessments'}));fireEvent.click(await screen.findByRole('button',{name:'View table'}));await screen.findByText('Zoe');
  fireEvent.click(screen.getByRole('checkbox',{name:'Select Amy'}));fireEvent.click(screen.getByRole('button',{name:'Generate links'}));
- expect(await screen.findByText('Generate assessment links without sending?')).toBeVisible();
+ expect(await screen.findByText('Create assessment links without sending them?')).toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:'Confirm action'}));await waitFor(()=>expect(sendAssessments).toHaveBeenCalledWith(['app-b'],true));
 });
 
@@ -135,7 +135,7 @@ it('replaces the previous selection with only scored candidates inside the new r
  const select=screen.getByRole('button',{name:'Select all in range'});
  fireEvent.click(select);
  await screen.findByRole('button',{name:'Confirm / shortlist selected (3)'});
- fireEvent.keyDown(screen.getByRole('slider',{name:'Minimum ATS score range'}),{key:'ArrowRight'});
+ fireEvent.keyDown(screen.getByRole('slider',{name:'Minimum Match score range'}),{key:'ArrowRight'});
  await waitFor(()=>expect(select).toBeEnabled());
  fireEvent.click(select);
  await screen.findByRole('button',{name:'Confirm / shortlist selected (2)'});

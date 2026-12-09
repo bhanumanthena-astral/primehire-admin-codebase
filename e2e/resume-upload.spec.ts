@@ -78,7 +78,7 @@ test('resume drop zone supports selection, review, retry and processing on deskt
   await expect(submit).toBeEnabled();
   await submit.click();
   await expect(page.getByLabel('Selected resumes')).toHaveCount(0);
-  const progress = page.getByRole('progressbar', {name: 'Resume processing progress'});
+  const progress = page.getByRole('progressbar', {name: 'Resume progress'});
   await expect(progress).toHaveAttribute('aria-valuenow', '2');
   await expect(progress).toHaveAttribute('aria-valuemax', '2');
   expect(attempts).toBe(2);

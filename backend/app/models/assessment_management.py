@@ -56,10 +56,10 @@ class AssessmentManagementRepository:
         try:
             # Legacy org/job index also protects IDs originating outside this module.
             if await self.collection.find_one({'orgId': self.user.org_id, 'jobId': config.jobId}):
-                raise HTTPException(409, 'Assessment ID already exists; open it instead of creating a duplicate')
+                raise HTTPException(409, 'An assessment with this reference already exists. Please open it instead.')
             await self.collection.insert_one(row)
         except DuplicateKeyError:
-            raise HTTPException(409, 'Assessment ID already exists; open it instead of creating a duplicate') from None
+            raise HTTPException(409, 'An assessment with this reference already exists. Please open it instead.') from None
         return row
 
     async def update(self, key, revision, changes, phase='draft'):

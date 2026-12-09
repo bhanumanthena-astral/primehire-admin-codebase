@@ -130,7 +130,7 @@ export async function recruitmentRequest<T>(
         },
   );
   if (!response.ok) {
-    let detail = `Request failed (${response.status}). Please retry.`;
+    let detail = `Something went wrong (error ${response.status}). Please try again.`;
     try {
       const data = await response.json();
       if (typeof data.detail === "string") detail = data.detail;
@@ -148,7 +148,7 @@ export async function recruitmentRequest<T>(
 export async function recruitmentDownload(path: string, name: string) {
   const response = await authFetch(base + path);
   if (!response.ok)
-    throw new Error("Download unavailable. Check access and try again.");
+    throw new Error("The download is not available. Please check your access and try again.");
   const url = URL.createObjectURL(await response.blob());
   const a = document.createElement("a");
   a.href = url;
@@ -157,6 +157,15 @@ export async function recruitmentDownload(path: string, name: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export async function recruitmentBlob(path: string): Promise<Blob> {
+  const response = await authFetch(base + path);
+  if (!response.ok) {
+    let detail = "The resume is not available. Please check your access and try again.";
+    try { const data = await response.json(); if (typeof data.detail === "string") detail = data.detail; } catch { /* status only */ }
+    throw new Error(detail);
+  }
+  return response.blob();
 }
 export const stageLabel = (value: string) =>
   value

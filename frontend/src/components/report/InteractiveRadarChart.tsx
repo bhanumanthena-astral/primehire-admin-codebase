@@ -72,7 +72,7 @@ export default function InteractiveRadarChart({
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <p className="text-sm font-semibold text-foreground">{title}</p>
         <div className="flex flex-col items-center py-8 text-center">
-          <p className="text-sm font-semibold text-muted-foreground">Evaluation data unavailable</p>
+          <p className="text-sm font-semibold text-muted-foreground">Score data not available</p>
           <p className="mt-1 max-w-xs text-xs text-muted-foreground">{emptyLabel}</p>
           {emptyAction && <div className="mt-4">{emptyAction}</div>}
         </div>

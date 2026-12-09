@@ -21,6 +21,15 @@ def test_assign_replace_and_clear_developer(client):
         assert detail.status_code == 200, detail.text
     previous = client.portal.call(database.recruit_profiles.find_one, {"userId": developers[0]})
     assert job["jobId"] not in previous["reviewJobIds"]
+    # Job visibility follows the assignment: the replaced developer loses access,
+    # and the current developer's list holds only jobs assigned to them.
+    other = post_job(client, admin, admin, "DEVELOPER-OTHER")
+    replaced = auth_headers(role="technical_interviewer", user_id=developers[0])
+    current = auth_headers(role="technical_interviewer", user_id=developers[1])
+    assert client.get(f"/api/jobs/{job['jobId']}", headers=replaced).status_code == 404
+    assert client.get(f"/api/jobs/{other['jobId']}", headers=current).status_code == 404
+    assert [row["jobId"] for row in client.get("/api/jobs", headers=current).json()] == [job["jobId"]]
+    assert client.get("/api/jobs", headers=replaced).json() == []
     response = client.put(path, headers=admin, json={"userId": None})
     assert response.status_code == 200, response.text
     assert response.json()["assignedDeveloperUserId"] is None

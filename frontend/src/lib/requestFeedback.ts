@@ -3,13 +3,13 @@ import {toast} from '@/components/ui/toast';
 type Transport = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 export function requestFailure(status: number) {
-  if (status === 401) return 'Please sign in again and retry.';
-  if (status === 403) return 'Your account does not have permission for this action.';
-  if (status === 404) return 'This item is no longer available. Refresh the page and try again.';
-  if (status === 409) return 'The record has changed. Refresh and try again.';
-  if (status === 422) return 'Check the form and try again.';
-  if (status === 429) return 'Too many requests. Please try again shortly.';
-  return 'The request could not be completed. Please try again.';
+  if (status === 401) return 'Please sign in again and try once more.';
+  if (status === 403) return 'You do not have permission to do this.';
+  if (status === 404) return 'This item is no longer available. Please refresh the page and try again.';
+  if (status === 409) return 'Someone else changed this just now. Please refresh the page and try again.';
+  if (status === 422) return 'Please check what you entered and try again.';
+  if (status === 429) return 'You are doing that too quickly. Please wait a moment and try again.';
+  return 'Something went wrong. Please try again.';
 }
 
 export async function apiErrorMessage(response: Response) {
@@ -40,17 +40,17 @@ export function withRequestFeedback(send: Transport): Transport {
       throw error;
     }
     if (!response.ok) {
-      toast.error(assignment ? 'Could not save developer assignment' : 'Request unsuccessful', {
+      toast.error(assignment ? 'We could not save the assignment' : 'Request unsuccessful', {
         description: response.status >= 500 ? requestFailure(response.status) : await apiErrorMessage(response.clone()), id: assignment ? 'developer-assignment' : 'request-error',
       });
     } else if (assignment) {
-      toast.success('Developer assignment saved', {id:'developer-assignment'});
+      toast.success('Assignment saved', {id:'developer-assignment'});
     } else if (path.endsWith('/shortlist-bulk')) {
       const result = await response.clone().json().catch(() => null);
-      if (result?.failed?.length) toast.warning('Shortlist needs attention', {description: result.shortlistedIds.length+' shortlisted. '+result.failed.length+' could not be shortlisted.'});
-      else if (result?.shortlistedIds?.length) toast.success('Candidates shortlisted for interview scheduling');
+      if (result?.failed?.length) toast.warning('Some candidates could not be shortlisted', {description: result.shortlistedIds.length+' shortlisted. '+result.failed.length+' could not be shortlisted.'});
+      else if (result?.shortlistedIds?.length) toast.success('Candidates shortlisted');
     } else if (method !== 'GET' && method !== 'HEAD') {
-      toast.success(response.status === 202 ? 'Request accepted' : 'Request completed', {id:'request-completed'});
+      toast.success(response.status === 202 ? 'Received. We are working on it.' : 'Done', {id:'request-completed'});
     }
     return response;
   };

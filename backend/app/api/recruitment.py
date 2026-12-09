@@ -138,10 +138,10 @@ async def _shortlist_application(db, user, key):
         if application['jobId'] not in await review_jobs(db, user):
             raise HTTPException(403, 'Only the assigned developer can shortlist this candidate')
         if 'assessment' not in await fields_for(db, user):
-            raise HTTPException(403, 'Assessment evidence access has been removed')
+            raise HTTPException(403, 'You no longer have access to this assessment report.')
         stage = application['currentStage']
         if stage not in {'PARSED', 'ASSESSMENT_COMPLETED'} or application.get('developerShortlist'):
-            raise HTTPException(409, 'Select a parsed candidate or a candidate with a completed assessment awaiting review')
+            raise HTTPException(409, 'Please choose a candidate whose resume has been read, or one who has completed their assessment and is waiting for review.')
         decision = {'userId': user.user_id, 'at': now()}
         result = await db.applications.update_one(
             {'orgId': user.org_id, 'applicationId': key, 'currentStage': stage},
@@ -749,14 +749,25 @@ async def invitation(
         )
         if not person.get("email") or person["email"].endswith("@placeholder.local"):
             raise HTTPException(422, "A verified candidate email is required")
+        changes = {"candidateEmailRequested": True}
+        if not row.get("candidateEmailQueued"):
+            if payload.emailTemplate:
+                changes["candidateEmailTemplate"] = payload.emailTemplate
+            if payload.candidateInviteTemplateId:
+                from ..services.hiring_workflow import preferences
+                chosen = next((t for t in (await preferences(db, user.org_id))["templates"]
+                               if t["id"] == payload.candidateInviteTemplateId
+                               and t["category"] == "interview_candidate"), None)
+                if chosen is None:
+                    raise HTTPException(422, "Select a matching email template")
+                changes.update(candidateInviteTemplateId=chosen["id"], candidateInviteTemplate=chosen)
         await repo.db["recruit_interviews"].update_one(
             {
                 "orgId": user.org_id,
                 "interviewId": key,
                 "revision": payload.expectedRevision,
             },
-            {"$set": {"candidateEmailRequested": True, **({"candidateEmailTemplate": payload.emailTemplate}
-                if payload.emailTemplate and not row.get("candidateEmailQueued") else {})}},
+            {"$set": changes},
         )
         await service.audit(
             db, user, "candidate_invitation_requested", key, {"reason": payload.reason}
@@ -901,11 +912,26 @@ async def resume(
     require_original_resume(user)
     row = await RecruitmentRepository(db, user.org_id).interview(key)
     await interview_allowed(db, user, row)
+    return await _serve_resume(db, user, row["applicantId"], key)
+
+
+@router.get("/applications/{key}/resume")
+async def application_resume(
+    key: str, user=Depends(require_permission("recruitment.view")), db=Depends(database)
+):
+    """Original resume for an application the caller is assigned to (job reviewers)."""
+    require_original_resume(user)
+    enabled(db)
+    app = await app_allowed(db, user, key)
+    return await _serve_resume(db, user, app["applicantId"], key)
+
+
+async def _serve_resume(db, user, applicant_id, audit_key):
     if "resume" not in await fields_for(db, user):
         raise HTTPException(403, "Resume access is not enabled")
     person = (
         await db["applicants"].find_one(
-            {"orgId": user.org_id, "applicantId": row["applicantId"]}
+            {"orgId": user.org_id, "applicantId": applicant_id}
         )
         or {}
     )
@@ -941,7 +967,7 @@ async def resume(
         raise HTTPException(404, "Resume is unavailable") from None
     if not path.is_file():
         raise HTTPException(404, "Resume file is unavailable")
-    await service.audit(db, user, "resume_download", key)
+    await service.audit(db, user, "resume_download", audit_key)
     return FileResponse(
         path,
         filename="candidate-resume" + path.suffix,
@@ -1067,24 +1093,24 @@ async def questions(
     async with lease(db, user.org_id, [f"interview:{key}", f"questions:{key}"]):
         row = await RecruitmentRepository(db, user.org_id).interview(key)
         if row["revision"] != payload.expectedRevision:
-            raise HTTPException(409, "Interview changed; refresh first")
+            raise HTTPException(409, "This interview was changed by someone else. Please refresh the page.")
         existing = await db["recruit_questions"].find_one(
             {"orgId": user.org_id, "interviewId": key}
         )
         if existing:
             from ..security.recruitment import questions_allowed
             if not questions_allowed(existing, await fields_for(db, user)):
-                raise HTTPException(403, "Access to the original question context has been revoked")
+                raise HTTPException(403, "You no longer have access to this question.")
             if not payload.regenerate:
                 return clean(existing)
             if existing["revision"] != payload.expectedQuestionRevision:
-                raise HTTPException(409, "Question set changed; refresh first")
+                raise HTTPException(409, "The questions were changed by someone else. Please refresh the page and try again.")
             if existing["revision"] != existing.get("generatedRevision", 1) or any(
                 q.get("asked") or q.get("answer") for q in existing["questions"]
             ):
                 raise HTTPException(409, "Saved questions and answers are preserved. Edit questions individually instead.")
         elif payload.regenerate:
-            raise HTTPException(409, "Question set changed; refresh first")
+            raise HTTPException(409, "The questions were changed by someone else. Please refresh the page and try again.")
         from ..services.recruitment_questions import generate
 
         result = await generate(
@@ -1115,10 +1141,10 @@ async def answer(
             }
         )
         if not row:
-            raise HTTPException(409, "Question set changed; refresh first")
+            raise HTTPException(409, "The questions were changed by someone else. Please refresh the page and try again.")
         from ..security.recruitment import questions_allowed
         if not questions_allowed(row, await fields_for(db, user)):
-            raise HTTPException(403, "Access to the original question context has been revoked")
+            raise HTTPException(403, "You no longer have access to this question.")
         question = next(
             (q for q in row["questions"] if q["questionId"] == payload.questionId), None
         )

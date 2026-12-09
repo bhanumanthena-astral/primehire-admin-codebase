@@ -7,7 +7,10 @@ from fastapi import HTTPException
 from ..models.recruitment import now, lease
 from ..models.hiring import AuditLogRepository
 
-CATEGORIES = {"rejection", "candidate_reminder", "company_reminder", "report_share"}
+CATEGORIES = {
+    "rejection", "candidate_reminder", "company_reminder", "report_share",
+    "interview_candidate", "interview_company",
+}
 DEFAULT_TRAITS = {
     "technical": [
         ("technicalDepth", "Technical knowledge"),
@@ -274,8 +277,63 @@ async def save_traits(db, user, job, round, payload, reviewer_id=None):
         return record
 
 
+TEMPLATE_TESTS_PER_HOUR = 10
+
+
+async def queue_template_test(db, user, payload):
+    """Queue one rendered sample of a template to the requesting administrator only."""
+    from datetime import timedelta
+    import json
+    from . import interview_templates
+    from .recruitment_worker import RecruitmentOutbox, encrypt_recruitment_body
+
+    account = await db.users.find_one(
+        {"orgId": user.org_id, "userId": user.user_id, "isActive": True}, {"email": 1, "name": 1}
+    ) or {}
+    email = (account.get("email") or "").strip()
+    if "@" not in email or email.endswith("@placeholder.local"):
+        raise HTTPException(422, "Your account needs a valid email address to receive a test.")
+    recent = await db.recruit_email_outbox.count_documents({
+        "orgId": user.org_id, "kind": "workflow_template_test",
+        "entityKey": user.user_id, "createdAt": {"$gte": now() - timedelta(hours=1)},
+    })
+    if recent >= TEMPLATE_TESTS_PER_HOUR:
+        raise HTTPException(429, "You have sent several test emails recently. Try again in an hour.")
+    company = await db.organizations.find_one({"orgId": user.org_id}, {"name": 1}) or {}
+    values = interview_templates.preview_variables(
+        {"company_name": company.get("name", ""), "company": company.get("name", "")}
+    )
+    subject, html = interview_templates.render(payload.template.model_dump(), values)
+    body = json.dumps({"to": email, "html": html, "workflow": {"actorUserId": user.user_id}})
+    message = await RecruitmentOutbox(db).enqueue(
+        org_id=user.org_id,
+        kind="workflow_template_test",
+        entity_type="template_test",
+        entity_key=user.user_id,
+        to_email=email,
+        to_name=account.get("name", ""),
+        subject="[Test] " + subject,
+        payload_encrypted=encrypt_recruitment_body(body),
+        dedupe_key=f"{user.org_id}:template_test:{user.user_id}:{payload.requestId}",
+    )
+    await AuditLogRepository(db).log(
+        org_id=user.org_id,
+        actor_user_id=user.user_id,
+        action="hiring.template_test_queued",
+        resource_type="organization",
+        resource_id=user.org_id,
+        details={"category": payload.template.category, "format": payload.template.format},
+    )
+    return {"queued": True, "messageId": message["messageId"], "to": message.get("toMasked", "")}
+
+
 async def delivery_allowed(db, message):
     org = message["orgId"]
+    if message["kind"] == "workflow_template_test":
+        actor = await db.users.find_one(
+            {"orgId": org, "userId": message.get("actorUserId"), "isActive": True}, {"role": 1}
+        )
+        return bool(actor and actor.get("role") in {"admin", "super_admin"})
     if message["kind"] == "workflow_rejection":
         app = await db.applications.find_one(
             {"orgId": org, "applicationId": message["entityKey"]}

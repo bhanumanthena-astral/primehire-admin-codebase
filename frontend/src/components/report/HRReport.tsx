@@ -80,9 +80,9 @@ export default function HRReport({
   return (
     <div className="space-y-6">
       {/* ── 1. Hiring Snapshot & Coverage ── */}
-      <Section id="overview" eyebrow="Hiring Snapshot" title="Evaluation Status & Coverage">
+      <Section id="overview" eyebrow="Hiring Snapshot" title="Evaluation status">
         <div className="space-y-4">
-          <EvaluationCoverage title="Response Coverage & Pipeline Status" coverage={coverage} />
+          <EvaluationCoverage title="How many questions were answered" coverage={coverage} />
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <InteractiveRadarChart
@@ -91,7 +91,7 @@ export default function HRReport({
               expectedCount={TECHNICAL_RADAR_AXES.length}
               centerValue={overall.overallScore}
               centerLabel="Overall"
-              emptyLabel="The candidate responses were recorded, but automated evaluation metrics are not currently available for this report."
+              emptyLabel="The candidate’s answers were recorded, but automatic scores are not available for this report."
               emptyAction={
                 <div className="flex flex-wrap justify-center gap-2">
                   {refreshBtn}
@@ -107,7 +107,7 @@ export default function HRReport({
                 </div>
               ) : (
                 <div className="rounded-2xl border border-dashed border-input bg-background p-5 text-center">
-                  <p className="text-sm font-semibold text-muted-foreground">Evaluation Metrics In Progress</p>
+                  <p className="text-sm font-semibold text-muted-foreground">Score types In Progress</p>
                   <p className="mx-auto mt-1 max-w-xs text-xs text-muted-foreground">
                     Candidate answers are recorded. PrimeHire evaluation engine will populate competency scores upon completion.
                   </p>
@@ -133,8 +133,8 @@ export default function HRReport({
       <Section
         id="competencies"
         eyebrow="Competency Profile"
-        title="Behavioral Dimensions & Competency Framework"
-        hint="As supplied by PrimeHire evaluation engine. Unavailable blocks are not scored — never inferred."
+        title="Behaviour and skills"
+        hint="Scores are provided by the PrimeHire evaluation. Anything that is unavailable is left unscored, never guessed."
       >
         <CompetencyGrid title="Competency Blocks" blocks={blocks} />
       </Section>
@@ -191,7 +191,7 @@ export default function HRReport({
         id="evidence"
         eyebrow="Interview Evidence"
         title="Transcripts & Recordings"
-        hint="Candidate verbal responses. Videos play in the response review above."
+        hint="The candidate’s spoken answers. Videos play in the review above."
       >
         <div className="space-y-3">
           {questions.map((q) =>
@@ -214,13 +214,13 @@ export default function HRReport({
 
       {/* ── 5. Proctoring Audit ── */}
       {violations && (
-        <Section id="proctoring" eyebrow="Session Integrity" title="Proctoring & Anti-Cheating Audit">
+        <Section id="proctoring" eyebrow="Session Integrity" title="Test integrity check">
           <ProctoringAudit violations={violations} />
         </Section>
       )}
 
       {/* ── 6. Recruiter Decision Support ── */}
-      <Section id="decision" eyebrow="Decision Support" title="Recruiter Decision Context & Follow-up Checklist">
+      <Section id="decision" eyebrow="Decision Support" title="Hiring decision notes and follow-up checklist">
         <RecruiterDecisionContext report={report} insights={insights} />
       </Section>
     </div>

@@ -42,8 +42,8 @@ async def report_review_jobs(db, user):
 
 
 async def scope(db,user):
-    if 'reports.view' not in user.permissions:raise HTTPException(403,'Report access is not permitted')
-    if 'assessment' not in await fields_for(db,user):raise HTTPException(403,'Assessment evidence access has been removed')
+    if 'reports.view' not in user.permissions:raise HTTPException(403,'You do not have permission to view this report.')
+    if 'assessment' not in await fields_for(db,user):raise HTTPException(403,'You no longer have access to this assessment report.')
     if user.role in {'super_admin','admin'}:return {'orgId':user.org_id}
     jobs=await bounded_ids(db.jobs.find(await job_scope(db,user),{'jobId':1}),'jobId')
     jobs += await report_review_jobs(db,user)
@@ -83,7 +83,7 @@ async def series_for(db,user,key):
     if not series:raise HTTPException(404,'Report not found or not accessible')
     app,job=await application_for(db,user,series['applicationId'])
     if series['candidateId']!=app['applicantId'] or series['jobId']!=app['jobId']:
-        raise HTTPException(404,'Report context no longer matches its application')
+        raise HTTPException(404,'This report no longer matches its application.')
     return series,app,job
 
 
@@ -167,7 +167,7 @@ async def capture(db,app,job,payload=None,*,report_available=False,submitted=Fal
 
 
 async def queue_sync(db,user,*,application_id=None,job_id=None):
-    if 'reports.refresh' not in user.permissions or user.impersonating:raise HTTPException(403,'Report refresh is not permitted')
+    if 'reports.refresh' not in user.permissions or user.impersonating:raise HTTPException(403,'You do not have permission to refresh reports.')
     query={'$and':[await scope(db,user),{'assessment.interviewId':{'$type':'string','$ne':''}},
         *([{'applicationId':application_id}] if application_id else []),*([{'jobId':job_id}] if job_id else [])]}
     rows=await db.applications.find(query).sort('assessment.reportSyncedAt',1).limit(51).to_list(51)
@@ -333,7 +333,7 @@ async def summary_for(db,user,key):
     if not summary:raise HTTPException(404,'Previous round summary not found')
     series,app,_=await series_for(db,user,summary['sourceReportId'])
     if summary['applicationId']!=app['applicationId'] or summary['candidateId']!=app['applicantId'] or summary['jobId']!=app['jobId']:
-        raise HTTPException(404,'Summary context does not match its source report')
+        raise HTTPException(404,'This summary does not match its report.')
     await audit(db,user,'summary_viewed',summary['sourceReportId'],{'summaryId':key,'version':summary['sourceReportVersion']})
     series=await db.report_catalog.find_one({'orgId':user.org_id,'reportId':summary['sourceReportId']})
     version=await db.report_versions.find_one({'orgId':user.org_id,'reportId':summary['sourceReportId'],'version':summary['sourceReportVersion']},{'controlStatus':1}) or {}
@@ -368,11 +368,11 @@ async def interview_snapshot(db,user,key,*,refresh=False):
         raise HTTPException(403,'Previous round summary access has been removed')
     reference=interview.get('reportSummarySnapshot') or {'status':'Unavailable','reason':'No source report snapshot was captured for this interview.'}
     if refresh:
-        if user.impersonating:raise HTTPException(403,'View-as sessions are read-only')
+        if user.impersonating:raise HTTPException(403,'You are viewing as another person, so you can only look. Stop viewing as them to make changes.')
         async with lease(db,user.org_id,['interview:'+key]):
             fresh=await db.recruit_interviews.find_one({'orgId':user.org_id,'interviewId':key})
             if fresh.get('status')!='scheduled' or await db.recruit_reviews.find_one({'orgId':user.org_id,'interviewId':key}):
-                raise HTTPException(409,'Submitted interview history cannot be rewritten')
+                raise HTTPException(409,'A submitted interview cannot be changed.')
             reference=await pin_snapshot(db,app)
             await db.recruit_interviews.update_one({'orgId':user.org_id,'interviewId':key},{'$set':{'reportSummarySnapshot':reference}})
             await audit(db,user,'interview_snapshot_refreshed',key,reference)
@@ -381,7 +381,7 @@ async def interview_snapshot(db,user,key,*,refresh=False):
 
 
 async def control_version(db,user,key,version,action,reason):
-    if 'reports.manage_versions' not in user.permissions or user.impersonating:raise HTTPException(403,'Report version management is not permitted')
+    if 'reports.manage_versions' not in user.permissions or user.impersonating:raise HTTPException(403,'You do not have permission to manage report versions.')
     series,app,_=await series_for(db,user,key)
     async with lease(db,user.org_id,['report:'+key]):
         series=await db.report_catalog.find_one({'orgId':user.org_id,'reportId':key})

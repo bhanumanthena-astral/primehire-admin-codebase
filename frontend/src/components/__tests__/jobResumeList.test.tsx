@@ -26,11 +26,11 @@ it('offers a next-step action only for editable parsed resumes, without mutating
  vi.mocked(intakeGet).mockResolvedValue({items:[{...ready,itemId:'done',status:'completed'},ready,{...ready,itemId:'denied',canEdit:false}],total:3} as any);
  const next=vi.fn();const props={jobId:'job-a',reload:0,caps:{canUpload:true} as any,jobs:[],busy:false,onOpen:vi.fn(),onRetry:vi.fn(),onDelete:vi.fn(),onChanged:vi.fn(),onAssociated:vi.fn(),onContinueToAts:next};
  const view=render(<JobResumeList {...props}/>);
- await screen.findByRole('button',{name:'Review next upload batch'});
+ await screen.findByRole('button',{name:'Review next upload'});
  expect(screen.getByText(/1 resumes on this page need review/)).toBeVisible();
- fireEvent.click(screen.getByRole('button',{name:'Review next upload batch'}));
+ fireEvent.click(screen.getByRole('button',{name:'Review next upload'}));
  expect(next).toHaveBeenCalledWith(ready);
  view.unmount();render(<JobResumeList {...props} caps={{canUpload:false} as any}/>);
  await screen.findByText(/3 matching records/);
- expect(screen.queryByRole('button',{name:'Review next upload batch'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Review next upload'})).not.toBeInTheDocument();
 });

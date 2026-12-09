@@ -21,9 +21,9 @@ beforeEach(()=>{vi.resetAllMocks();vi.mocked(fetchJobsPage).mockResolvedValue({i
 it('expands evaluation and assignment tables without opening a profile modal',async()=>{
  const p=props();render(<ResumeReviewTable {...p}/>);
  fireEvent.click(screen.getByRole('button',{name:'Expand ATS details for Asha'}));
- expect(screen.getByRole('table',{name:'Local scoring breakdown'})).toHaveTextContent('Not assessed');
+ expect(screen.getByRole('table',{name:'How the score was worked out'})).toHaveTextContent('Not assessed');
  expect(screen.getAllByText('Python, SQL').length).toBeGreaterThan(0);
- expect(screen.getAllByText(/Reviewer attention required. Check/).length).toBeGreaterThan(0);
+ expect(screen.getAllByText(/Please review this carefully. Read/).length).toBeGreaterThan(0);
  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
  await waitFor(()=>expect(fetchJobsPage).toHaveBeenCalled());
  await chooseSelect(screen.getByRole('combobox',{name:'Assign reviewer'}),'r1');
@@ -35,23 +35,23 @@ it('expands evaluation and assignment tables without opening a profile modal',as
 it('sorts scores including zero and leaves unscored rows last',()=>{
  render(<ResumeReviewTable {...props()} items={[item,{...item,itemId:'i2',profile:{name:'Zero'},ats:{...item.ats,overall:0}},{...item,itemId:'i3',profile:{name:'Pending'},ats:null}]}/>);
  fireEvent.click(screen.getByRole('button',{name:'ATS Score'}));
- let rows=within(screen.getByRole('table',{name:'Resume and ATS review'})).getAllByRole('row');
+ let rows=within(screen.getByRole('table',{name:'Resume and score review'})).getAllByRole('row');
  expect(rows[1]).toHaveTextContent('Asha');expect(rows[2]).toHaveTextContent('Zero');expect(rows[3]).toHaveTextContent('Pending');
  fireEvent.click(screen.getByRole('button',{name:'ATS Score'}));
- rows=within(screen.getByRole('table',{name:'Resume and ATS review'})).getAllByRole('row');
+ rows=within(screen.getByRole('table',{name:'Resume and score review'})).getAllByRole('row');
  expect(rows[1]).toHaveTextContent('Zero');expect(rows[3]).toHaveTextContent('Pending');
 });
 it('keeps management controls hidden for read-only access',()=>{
  render(<ResumeReviewTable {...props()} caps={{...caps,canUpload:false,canAssign:false,canAdmin:false}}/>);
  fireEvent.click(screen.getByRole('button',{name:'Expand ATS details for Asha'}));
  expect(screen.queryByRole('button',{name:'Assign reviewer'})).not.toBeInTheDocument();
- expect(screen.queryByRole('button',{name:'Recalculate ATS'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Recalculate score'})).not.toBeInTheDocument();
  expect(screen.queryByRole('button',{name:'Delete resume'})).not.toBeInTheDocument();
 });
 
 it('shows every ATS dimension, evidence and evaluation note in the main row before expansion',()=>{
  render(<ResumeReviewTable {...props()} items={[{...item,profile:{name:'Asha',currentDesignation:'Backend Engineer',education:['B.Tech'],ugUniversity:'Example University'}}]}/>);
- const table=screen.getByRole('table',{name:'Resume and ATS review'});
+ const table=screen.getByRole('table',{name:'Resume and score review'});
  for(const label of ['Skill Score','Experience','Education','Keyword Match','Role','Matched skills','Missing skills','Evaluation notes'])expect(within(table).getByRole('columnheader',{name:label})).toBeVisible();
  expect(within(table).getByText('Python, SQL')).toBeVisible();
  expect(within(table).getByText('AWS')).toBeVisible();
@@ -60,13 +60,13 @@ it('shows every ATS dimension, evidence and evaluation note in the main row befo
  expect(within(table).getByText('Not assessed')).toBeVisible();
  expect(within(table).getByText('Local score retained.')).toBeVisible();
  expect(within(table).getByText('Experience is unavailable')).toBeVisible();
- expect(screen.queryByRole('table',{name:'Local scoring breakdown'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('table',{name:'How the score was worked out'})).not.toBeInTheDocument();
 });
 
 it('links only editable unreviewed rows to ATS batch review',()=>{
  const next=vi.fn();const ready={...item,status:'review_required'};
  render(<ResumeReviewTable {...props()} items={[ready,{...item,itemId:'done'},{...ready,itemId:'no-access',canEdit:false},{...ready,itemId:'queued',status:'queued'}]} onContinueToAts={next}/>);
- expect(screen.getAllByRole('button',{name:'Continue to ATS review'})).toHaveLength(1);
- fireEvent.click(screen.getByRole('button',{name:'Continue to ATS review'}));
+ expect(screen.getAllByRole('button',{name:'Continue to score review'})).toHaveLength(1);
+ fireEvent.click(screen.getByRole('button',{name:'Continue to score review'}));
  expect(next).toHaveBeenCalledWith(ready);
 });

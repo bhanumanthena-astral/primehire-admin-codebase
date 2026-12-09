@@ -43,7 +43,7 @@ function PortfolioStats({data}: {data: LeadershipData}) {
     {label: 'Assessments completed', value: m.assessmentsCompleted, context: formatNumber.format(m.linksSent) + ' links sent · all time', icon: CheckCheck},
     {label: 'In interview rounds', value: m.technical + m.managerial + m.hr, context: m.technical + ' technical · ' + m.managerial + ' managerial · ' + m.hr + ' HR', icon: UsersRound},
   ];
-  return <section className="ld-stats" aria-label="Hiring metrics">
+  return <section className="ld-stats" aria-label="Hiring numbers">
     {entries.map(({label, value, context, icon: Icon}) => <article key={label}>
       <div className="ld-stat-label"><Icon size={17}/><h2>{label}</h2></div>
       <strong>{formatNumber.format(value)}</strong>
@@ -108,12 +108,12 @@ function Pipeline({data, onRole}: {data: LeadershipData; onRole: (id: string) =>
   const current = stages.find(row => row.key === selected);
   const roleRows = current ? data.roles.filter(role => role.stages[current.key] > 0).sort((a, b) => b.stages[current.key] - a.stages[current.key]) : [];
   return <section className="ld-panel">
-    <div className="ld-panel-head"><div><h2>Current pipeline</h2><p>Applications by current stage</p></div><GitBranch size={18}/></div>
+    <div className="ld-panel-head"><div><h2>Current hiring progress</h2><p>Applications at each step</p></div><GitBranch size={18}/></div>
     <div className="ld-pipeline">
       <div className="ld-ring" aria-hidden="true" style={total ? {background: 'conic-gradient(' + slices.map(slice => slice.gradient).join(',') + ')'} : undefined}>
         <div><strong>{formatNumber.format(current?.count ?? total)}</strong><span>{current?.label || 'Applications'}</span></div>
       </div>
-      <div className="ld-stage-list" aria-label="Current stage counts">
+      <div className="ld-stage-list" aria-label="Applications at each step">
         {slices.map(({row, color}) => <button key={row.key} onClick={() => setSelected(selected === row.key ? '' : row.key)} aria-pressed={selected === row.key} aria-label={row.label + ': ' + row.count + ' applications'}>
           <i style={{background: color}}/><span>{row.label}</span><b>{row.count}</b>
         </button>)}
@@ -186,7 +186,7 @@ function TimingView({data, selected, onSelect}: {data: LeadershipData; selected:
           <meter min={0} max={Math.max(1, ...metric.buckets)} value={count}/><b>{count}</b></div>)}</div>}
       </div>}
     </section>
-    <section className="ld-panel"><div className="ld-panel-head"><div><h2>Age in current stage</h2><p>Time since the most recent recorded transition</p></div></div>
+    <section className="ld-panel"><div className="ld-panel-head"><div><h2>Time at current step</h2><p>Time since the most recent recorded transition</p></div></div>
       <Table><TableHeader><TableRow>{['Stage', 'Under 24h', '1–3 days', '3 days or more', 'Unknown'].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
       <TableBody>{data.aging.map(row => <TableRow key={row.key}><TableCell>{row.label}</TableCell>{(['under24', 'days1to3', 'over72', 'unknown'] as const).map(key => <TableCell key={key}><span className={'ld-age ' + (row[key] && key === 'over72' ? 'ld-age-old' : '')}>{row[key]}</span></TableCell>)}</TableRow>)}</TableBody></Table>
     </section>
@@ -265,7 +265,7 @@ export function LeadershipDashboard() {
         </>}
         {view === 'roles' && <RoleTable roles={matching.roles} onRole={selectRole}/>}
         {view === 'timing' && <TimingView data={matching} selected={selectedTiming} onSelect={setSelectedTiming}/>}
-        <details className="ld-definitions"><summary>Metric definitions <ChevronDown size={14}/></summary><ul>{matching.quality.notes.map(note => <li key={note}>{note}</li>)}</ul></details>
+        <details className="ld-definitions"><summary>What these numbers mean <ChevronDown size={14}/></summary><ul>{matching.quality.notes.map(note => <li key={note}>{note}</li>)}</ul></details>
       </div>}
     </main>
     <LeadershipAssistant key={`${user?.userId}:${user?.orgId}:${days}:${jobId}`} days={days} jobId={jobId} settingsOpen={settingsOpen} onSettingsClose={()=>setSettingsOpen(false)}/>

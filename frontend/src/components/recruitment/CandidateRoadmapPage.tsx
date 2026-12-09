@@ -44,7 +44,7 @@ function CandidateRoadmapContent({ application, onClose, backLabel = "Back to ca
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <span className="rounded-full bg-muted px-3 py-1 text-sm">Application stage: {application.currentStage === "HR_ROUND" ? "HR stage" : stageLabel(application.currentStage)}</span>
         <div className="flex flex-wrap gap-2">
-        {onOpenReview && <Button data-interview-open={(application.activeInterview || application.latestInterview)?.interviewId} onClick={onOpenReview}><FileText className="size-4"/>View interview & review</Button>}
+        {onOpenReview && <Button data-interview-open={(application.activeInterview || application.latestInterview)?.interviewId} onClick={onOpenReview}><FileText className="size-4"/>View interview and review</Button>}
         <Button variant="outline" size="sm" disabled={!tracker && !error} onClick={() => setAttempt(n => n + 1)}>
           <RefreshCw className="mr-2 h-3.5 w-3.5" aria-hidden="true" />Refresh roadmap
         </Button>
@@ -70,19 +70,19 @@ function CandidateRoadmapContent({ application, onClose, backLabel = "Back to ca
       <h2 className="mb-4 text-lg font-bold">Recruitment history</h2>
         {error ? (
           <div role="alert" className="rounded-xl border border-destructive/30 p-4">
-            <p className="font-semibold">Could not load this candidate’s roadmap.</p>
+            <p className="font-semibold">We could not load this candidate’s journey. Please try again.</p>
             <p className="mt-1 break-words text-sm text-muted-foreground">{error}</p>
             <Button className="mt-3" variant="outline" onClick={() => setAttempt(n => n + 1)}>Retry</Button>
           </div>
         ) : !tracker ? (
-          <div role="status" aria-label="Loading candidate roadmap" className="space-y-3">
-            <span className="sr-only">Loading candidate roadmap…</span>
+          <div role="status" aria-label="Loading candidate journey" className="space-y-3">
+            <span className="sr-only">Loading candidate journey…</span>
             <Skeleton className="h-16" /><Skeleton className="h-16" /><Skeleton className="h-16" />
           </div>
         ) : tracker.timeline.length ? (
           <>
-            <p className="mb-3 text-xs text-muted-foreground">Recruitment history · All times in IST</p>
-            <ol aria-label="Candidate recruitment history" className="ml-2 border-l-2 border-primary/25 pl-5">
+            <p className="mb-3 text-xs text-muted-foreground">Hiring history · All times in IST</p>
+            <ol aria-label="Candidate hiring history" className="ml-2 border-l-2 border-primary/25 pl-5">
               {roadmapEvents(tracker.timeline).map((entry, i) => (
                 <li key={entry.historyId || i} className="relative py-3">
                   <span aria-hidden="true" className="absolute -left-[27px] top-5 h-3 w-3 rounded-full bg-primary" />
@@ -99,7 +99,7 @@ function CandidateRoadmapContent({ application, onClose, backLabel = "Back to ca
               ))}
             </ol>
           </>
-        ) : <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No stage history recorded yet for this candidate.</p>}
+        ) : <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Nothing has happened for this candidate yet.</p>}
       </section>
       </div>
     </section>

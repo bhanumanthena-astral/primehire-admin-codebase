@@ -11,7 +11,7 @@ export const HR_TERMS:Record<string,string>={
  'Unmapped profile':'Assessment Not Assigned',
  'Worker Error':'Processing Issue',
  'Duplicate suspected':'Potential Duplicate',
- 'Queued':'Waiting to process',
+ 'Queued':'Waiting',
  'Failed':'Processing Issue',
  'Processing is waiting for a resume worker. Uploads remain safely queued until a worker connects.':'Resume processing is temporarily unavailable. Uploaded files are safely saved and will continue automatically when processing resumes.',
 };

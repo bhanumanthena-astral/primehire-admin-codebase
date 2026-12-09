@@ -161,7 +161,7 @@ class JobCreate(BaseModel):
         if self.maxExperienceYears < self.minExperienceYears:
             raise ValueError("maxExperienceYears must be >= minExperienceYears")
         if self.openedAt is not None and (self.closesAt.tzinfo is None) == (self.openedAt.tzinfo is None) and self.closesAt <= self.openedAt:
-            raise ValueError("closesAt must be greater than openedAt")
+            raise ValueError("The closing date must be after the opening date.")
         from ..services.jd_validate import sanitize_jd_html
         self.jdHtml = sanitize_jd_html(self.jdHtml)
         plain = jd_text_of(self.jdHtml)

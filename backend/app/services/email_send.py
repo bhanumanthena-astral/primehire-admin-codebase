@@ -24,6 +24,7 @@ import httpx
 
 from ..config import settings
 from ..models.outbox import EmailOutboxRepository
+from ..models.user import InvitationRepository
 from .outbox_crypto import decrypt_body, encrypt_body, OutboxCryptoError
 from .company_settings import mail_configuration, company_sender_name, CompanyMailError
 
@@ -308,6 +309,19 @@ async def send_via_zepto(to_email: str, to_name: str, subject: str, html_body: s
     raise EmailSendError(f"Email provider unavailable ({last_error}).")
 
 
+async def queue_password_reset(db: Any, *, user: dict[str, Any], token_hash: str, link: str) -> None:
+    subject = "Reset your Elite HR password"
+    html = (
+        f'<p><a href="{escape(link, quote=True)}">Reset your Elite HR password</a></p>'
+        "<p>This link expires in 30 minutes. If you didn’t request a reset, you can ignore this email.</p>"
+    )
+    await EmailOutboxRepository(db).enqueue(
+        org_id=user["orgId"], kind="password_reset", entity_type="reset_token", entity_key=token_hash,
+        to_email=user["email"], to_name=user.get("name", ""), subject=subject,
+        payload_encrypted=encrypt_body(json.dumps({"to": user["email"], "html": html})),
+    )
+
+
 async def _sleep_backoff(attempt: int) -> None:
     import asyncio
 
@@ -332,6 +346,13 @@ async def process_email_job(db: Any, job: dict[str, Any]) -> dict[str, Any]:
     if int(msg.get("attempts", 0)) >= int(msg.get("maxAttempts", 5)):
         await repo.mark_failed(message_id, org_id, "Delivery attempt limit reached.", retryable=False)
         return {"failed": "Delivery attempt limit reached."}
+    is_password_reset = msg.get("kind") == "password_reset"
+    if is_password_reset and (settings.email_dry_run or not await InvitationRepository(db).get_valid(msg["entityKey"], "password_reset")):
+        await repo.coll.update_one(
+            {"messageId": message_id, "orgId": org_id},
+            {"$set": {"status": "cancelled", "payloadEncrypted": None, "wiped": True}},
+        )
+        return {"skipped": "Password reset delivery disabled or link invalid"}
     if not msg.get("payloadEncrypted"):
         await repo.mark_failed(message_id, org_id, "Body already wiped; cannot resend.", retryable=False)
         return {"failed": "body wiped"}
@@ -355,7 +376,8 @@ async def process_email_job(db: Any, job: dict[str, Any]) -> dict[str, Any]:
         return {"refused": "allowlist"}
 
     try:
-        configuration = await mail_configuration(db, org_id)
+        # Account recovery uses the platform sender instead of company-managed mail credentials.
+        configuration = None if is_password_reset else await mail_configuration(db, org_id)
         options = {"configuration": configuration} if configuration else {}
         upstream_id = await send_via_zepto(
             to_email, str(msg.get("toName", "")), str(msg.get("subject", "")),

@@ -66,7 +66,7 @@ export default function VideoReview({
 
       {/* REAL VIDEO PLAYER — uses the actual video_url from the JSON */}
       {q.videoUrl ? (
-        <VideoPlayer key={q.videoUrl} src={q.videoUrl} label={`Video response for question ${selectedIndex+1}`}/>
+        <VideoPlayer key={q.videoUrl} src={q.videoUrl} label={`Video answer for question ${selectedIndex+1}`}/>
       ) : (
         <div className="w-full aspect-video rounded-xl bg-muted flex items-center justify-center mb-4 text-sm text-muted-foreground">
           No video available for this question

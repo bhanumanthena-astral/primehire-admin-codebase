@@ -87,8 +87,8 @@ function docResult(reviewOverrides: Record<string, unknown> = {}, resultOverride
 async function uploadDoc(result: unknown) {
   const file = new File(['dummy'], 'pm.pdf', { type: 'application/pdf' });
   vi.mocked(parseJd).mockResolvedValue(result as never);
-  fireEvent.click(screen.getByRole('radio', { name: /JD Document/ }));
-  fireEvent.change(screen.getByLabelText('Upload JD file'), { target: { files: [file] } });
+  fireEvent.click(screen.getByRole('radio', { name: /Job description document/ }));
+  fireEvent.change(screen.getByLabelText('Upload job description file'), { target: { files: [file] } });
   await waitFor(() => expect(screen.getByText(/Local extraction complete/)).toBeInTheDocument());
   return file;
 }
@@ -101,13 +101,13 @@ describe('AI JD Review UI (Phase 4)', () => {
     vi.mocked(downloadJdTemplate).mockResolvedValue(new Blob(['x']));
   });
 
-  it('offers Template and JD Document paths with Template active by default', () => {
+  it('offers Template and Job description document paths with Template active by default', () => {
     render(<CreateJobForm onCreated={() => {}} onExit={() => {}} />);
-    expect(screen.getByRole('radio', { name: /JD Template/ })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('radio', { name: /JD Document/ })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('radio', { name: /Job description template/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: /Job description document/ })).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('sends mode=document for JD Document uploads and mode=template otherwise', async () => {
+  it('sends mode=document for Job description document uploads and mode=template otherwise', async () => {
     render(<CreateJobForm onCreated={() => {}} onExit={() => {}} />);
     await uploadDoc(docResult());
     expect(vi.mocked(parseJd).mock.calls[0]?.[1]).toBe('document');
@@ -120,8 +120,8 @@ describe('AI JD Review UI (Phase 4)', () => {
     const file = new File(['x'], 'jd.docx', {
       type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     });
-    fireEvent.click(screen.getByRole('radio', { name: /JD Template/ }));
-    fireEvent.change(screen.getByLabelText('Upload JD file'), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole('radio', { name: /Job description template/ }));
+    fireEvent.change(screen.getByLabelText('Upload job description file'), { target: { files: [file] } });
     await waitFor(() => expect(screen.getByText(/Review them below before saving/)).toBeInTheDocument());
     expect(vi.mocked(parseJd).mock.calls[0]?.[1]).toBe('template');
   });
@@ -209,7 +209,7 @@ describe('AI JD Review UI (Phase 4)', () => {
     const file = new File(['x'], 'jd.docx', {
       type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     });
-    fireEvent.change(screen.getByLabelText('Upload JD file'), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText('Upload job description file'), { target: { files: [file] } });
     await waitFor(() => expect(screen.getByText(/Review them below before saving/)).toBeInTheDocument());
     expect(screen.queryByText('Local extraction review')).not.toBeInTheDocument();
     expect(screen.queryAllByText('Document extracted')).toHaveLength(0);
@@ -219,8 +219,8 @@ describe('AI JD Review UI (Phase 4)', () => {
     render(<CreateJobForm onCreated={() => {}} onExit={() => {}} />);
     vi.mocked(parseJd).mockRejectedValue(new JdParseError('Could not extract text from the uploaded file.'));
     const file = new File(['x'], 'pm.pdf', { type: 'application/pdf' });
-    fireEvent.click(screen.getByRole('radio', { name: /JD Document/ }));
-    fireEvent.change(screen.getByLabelText('Upload JD file'), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole('radio', { name: /Job description document/ }));
+    fireEvent.change(screen.getByLabelText('Upload job description file'), { target: { files: [file] } });
     expect(await screen.findByText(/Could not extract text/)).toBeInTheDocument();
     expect(screen.getByText(/continue filling the form manually/)).toBeInTheDocument();
     expect(screen.queryByText('Local extraction review')).not.toBeInTheDocument();
@@ -240,7 +240,7 @@ describe('AI JD Review UI (Phase 4)', () => {
       values: { companyName: 'Other Corp', title: 'Other Role' },
       missingFields: ['closesAt'],
     }) as never);
-    fireEvent.change(screen.getByLabelText('Upload JD file'), { target: { files: [file2] } });
+    fireEvent.change(screen.getByLabelText('Upload job description file'), { target: { files: [file2] } });
     await waitFor(() => expect(
       (screen.getByLabelText('Company Name', { exact: true }) as HTMLInputElement).value,
     ).toBe('Other Corp'));
@@ -256,7 +256,7 @@ describe('AI JD Review UI (Phase 4)', () => {
     render(<CreateJobForm onCreated={onCreated} onExit={() => {}} />);
     await uploadDoc(docResult());
     // AI provides no jobKey: HR supplies identity, edits a value, saves.
-    fireEvent.change(screen.getByLabelText('Job Key', { exact: true }), { target: { value: 'PM-1' } });
+    fireEvent.change(screen.getByLabelText('Job reference', { exact: true }), { target: { value: 'PM-1' } });
     fireEvent.change(screen.getByLabelText('Maximum Experience', { exact: true }), { target: { value: '7' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create job' }));
     expect(await screen.findByText('A similar job already exists. Do you want to continue?')).toBeInTheDocument();
@@ -274,9 +274,9 @@ describe('AI JD Review UI (Phase 4)', () => {
     let resolveParse!: (v: unknown) => void;
     vi.mocked(parseJd).mockImplementation(() => new Promise((res) => { resolveParse = res as never; }));
     const file = new File(['x'], 'pm.pdf', { type: 'application/pdf' });
-    fireEvent.click(screen.getByRole('radio', { name: /JD Document/ }));
-    fireEvent.change(screen.getByLabelText('Upload JD file'), { target: { files: [file] } });
-    expect(await screen.findByLabelText('JD processing stages')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Job description document/ }));
+    fireEvent.change(screen.getByLabelText('Upload job description file'), { target: { files: [file] } });
+    expect(await screen.findByLabelText('Document processing steps')).toBeInTheDocument();
     expect(screen.getByText('Validating document')).toBeInTheDocument();
     expect(screen.queryByText(/%/)).not.toBeInTheDocument();
     resolveParse(docResult());
@@ -294,7 +294,7 @@ describe('AI JD Review UI (Phase 4)', () => {
   it('double-submit protection holds after AI prefill', async () => {
     render(<CreateJobForm onCreated={() => {}} onExit={() => {}} />);
     await uploadDoc(docResult());
-    fireEvent.change(screen.getByLabelText('Job Key', { exact: true }), { target: { value: 'PM-1' } });
+    fireEvent.change(screen.getByLabelText('Job reference', { exact: true }), { target: { value: 'PM-1' } });
     const btn = screen.getByRole('button', { name: 'Create job' });
     fireEvent.click(btn);
     fireEvent.click(btn);

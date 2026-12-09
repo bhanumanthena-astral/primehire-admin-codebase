@@ -62,5 +62,5 @@ it('retains the selected interviewer metadata when outside the current staff pag
 it('labels a manual interview clearly without reporting a pending Google sync',()=>{
   render(<InterviewCalendarStatus interview={{googleCalendarStatus:'not_connected',canManage:true,status:'scheduled'} as any} onChanged={vi.fn()}/>);
   expect(screen.getByRole('status')).toHaveTextContent('Interview scheduled without Google Calendar');
-  expect(screen.queryByRole('button',{name:'Retry calendar sync'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Try again'})).not.toBeInTheDocument();
 });

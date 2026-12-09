@@ -105,7 +105,7 @@ async def complete(request: Request, response: Response, db: Any = Depends(get_d
 @router.get('/api/google/calendar')
 async def status(user=Depends(require_permission('google.connect')), db: Any = Depends(get_db)):
     if db is None:
-        raise HTTPException(503, 'Database unavailable')
+        raise HTTPException(503, 'We are having trouble reaching the database. Please try again in a moment.')
     row = await db['google_connections'].find_one({'orgId': user.org_id, 'userId': user.user_id}) or {}
     return {'enabled': oauth.configured(), 'status': row.get('status', 'not_connected'),
             'calendar': 'primary', 'connected': row.get('status') == 'connected',
@@ -127,7 +127,7 @@ async def disconnect(user=Depends(require_permission('google.connect')), db: Any
     from ..models.recruitment import lease
     writable(user)
     if db is None:
-        raise HTTPException(503, 'Database unavailable')
+        raise HTTPException(503, 'We are having trouble reaching the database. Please try again in a moment.')
     async with lease(db, user.org_id, [f'google-token:{user.user_id}']):
         query = {'orgId': user.org_id, 'userId': user.user_id}
         row = await db['google_connections'].find_one(query)

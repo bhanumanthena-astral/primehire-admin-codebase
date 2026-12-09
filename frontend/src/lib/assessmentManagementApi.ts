@@ -27,7 +27,7 @@ export async function assessmentRequest<T>(path = '', body?: unknown, method = '
     let detail: any;
     try { detail = (await response.json()).detail; } catch { /* status-only fallback */ }
     const fields = Array.isArray(detail) ? detail.map(error => ({ field: error.loc?.filter((value: any) => !['body', 'config'].includes(value)).join('.'), reason: error.msg })) : [];
-    throw new AssessmentError(typeof detail === 'string' ? detail : fields.length ? 'Please correct the highlighted fields.' : `Request failed (${response.status}). Please retry.`, fields, response.status);
+    throw new AssessmentError(typeof detail === 'string' ? detail : fields.length ? 'Please fix the highlighted fields.' : `Something went wrong (error ${response.status}). Please try again.`, fields, response.status);
   }
   return response.json();
 }

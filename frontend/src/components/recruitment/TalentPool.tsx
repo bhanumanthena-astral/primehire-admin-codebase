@@ -238,7 +238,7 @@ export function TalentPool({
         currentStage: string;
       }>(`/talent/matches/${selected.matchId}/reuse`, { reason });
       setMessage(
-        `Candidate is associated with this job at ${stageLabel(result.currentStage)}. No email was sent.`,
+        `Candidate added to this job at ${stageLabel(result.currentStage)}. No email was sent.`,
       );
       setSelected(null);
       onReused();
@@ -272,7 +272,7 @@ export function TalentPool({
     }
   }
   return (
-    <section aria-label="Intelligent talent pool" className="space-y-5">
+    <section aria-label="Talent Pool" className="space-y-5">
       <div className="rounded-2xl border border-primary/25 bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -319,7 +319,7 @@ export function TalentPool({
               </span>
             </div>
             <progress
-              aria-label="Talent matching progress"
+              aria-label="Matching progress"
               className="mt-3 h-2 w-full accent-primary"
               value={run.cursor}
               max={Math.max(1, run.total)}
@@ -361,7 +361,7 @@ export function TalentPool({
           <label className="min-w-56 flex-1 text-sm">
             Saved comparisons
             <AppSelect
-              aria-label="Saved talent comparisons"
+              aria-label="Saved comparisons"
               value={run?.runId || ""}
               onValueChange={(id) => {
                 setRun(history.find((row) => row.runId === id) || null);
@@ -393,7 +393,7 @@ export function TalentPool({
           <label className="flex items-center gap-2 text-sm">
             Minimum match %
             <Input
-              aria-label="Minimum talent match"
+              aria-label="Lowest match score"
               type="number"
               min={0}
               max={100}
@@ -411,13 +411,13 @@ export function TalentPool({
           </Button>
         </div>
       )}
-      {loading && <p role="status">Loading saved talent comparisons…</p>}
+      {loading && <p role="status">Loading saved comparisons…</p>}
       {jobId && run && !matches.length && !loading && (
         <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           <Users className="mx-auto mb-3 h-6 w-6" />
           {running
-            ? "Matching continues on the server. Results appear here as each profile finishes."
-            : "No accessible candidates match this filter. Try a lower score or compare the talent pool again."}
+            ? "Matching is still running. Results appear here as each profile finishes."
+            : "No candidates match. Try a lower score, or run the comparison again."}
         </div>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -441,11 +441,11 @@ export function TalentPool({
             <p className="mt-3 text-xs font-semibold text-muted-foreground">
               {match.method === "llm"
                 ? "AI comparison"
-                : "Local comparison · " + stageLabel(match.providerStatus)}{" "}
+                : "Automatic comparison · " + stageLabel(match.providerStatus)}{" "}
               · Local score {match.localScore}/100
             </p>
             <p className="mt-3 text-sm">
-              {match.candidate.skills?.join(" · ") || "Skills require review"}
+              {match.candidate.skills?.join(" · ") || "Skills need checking"}
             </p>
             <p className="mt-2 text-xs text-muted-foreground">
               Previous assessment:{" "}
@@ -502,7 +502,7 @@ export function TalentPool({
       )}
       {selected && (
         <Modal
-          label="Talent candidate history"
+          label="Candidate history"
           onClose={() => setSelected(null)}
           dismissible={!busy}
           className="max-w-3xl p-5 sm:p-6"
@@ -519,11 +519,11 @@ export function TalentPool({
             <div className="mt-5 space-y-5">
               <p className="text-sm text-muted-foreground">
                 {evidence.candidate.summary ||
-                  "Review the historical evidence and reconfirm current availability."}
+                  "Look at the past record and check the candidate is still available."}
               </p>
               {evidence.rejection.reason && (
                 <div className="rounded-xl bg-muted p-4 text-sm">
-                  <strong>Previous rejection reason</strong>
+                  <strong>Earlier rejection reason</strong>
                   <p className="mt-2 whitespace-pre-wrap">
                     {evidence.rejection.reason}
                   </p>
@@ -573,7 +573,7 @@ export function TalentPool({
               <label className="block text-sm font-semibold">
                 Reason for considering this candidate
                 <Textarea
-                  aria-label="Talent reuse reason"
+                  aria-label="Reason for considering this candidate again"
                   className="mt-2"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}

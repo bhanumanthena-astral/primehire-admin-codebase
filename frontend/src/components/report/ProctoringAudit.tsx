@@ -2,9 +2,9 @@ import { motion } from 'motion/react';
 import { CheckCircle2, XCircle, ShieldCheck, ShieldAlert } from 'lucide-react';
 
 const ITEMS = [
-  { key: 'ideal_environment', camelKey: 'idealEnvironment', label: 'Ideal Environment', goodText: 'No issues detected' },
-  { key: 'multiple_faces_detected', camelKey: 'multipleFacesDetected', label: 'Multiple Faces', goodText: 'No additional faces detected' },
-  { key: 'tab_switching', camelKey: 'tabSwitching', label: 'Tab Switching', goodText: 'No suspicious activity' },
+  { key: 'ideal_environment', camelKey: 'idealEnvironment', label: 'Ideal conditions', goodText: 'No issues detected' },
+  { key: 'multiple_faces_detected', camelKey: 'multipleFacesDetected', label: 'More than one face', goodText: 'No additional faces detected' },
+  { key: 'tab_switching', camelKey: 'tabSwitching', label: 'Switched tabs or windows', goodText: 'No suspicious activity' },
 ];
 
 export default function ProctoringAudit({
@@ -27,7 +27,7 @@ export default function ProctoringAudit({
     >
       <div className="flex items-center gap-2 mb-4">
         <ShieldCheck size={18} className="text-success" />
-        <p className="text-sm font-semibold text-foreground">Proctoring & Integrity Audit</p>
+        <p className="text-sm font-semibold text-foreground">Test integrity check</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         {ITEMS.map((item) => {
@@ -40,7 +40,7 @@ export default function ProctoringAudit({
                 <span className="text-xs text-muted-foreground">{item.label}</span>
               </div>
               <p className="text-xl font-bold text-foreground">{val}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{flagged ? 'Flagged during session' : item.goodText}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{flagged ? 'Flagged during the test' : item.goodText}</p>
             </div>
           );
         })}
@@ -49,7 +49,7 @@ export default function ProctoringAudit({
           <p className={`text-sm font-semibold ${isSecure ? 'text-success' : 'text-destructive'}`}>
             {isSecure ? 'Secure Session' : 'Flags Detected'}
           </p>
-          <p className="text-xs text-muted-foreground">{isSecure ? 'No integrity violations detected' : `${totalFlags} total flag(s)`}</p>
+          <p className="text-xs text-muted-foreground">{isSecure ? 'Nothing suspicious was detected' : `${totalFlags} total flag(s)`}</p>
         </div>
       </div>
     </motion.div>

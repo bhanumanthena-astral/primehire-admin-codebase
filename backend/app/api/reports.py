@@ -23,7 +23,7 @@ _MOCK_PREFIX = "int-"
 
 def _db() -> Any:
     if not settings.has_mongo:
-        raise HTTPException(status_code=503, detail="MongoDB is not configured")
+        raise HTTPException(status_code=503, detail="The database is not set up yet. Please contact support.")
     return get_database(settings.mongodb_uri, settings.mongodb_database)
 
 

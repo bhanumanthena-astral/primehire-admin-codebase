@@ -44,7 +44,7 @@ export default function RoadmapStepper({ steps }: { steps: Step[] }) {
 export function stepsForStage(currentStage: string): Step[] {
   const flow = [
     { key: 'RESUME_UPLOADED', label: 'Resume' },
-    { key: 'PARSED', label: 'Parsed' },
+    { key: 'PARSED', label: 'Resume Read' },
     { key: 'SHORTLISTED', label: 'Shortlisted' },
     { key: 'ASSESSMENT_SENT', label: 'Assessment Sent' },
     { key: 'ASSESSMENT_COMPLETED', label: 'Assessment Done' },

@@ -29,8 +29,8 @@ export function FreeTierAlert() {
   const stale = report && Date.now() - Date.parse(report.checkedAt) > 60000;
   if (!unavailable && !stale && !['warning', 'paused'].includes(report?.state || '')) return null;
   return <aside role="alert" className="mb-5 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
-    <p className="font-semibold">Free tier capacity alert</p>
-    <p className="mt-1">{unavailable || stale ? 'Capacity monitoring is unavailable or stale. Check the resume worker.' : report?.reasons.join(' ')}</p>
-    <p className="mt-1 text-xs">Open Administration → Diagnostics for Super Admin resource metrics. The deployment reserves 30% and never scales automatically.</p>
+    <p className="font-semibold">Server capacity warning</p>
+    <p className="mt-1">{unavailable || stale ? 'We cannot check server capacity right now, or the readings are out of date. Please check that resume processing is running.' : report?.reasons.join(' ')}</p>
+    <p className="mt-1 text-xs">Go to Administration → System Health for details. 30% of capacity is always kept in reserve, and the server does not grow on its own.</p>
   </aside>;
 }

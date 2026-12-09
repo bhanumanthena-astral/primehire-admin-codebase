@@ -8,7 +8,7 @@ export const PrivateRoute: React.FC<{ children?: React.ReactNode }> = ({ childre
   const location = useLocation();
 
   if (loading) {
-    return <div className="flex h-screen w-full items-center justify-center bg-background"><LoadingState compact label="Authenticating your session…" className="max-w-sm"/></div>;
+    return <div className="flex h-screen w-full items-center justify-center bg-background"><LoadingState compact label="Checking your sign-in…" className="max-w-sm"/></div>;
   }
 
   if (!user) {

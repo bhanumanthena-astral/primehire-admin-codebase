@@ -115,7 +115,8 @@ async def test_refresh_replaces_only_unused_set_with_revision_and_scope_checks(c
         "$unset": {"generatedRevision": ""},
     })
     refresh = {"expectedRevision": 1, "regenerate": True, "expectedQuestionRevision": 1}
-    assert (await client.post(path, json=refresh, headers=headers("technical_interviewer"))).status_code == 404
+    # The job's developer can see the HR interview but cannot regenerate its questions.
+    assert (await client.post(path, json=refresh, headers=headers("technical_interviewer"))).status_code == 403
     assert (await client.post(path, json=refresh, headers=headers("hr", org="other"))).status_code == 404
     assert (await client.post(path, json={"expectedRevision": 1, "regenerate": True}, headers=headers("hr"))).status_code == 422
     response = await client.post(path, json=refresh, headers=headers("hr"))

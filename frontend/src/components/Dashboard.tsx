@@ -104,10 +104,10 @@ export default function Dashboard({
 
   // ── Pipeline journey (honest counts from existing fields) ──
   const stages = [
-    { label: 'Resumes', value: candidates.length, icon: FileText, hint: 'in pipeline' },
-    { label: 'Invited', value: totalInvitesSent, icon: Send, hint: 'links sent' },
-    { label: 'Evaluated', value: reportsGenerated, icon: CheckCircle2, hint: 'reports ready' },
-    { label: 'Awaiting', value: awaiting, icon: Hourglass, hint: 'no report yet' },
+    { label: 'Resumes', value: candidates.length, icon: FileText, hint: 'in your hiring list' },
+    { label: 'Invited', value: totalInvitesSent, icon: Send, hint: 'assessment links sent' },
+    { label: 'Evaluated', value: reportsGenerated, icon: CheckCircle2, hint: 'reports ready to view' },
+    { label: 'Waiting', value: awaiting, icon: Hourglass, hint: 'report not available yet' },
   ];
 
   // ── Recent activity timeline ──
@@ -116,8 +116,8 @@ export default function Dashboard({
       key: `asm-${a.id}`,
       date: a.createdAt,
       sortKey: new Date(a.createdAt).getTime(),
-      title: `New ${a.roundType.toLowerCase()} profile · ${a.jobTitle}`,
-      detail: a.isActive ? 'Accepting submissions' : 'Inactive profile',
+      title: `New ${a.roundType.toLowerCase()} assessment · ${a.jobTitle}`,
+      detail: a.isActive ? 'Accepting applications' : 'Not accepting applications',
       tone: 'peach' as const,
     })),
     ...candidates
@@ -126,7 +126,7 @@ export default function Dashboard({
         key: `sub-${c.id}`,
         date: c.submittedDate as string,
         sortKey: new Date(c.submittedDate as string).getTime(),
-        title: `${c.name} submitted assessment`,
+        title: `${c.name} completed the assessment`,
         detail: jobOf(c),
         tone: 'neutral' as const,
       })),
@@ -136,7 +136,7 @@ export default function Dashboard({
         key: `inv-${c.id}`,
         date: (c.lastInviteSentAt || c.inviteSentAt) as string,
         sortKey: new Date((c.lastInviteSentAt || c.inviteSentAt) as string).getTime(),
-        title: `Invite sent to ${c.name}`,
+        title: `Assessment link sent to ${c.name}`,
         detail: jobOf(c),
         tone: 'neutral' as const,
       })),
@@ -154,20 +154,20 @@ export default function Dashboard({
   ].sort((a, b) => b.n - a.n);
   const insights: string[] = [];
   if (candidates.length === 0) {
-    insights.push('No candidates yet — upload your first resume to start the pipeline.');
+    insights.push('No candidates yet. Upload your first resume to get started.');
   } else {
-    insights.push(`Evaluation coverage is at ${coverage}% across ${candidates.length} candidates.`);
+    insights.push(`${coverage}% of your ${candidates.length} candidates have an evaluation report.`);
     if (pendingInvites.length > 0) {
-      insights.push(`${pendingInvites.length} candidate${pendingInvites.length === 1 ? '' : 's'} still waiting for an invite link.`);
+      insights.push(`${pendingInvites.length} candidate${pendingInvites.length === 1 ? '' : 's'} still waiting for an assessment link.`);
     }
     if (reportsGenerating > 0) {
-      insights.push(`${reportsGenerating} report${reportsGenerating === 1 ? ' is' : 's are'} being generated right now.`);
+      insights.push(`${reportsGenerating} report${reportsGenerating === 1 ? ' is' : 's are'} being prepared right now.`);
     }
     if (roundLeaders[0] && roundLeaders[0].n > 0) {
-      insights.push(`${roundLeaders[0].label} is your busiest round with ${roundLeaders[0].n} profile${roundLeaders[0].n === 1 ? '' : 's'}.`);
+      insights.push(`${roundLeaders[0].label} is your busiest round, with ${roundLeaders[0].n} profile${roundLeaders[0].n === 1 ? '' : 's'}.`);
     }
     if (awaiting === 0 && candidates.length > 0) {
-      insights.push('Every candidate has a report — the pipeline is fully evaluated.');
+      insights.push('Every candidate has a report. You are all caught up.');
     }
   }
 
@@ -190,11 +190,11 @@ export default function Dashboard({
             {greeting()}, {firstName}
           </h1>
           <p className="mt-1 text-[0.8125rem] text-muted-foreground">
-            Here&rsquo;s what&rsquo;s happening across your hiring pipeline.
+            Here&rsquo;s a quick look at your hiring progress.
           </p>
         </div>
         <PAButton onClick={() => onNavigate('assessments')} className="hidden sm:inline-flex">
-          New Assessment <ArrowRight className="h-3.5 w-3.5" />
+          Create Assessment <ArrowRight className="h-3.5 w-3.5" />
         </PAButton>
       </div>
 
@@ -202,12 +202,12 @@ export default function Dashboard({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="ehr-rise ehr-rise-1">
           <Stat
-            label="Open roles"
+            label="Open jobs"
             value={activeAssessments.length}
-            unit="profiles"
+            unit="assessments"
             pill={<Pill tone="accent">{activeAssessments.length} Active</Pill>}
-            footer="Accepting submissions"
-            action={<ViewMoreButton onClick={() => onNavigate('assessments')}>View profiles</ViewMoreButton>}
+            footer="Accepting applications"
+            action={<ViewMoreButton onClick={() => onNavigate('assessments')}>View assessments</ViewMoreButton>}
           />
         </div>
         <div className="ehr-rise ehr-rise-2">
@@ -216,8 +216,8 @@ export default function Dashboard({
             value={activeCandidates.length}
             unit="people"
             pill={<Pill tone="success">{activeCandidates.length} Active</Pill>}
-            footer={`${totalInvitesSent} invite links generated`}
-            action={<ViewMoreButton onClick={() => onNavigate('candidates')}>View directory</ViewMoreButton>}
+            footer={`${totalInvitesSent} assessment links sent`}
+            action={<ViewMoreButton onClick={() => onNavigate('candidates')}>View Candidate List</ViewMoreButton>}
           />
         </div>
         <div className="ehr-rise ehr-rise-3">
@@ -226,22 +226,22 @@ export default function Dashboard({
             value={reportsGenerated}
             unit="reports"
             pill={<Pill tone="success"><CheckCircle2 className="h-3 w-3" /> Ready</Pill>}
-            footer="AI evaluation compiled"
-            action={<ViewMoreButton onClick={() => onNavigate('candidates')}>Inspect</ViewMoreButton>}
+            footer="AI Evaluation Summary"
+            action={<ViewMoreButton onClick={() => onNavigate('candidates')}>View reports</ViewMoreButton>}
           />
         </div>
         <div className="ehr-rise ehr-rise-4">
           <Stat
-            label="Needs evaluation"
+            label="Needs a report"
             value={awaiting + reportsGenerating}
-            unit="pending"
+            unit="waiting"
             pill={
               reportsGenerating > 0
                 ? <Pill tone="warning"><Hourglass className="h-3 w-3" /> {reportsGenerating} Active</Pill>
-                : <Pill tone="neutral">Queue Clear</Pill>
+                : <Pill tone="neutral">Nothing waiting</Pill>
             }
-            footer="Real-time status sync"
-            action={<ViewMoreButton onClick={() => onNavigate('candidates')}>Monitor</ViewMoreButton>}
+            footer="Check Live Updates"
+            action={<ViewMoreButton onClick={() => onNavigate('candidates')}>Check System Activity</ViewMoreButton>}
           />
         </div>
       </div>
@@ -251,8 +251,8 @@ export default function Dashboard({
         <div className="flex items-center gap-2.5">
           <IconSquare><Briefcase className="h-4 w-4" /></IconSquare>
           <div>
-            <span className="eyebrow block">Journey</span>
-            <PanelTitle>Recruitment Pipeline</PanelTitle>
+            <span className="eyebrow block">Overview</span>
+            <PanelTitle>Hiring Progress</PanelTitle>
           </div>
         </div>
         <ol className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -261,7 +261,7 @@ export default function Dashboard({
               <div
                 className={
                   'rounded-2xl border p-4 transition-all duration-200 ' +
-                  (s.label === 'Awaiting' && s.value > 0
+                  (s.label === 'Waiting' && s.value > 0
                     ? 'border-[var(--ring)] bg-[var(--primary-soft)]'
                     : 'border-border bg-card')
                 }
@@ -295,8 +295,8 @@ export default function Dashboard({
             <div className="flex items-center gap-2.5">
               <IconSquare><Users className="h-4 w-4" /></IconSquare>
               <div>
-                <span className="eyebrow block">Timeline</span>
-                <PanelTitle>Candidate Movement</PanelTitle>
+                <span className="eyebrow block">Latest updates</span>
+                <PanelTitle>Recent Activity</PanelTitle>
               </div>
             </div>
             <ViewMoreButton onClick={() => onNavigate('candidates')}>View all</ViewMoreButton>
@@ -315,7 +315,7 @@ export default function Dashboard({
               ))}
             </div>
           ) : (
-            <EmptyNote>No movement yet. Upload your first resume to begin building your hiring pipeline.</EmptyNote>
+            <EmptyNote>No activity yet. Upload your first resume to get started.</EmptyNote>
           )}
         </Panel>
 
@@ -325,7 +325,7 @@ export default function Dashboard({
             <div className="flex items-center gap-2.5">
               <IconSquare><CircleAlert className="h-4 w-4" /></IconSquare>
               <div>
-                <span className="eyebrow block">Follow-ups</span>
+                <span className="eyebrow block">Follow-up Tasks</span>
                 <PanelTitle>Needs Attention</PanelTitle>
               </div>
             </div>
@@ -335,14 +335,14 @@ export default function Dashboard({
                   <li key={c.id} className="flex items-center justify-between gap-2 border-b border-border pb-3 last:border-0 last:pb-0">
                     <div className="min-w-0">
                       <div className="truncate text-[0.8125rem] font-bold">{c.name}</div>
-                      <div className="truncate text-[0.6875rem] text-muted-foreground">{jobOf(c)} · no invite yet</div>
+                      <div className="truncate text-[0.6875rem] text-muted-foreground">{jobOf(c)} · assessment link not sent yet</div>
                     </div>
-                    <ViewMoreButton onClick={() => onNavigate('candidates')}>Invite</ViewMoreButton>
+                    <ViewMoreButton onClick={() => onNavigate('candidates')}>Send link</ViewMoreButton>
                   </li>
                 ))}
               </ul>
             ) : (
-              <PanelSubtitle className="mt-3">Everyone has an invite. Nothing waiting.</PanelSubtitle>
+              <PanelSubtitle className="mt-3">Everyone has received their assessment link. Nothing is waiting.</PanelSubtitle>
             )}
           </Panel>
 
@@ -353,7 +353,7 @@ export default function Dashboard({
                 <Sparkles className="h-4 w-4" aria-hidden />
               </span>
               <div>
-                <span className="eyebrow block">Assistant</span>
+                <span className="eyebrow block">Suggestions</span>
                 <PanelTitle>AI Hiring Insights</PanelTitle>
               </div>
             </div>
@@ -374,8 +374,8 @@ export default function Dashboard({
         <div className="flex items-center gap-2.5">
           <IconSquare><Send className="h-4 w-4" /></IconSquare>
           <div>
-            <span className="eyebrow block">Distribution</span>
-            <PanelTitle>Assessment Round Breakdown</PanelTitle>
+            <span className="eyebrow block">Share of assessments</span>
+            <PanelTitle>Assessments by Round</PanelTitle>
           </div>
         </div>
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">

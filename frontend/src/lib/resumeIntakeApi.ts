@@ -17,7 +17,7 @@ export type CandidateRow = {candidateId: string; applicationId: string; name: st
 async function checked(path: string, init?: RequestInit) {
   const response = await authFetch(`${BASE}${path}`, init);
   if (!response.ok) {
-    let message = `Request failed (${response.status}). Please retry.`;
+    let message = `Something went wrong (error ${response.status}). Please try again.`;
     try {
       const body = await response.json();
       if (typeof body.detail === 'string') message = body.detail;

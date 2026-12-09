@@ -44,7 +44,7 @@ async def list_users(
     db: Any = Depends(get_db),
 ) -> list[UserPublic]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     repo = UserRepository(db)
     docs = await repo.list_by_org(current_user.org_id, skip=skip, limit=limit)
@@ -58,10 +58,10 @@ async def create_user(
     db: Any = Depends(get_db),
 ) -> dict[str, Any]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     if current_user.impersonating:
-        raise HTTPException(403, "View-as sessions are read-only")
+        raise HTTPException(403, "You are viewing as another person, so you can only look. Stop viewing as them to make changes.")
 
     # Only super_admin (possessing roles.assign_admin) can create admin or super_admin
     if payload.role in (UserRole.ADMIN, UserRole.SUPER_ADMIN):
@@ -139,7 +139,7 @@ async def create_user(
 @router.post("/{user_id}/invite")
 async def reissue_invite(user_id: str, current_user: CurrentUser = Depends(require_permission("users.manage")), db: Any = Depends(get_db)):
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     user = await UserRepository(db).get_by_id(user_id, current_user.org_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -170,7 +170,7 @@ async def list_user_directory(
     Only active users are listed; the assign endpoints re-validate anyway.
     """
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     repo = UserRepository(db)
     if current_user.role not in {"super_admin", "admin"}:
@@ -188,7 +188,7 @@ async def get_user(
     db: Any = Depends(get_db),
 ) -> UserPublic:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     repo = UserRepository(db)
     user = await repo.get_by_id(
@@ -207,7 +207,7 @@ async def update_user(
     db: Any = Depends(get_db),
 ) -> UserPublic:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     repo = UserRepository(db)
     target = await repo.get_by_id(
@@ -256,7 +256,7 @@ async def delete_user(
     db: Any = Depends(get_db),
 ) -> None:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     if user_id == current_user.user_id:
         raise HTTPException(status_code=400, detail="Cannot delete your own user account")

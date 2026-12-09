@@ -30,7 +30,7 @@ async def import_local_data(
     payload: dict[str, Any], dryRun: bool = False, _guard: None = Depends(require_migration_secret)
 ) -> dict[str, Any]:
     if not settings.has_mongo:
-        raise HTTPException(status_code=503, detail="MongoDB is not configured")
+        raise HTTPException(status_code=503, detail="The database is not set up yet. Please contact support.")
     db = get_database(settings.mongodb_uri, settings.mongodb_database)
     if dryRun:
         return await migration_service.dry_run(db, payload)

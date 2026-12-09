@@ -2168,3 +2168,24 @@ remain on Oracle. Include public illustration assets omitted by the older source
 export. Use allowlists, checksums and existing secret scanning; copy no runtime
 data or private environments. Two repos are optional for production. No auth
 surface, API, backend data behavior, migration or runtime setting changes.
+
+
+### 2026-12-09 — Interview email templates with sanitized HTML (candidate + company side)
+
+User requests admin-editable interview scheduling templates for the candidate and
+the interviewer, with an HTML option for a premium look. Add template categories
+`interview_candidate` and `interview_company` to the existing per-org
+`hiring_preferences` templates, and a `format` field (`text` default, or `html`).
+Only `super_admin` and `admin` may create, change or delete interview templates;
+the server rejects an HR save that alters them (HR keeps its existing access to
+the other categories). HTML is sanitized with `nh3` (new free dependency, Rust
+ammonia; approved by the user) on save and again at send: allowlisted tags and
+attributes, inline styles kept, only http/https/mailto links, 100 KB cap.
+Variable values are HTML-escaped before insertion. Schedule/reschedule/send-
+invitation accept `candidateInviteTemplateId`/`companyInviteTemplateId`; the
+chosen template is snapshotted on the interview (same as reminder templates) so
+later edits cannot change a booked email. No template selected => current
+built-in email, so existing interviews are unaffected. Built-in premium HTML
+presets are offered in the editor. Preview is rendered server-side and shown in
+a sandboxed iframe. No new collection, index, migration or environment variable;
+deployment needs `pip install -r requirements.txt` for `nh3`.

@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from app.config import settings
 from app.models.recruitment import now
 from app.services import recruitment
 from tests.test_recruitment import client, create, headers
@@ -26,11 +27,14 @@ async def test_google_config_and_super_admin_capacity_contract(client):
     assert (await client.get('/api/diagnostics/capacity', headers=headers('hr'))).status_code == 403
 
 
-async def test_password_reset_invalid_token_and_unknown_account(client, db):
+async def test_password_reset_invalid_token_and_unknown_account(client, db, monkeypatch):
+    monkeypatch.setattr(settings, 'email_dry_run', False)
+    monkeypatch.setattr(settings, 'zeptomail_api_key', 'synthetic-key')
+    monkeypatch.setattr(settings, 'outbox_encryption_key', 'synthetic-key')
     response = await client.post('/api/auth/reset-password-request', json={'email': 'unknown-audit@example.test', 'orgId': 'default'})
     assert response.status_code == 200
-    assert response.json()['resetUrl'] == ''
-    response = await client.post('/api/auth/reset-password', json={'token': 'invalid-audit-token', 'newPassword': 'Synthetic-password-20!'})
+    assert set(response.json()) == {'message'}
+    response = await client.post('/api/auth/reset-password', json={'token': 'invalid-audit-token-value', 'newPassword': 'Synthetic-password-20!'})
     assert response.status_code == 400
     assert await db.invitations.count_documents({}) == 0
 

@@ -15,15 +15,15 @@ export function GoogleSignInButton({returnTo,onError,disabled=false}:{returnTo:s
   useEffect(()=>{const controller=new AbortController();
     setEnabled(null);setConfigError('');
     void withGoogleTimeout(async signal=>{const response=await publicFetch('/api/auth/google/config',{signal,credentials:'include'});
-      if(!response.ok)throw new Error('Google sign-in could not be checked. Please retry.');return response.json();
+      if(!response.ok)throw new Error('We could not check Google sign-in. Please try again.');return response.json();
     },controller.signal).then(result=>{if(!controller.signal.aborted)setEnabled(!!result.enabled);})
-      .catch(error=>{if(!controller.signal.aborted){setEnabled(false);setConfigError(error instanceof Error?error.message:'Google sign-in could not be checked. Please retry.');}});
+      .catch(error=>{if(!controller.signal.aborted){setEnabled(false);setConfigError(error instanceof Error?error.message:'We could not check Google sign-in. Please try again.');}});
     return()=>controller.abort();
   },[retry]);
   async function signIn(){await start(async signal=>{
     const response=await publicFetch('/api/auth/google/start',{method:'POST',signal,credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnTo})});
     const result=await response.json();
-    if(!response.ok)throw new Error(result.detail||'Google sign-in could not start');
+    if(!response.ok)throw new Error(result.detail||'We could not start Google sign-in');
     return result.authorizationUrl;
   });}
   return <div className="space-y-2">
@@ -33,6 +33,6 @@ export function GoogleSignInButton({returnTo,onError,disabled=false}:{returnTo:s
       {busy?'Connecting…':'Sign in with Google'}
     </button>
     {recent&&<p id={recentId} className="text-center text-xs font-medium text-primary">Recently used</p>}
-    {enabled===null?<p role="status" className="text-center text-xs text-muted-foreground">Checking Google sign-in…</p>:configError?<div className="text-center text-xs text-muted-foreground"><p role="status">{configError}</p><button type="button" className="mt-2 underline" onClick={()=>setRetry(value=>value+1)}>Retry Google sign-in check</button></div>:!enabled&&<p className="text-center text-xs text-muted-foreground">Google sign-in needs administrator setup.</p>}
+    {enabled===null?<p role="status" className="text-center text-xs text-muted-foreground">Checking Google sign-in…</p>:configError?<div className="text-center text-xs text-muted-foreground"><p role="status">{configError}</p><button type="button" className="mt-2 underline" onClick={()=>setRetry(value=>value+1)}>Retry Google sign-in check</button></div>:!enabled&&<p className="text-center text-xs text-muted-foreground">Google sign-in needs to be set up by an administrator first.</p>}
   </div>;
 }

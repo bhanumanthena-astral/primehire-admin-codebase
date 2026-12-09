@@ -273,7 +273,8 @@ async def test_pii_masked_by_default_reveal_audited(client, mock_db):
                             [("files", ("s.docx", make_docx_bytes(STRONG), CT))])
     listed = _applicants(client)
     masked_email = listed[0]["email"]
-    assert masked_email != "priya.strong@example.com" and "***" in masked_email
+    # Only the first character of the mailbox name survives masking (see services/pii.py).
+    assert masked_email == "p...@example.com" and "priya" not in masked_email
     assert "9111" not in listed[0]["phone"]
     applicant_id = listed[0]["applicantId"]
 

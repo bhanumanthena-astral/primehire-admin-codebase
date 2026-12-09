@@ -199,7 +199,7 @@ export async function exportInteractivePdfReport({
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(slateText[0], slateText[1], slateText[2]);
-  doc.text('Core Competencies & Evaluation Metrics', metricsX + 6, currentY + 6);
+  doc.text('Core Competencies & Score types', metricsX + 6, currentY + 6);
 
   // Bar indicators
   const commObj = report.overall.communication || {};
@@ -477,7 +477,7 @@ export async function exportInteractivePdfReport({
 
   // Trigger browser download of PDF
   doc.save(safeFilename);
-  toast.success('PDF report downloaded successfully with clickable links!');
+  toast.success('PDF downloaded.');
 }
 
 /**
@@ -630,7 +630,7 @@ export function exportInteractiveHtmlReport({
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 
-  toast.success('Interactive HTML report downloaded!');
+  toast.success('Report file downloaded.');
 }
 
 /**

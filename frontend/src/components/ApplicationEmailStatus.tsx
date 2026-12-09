@@ -18,14 +18,14 @@ export function ApplicationEmailStatus({applicationId,revision=0}:{applicationId
   const timer=setInterval(()=>{if(!document.hidden)setRefresh(value=>value+1);},5000);
   return()=>clearInterval(timer);
  },[items]);
- return <section className="space-y-2 text-sm" aria-label="Application email status">
+ return <section className="space-y-2 text-sm" aria-label="Email status">
   <div className="flex items-center gap-2">
    <h4 className="font-semibold">Email status</h4>
    <Button variant="ghost" onClick={()=>{setError('');setRefresh(value=>value+1);}}>Refresh status</Button>
   </div>
   {error&&<p role="alert">{error}</p>}
   {items.map(message=><div key={message.messageId} className="rounded border p-2">
-   {message.kind==='workflow_rejection'?'Rejection email':'Report sharing'} · {message.sentVia==='dry_run'?'Dry run — no email sent':message.deliveryStatus==='accepted'?'Accepted by provider':message.status==='pending'?'Queued':message.status}
+   {message.kind==='workflow_rejection'?'Rejection email':'Report sharing'} · {message.sentVia==='dry_run'?'Test mode: no email was sent':message.deliveryStatus==='accepted'?'Handed to the email service':message.status==='pending'?'Queued':message.status}
    {message.lastError&&<p>{message.lastError}</p>}
    {message.status==='failed'&&<Button variant="outline" onClick={async()=>{
     try{await workflowRequest('/messages/'+message.messageId+'/retry',{});setRefresh(value=>value+1);}

@@ -112,7 +112,7 @@ function QuestionDetail({ q, qkey, delay = 0, renderVideo }: { q: NormalizedQues
         <VideoPlayer key={q.videoUrl} src={q.videoUrl} label={`Video response for question ${q.index}`}/>
       ) : (
         <div className="mb-4 flex aspect-video w-full items-center justify-center rounded-xl bg-muted text-sm text-muted-foreground">
-          {q.videoUrl ? 'Video failed to load.' : 'No video available for this question.'}
+          {q.videoUrl ? 'The video could not be loaded.' : 'No video available for this question.'}
         </div>
       )}
 

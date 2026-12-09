@@ -20,7 +20,7 @@ it('shows HR competencies and personality with provider confidence and no invent
   expect(screen.getByText('Provider biography')).toBeVisible();
   expect(screen.queryByRole('button',{name:/Technical depth/})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:/Question by question/}));
-  fireEvent.click(screen.getByRole('button',{name:'evaluated',exact:true}));
+  fireEvent.click(screen.getByRole('button',{name:'evaluated'}));
   expect(screen.queryByText('No questions match this filter.')).not.toBeInTheDocument();
 });
 

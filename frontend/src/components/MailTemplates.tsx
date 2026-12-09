@@ -62,7 +62,7 @@ export default function MailTemplates({ templates, onSaveTemplate, onDeleteTempl
   const startCreate = () => {
     setEditName('New Custom Template');
     setEditSubject('Subject: Assessment Invitation');
-    setEditBody(`Hi {{candidate_name}},\n\nWrite your custom message here.\n\nAccess parameters:\nLink: {{link}}\nPassword: {{password}}`);
+    setEditBody(`Hi {{candidate_name}},\n\nWrite your custom message here.\n\nAssessment details:\nLink: {{link}}\nPassword: {{password}}`);
     setIsEditing(true);
     setIsCreating(true);
   };
@@ -90,7 +90,7 @@ export default function MailTemplates({ templates, onSaveTemplate, onDeleteTempl
     setIsEditing(false);
     setIsCreating(false);
     setSelectedTemplateId(updated.id);
-    toast.success('Template saved successfully!');
+    toast.success('Template saved.');
   };
 
   const getPreview = (subj: string, bdy: string) => {
@@ -109,8 +109,8 @@ export default function MailTemplates({ templates, onSaveTemplate, onDeleteTempl
       <HiringTemplateSettings/>
       <SectionHeader
         eyebrow="Communication templates"
-        title="Mail Templates & Customizer"
-        subtitle="Standardize candidate outreach, construct reminder sequences, and preview live simulations."
+        title="Email Templates"
+        subtitle="Write the emails you send to candidates, set up reminders, and preview how each email will look."
         icon={<Mail className="w-5 h-5" />}
         action={
           !isEditing ? (
@@ -231,7 +231,7 @@ export default function MailTemplates({ templates, onSaveTemplate, onDeleteTempl
                     </div>
                     <div className="space-y-2 pt-3 border-t border-border/60">
                       <span className="eyebrow inline-flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5" /> Variable Tokens
+                        <Sparkles className="w-3.5 h-3.5" /> Placeholders (filled in automatically)
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {variables.map((v) => (
@@ -268,7 +268,7 @@ export default function MailTemplates({ templates, onSaveTemplate, onDeleteTempl
               <Panel className="flex flex-col gap-4">
                 <div className="flex items-center gap-2 pb-3 border-b border-border/60">
                   <Eye className="w-4 h-4 text-accent" />
-                  <span className="eyebrow">Simulated Mail Client</span>
+                  <span className="eyebrow">Email preview</span>
                   <span className="ml-auto"><Pill tone="success"><span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" /> Live Preview</Pill></span>
                 </div>
                 <div className="flex-1 rounded-2xl border border-border/60 bg-card flex flex-col min-h-[280px] overflow-hidden">
@@ -296,7 +296,7 @@ export default function MailTemplates({ templates, onSaveTemplate, onDeleteTempl
               </Panel>
             </div>
           ) : (
-            <Panel><EmptyNote>No template selected. Click a template from the list on the left.</EmptyNote></Panel>
+            <Panel><EmptyNote>No template selected. Pick a template from the list on the left.</EmptyNote></Panel>
           )}
         </div>
       </div>

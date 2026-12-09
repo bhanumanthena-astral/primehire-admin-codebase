@@ -166,7 +166,10 @@ def test_job_and_org_isolation(client):
 def test_activity_rbac_preserved(client):
     headers = _sa()
     job = post_job(client, headers, headers, "AUD-RBAC")
-    assert client.get(f"/api/jobs/{job['jobId']}/activity", headers=_iv()).status_code == 403
+    # A technical interviewer may view only jobs where they are the assigned developer.
+    assert client.get(f"/api/jobs/{job['jobId']}/activity", headers=_iv()).status_code == 404
+    managerial = auth_headers(role="managerial_interviewer", org_id="default")
+    assert client.get(f"/api/jobs/{job['jobId']}/activity", headers=managerial).status_code == 403
     unauthed = TestClient(app)
     assert unauthed.get(f"/api/jobs/{job['jobId']}/activity").status_code in (401, 403)
 

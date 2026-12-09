@@ -81,7 +81,7 @@ it('invites a leadership account with its dedicated read-only workspace',async()
   fireEvent.click(screen.getByRole('button',{name:'Invite Member'}));
   await user.click(screen.getByRole('combobox',{name:'Role'}));
   await user.click(screen.getByRole('option',{name:'Leadership (Hiring Intelligence)'}));
-  expect(await screen.findByText(/Dedicated leadership dashboard with read-only hiring metrics/)).toBeVisible();
+  expect(await screen.findByText(/A leadership dashboard that shows hiring numbers only/)).toBeVisible();
   fireEvent.change(screen.getByPlaceholderText('Jane Doe'),{target:{value:'Leadership Member'}});
   fireEvent.change(screen.getByPlaceholderText('jane@company.com'),{target:{value:'leader@example.test'}});
   fireEvent.click(screen.getByRole('button',{name:'Generate Invitation'}));

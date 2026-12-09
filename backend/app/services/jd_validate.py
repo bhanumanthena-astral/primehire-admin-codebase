@@ -107,12 +107,27 @@ _INFERRABLE_FIELDS = (
 )
 
 
+_FIELD_PHRASES = (
+    ("closing date", "closesAt"), ("opening date", "openedAt"),
+    ("maximum experience", "maxExperienceYears"), ("minimum experience", "minExperienceYears"),
+)
+
+
+def field_from_phrase(lowered: str) -> str | None:
+    """Plain-English validation messages name fields in words; the first one named is the subject."""
+    found = [(lowered.find(phrase), field) for phrase, field in _FIELD_PHRASES if phrase in lowered]
+    return min(found)[1] if found else None
+
+
 def _field_from_message(message: str) -> str:
     """Attribute a model-level (empty-loc) validation message to a field."""
     lowered = (message or "").lower()
     for fname in _INFERRABLE_FIELDS:
         if fname.lower() in lowered:
             return fname
+    phrase_field = field_from_phrase(lowered)
+    if phrase_field:
+        return phrase_field
     if "job description" in lowered:
         return "jdHtml"
     return "job"

@@ -17,7 +17,7 @@ test('Apple-inspired surfaces adapt across modules, appearances and compact navi
   for(const [button,heading,file] of [
     [/^Jobs/,'Jobs','jobs'],[/^Candidates$/,'Candidates','candidates'],
     [/^Assessments & Profiles/,'All assessments','assessments'],[/^Reports$/,'Reports','reports'],
-    [/^Team & Access$/,'Team & User Management','team'],
+    [/^Team & Access$/,'Team and Access','team'],
   ] as const){
     await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:button}).click();
     await expect(page.getByRole('heading',{name:heading,exact:true})).toBeVisible();

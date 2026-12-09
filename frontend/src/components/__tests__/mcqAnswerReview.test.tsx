@@ -20,12 +20,12 @@ it('keeps pending results neutral even when a correct ID is present',()=>{
  render(<McqAnswerReview result={normalizeMcq({options:['One','Two'],optionId:'A',correctOptionId:'A'})}/>);
  expect(screen.getByText('Awaiting evaluation')).toBeVisible();
  expect(screen.queryByText('Selected · Correct answer')).not.toBeInTheDocument();
- expect(screen.getByText('This answer has not been evaluated yet.')).toBeVisible();
+ expect(screen.getByText('This answer has not been scored yet.')).toBeVisible();
 });
 it('uses the authorized URL directly without a Blob download',async()=>{
  vi.mocked(reportingResponse).mockResolvedValue(new Response(JSON.stringify({url:'https://media.example/video.webm'})));
  render(<QuestionVideo reportId="report" version={3} reference="q1"/>);
- const video=await screen.findByLabelText('Authorized question video');
+ const video=await screen.findByLabelText('Question video');
  expect(video).toHaveAttribute('src','https://media.example/video.webm');
  expect(video).toHaveAttribute('preload','metadata');
  expect(video).not.toHaveAttribute('autoplay');
@@ -39,17 +39,17 @@ it('shows authorization failures and allows retry without downloading video byte
  expect(reportingResponse).toHaveBeenCalledTimes(1);
  vi.mocked(reportingResponse).mockResolvedValue(new Response(JSON.stringify({url:'https://media.example/retry.webm'})));
  fireEvent.click(screen.getByRole('button',{name:'Retry video'}));
- expect(await screen.findByLabelText('Authorized question video')).toHaveAttribute('src','https://media.example/retry.webm');
+ expect(await screen.findByLabelText('Question video')).toHaveAttribute('src','https://media.example/retry.webm');
 });
 it('clears the old recording and aborts its lookup when the version changes',async()=>{
  vi.mocked(reportingResponse).mockImplementation(async()=>new Response(JSON.stringify({url:'https://media.example/video.webm'})));
  const view=render(<QuestionVideo reportId="report" version={1} reference="q1"/>);
- await screen.findByLabelText('Authorized question video');
+ await screen.findByLabelText('Question video');
  const signal=vi.mocked(reportingResponse).mock.calls[0][2];
  view.rerender(<QuestionVideo reportId="report" version={2} reference="q1"/>);
  expect(signal?.aborted).toBe(true);
- expect(screen.queryByLabelText('Authorized question video')).not.toBeInTheDocument();
- await screen.findByLabelText('Authorized question video');
+ expect(screen.queryByLabelText('Question video')).not.toBeInTheDocument();
+ await screen.findByLabelText('Question video');
  expect(reportingResponse).toHaveBeenLastCalledWith('/reports/report/media-url/q1?version=2',undefined,expect.any(AbortSignal));
  expect(URL.createObjectURL).not.toHaveBeenCalled();
 });

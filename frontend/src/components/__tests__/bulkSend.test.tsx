@@ -9,6 +9,9 @@ vi.mock('../../lib/hiringApi', () => ({
   revealPii: vi.fn(),
   sendAssessments: vi.fn(),
 }));
+vi.mock('../../lib/authContext', () => ({
+  useAuth: () => ({ user: { userId: 'hr-1', role: 'hr', orgId: 'default' } }),
+}));
 
 const ROW = {
   applicantId: 'a1',
@@ -42,11 +45,11 @@ describe('Bulk send assessments', () => {
     render(<ApplicantsPage onOpen={() => {}} />);
     fireEvent.click(await screen.findByRole('checkbox', { name: /Select Priya Strong/ }));
     fireEvent.click(screen.getByRole('button', { name: /Send assessments/ }));
-    expect(await screen.findByRole('dialog', { name: /Confirm bulk send/ })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: /Confirm sending to selected applicants/ })).toBeInTheDocument();
     expect(screen.getByText(/Dry-run is ON/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Invitation template'), {target:{value:'tpl-invite'}});
     fireEvent.click(screen.getByRole('button', { name: /Confirm send/ }));
     await waitFor(() => expect(sendAssessments).toHaveBeenCalledWith(['app1'], false, expect.objectContaining({id:'tpl-invite'})));
-    expect(await screen.findByText(/1\/1 queued/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 of 1 sent/)).toBeInTheDocument();
   });
 });

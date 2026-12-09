@@ -8,11 +8,11 @@ it('applies a range across batches and requires explicit approval before creatin
  vi.mocked(intakeGet).mockResolvedValue(data);vi.mocked(intakeMutate).mockResolvedValue(data);
  render(<JobResumeAtsReview jobId="backend" reload={0} onChanged={vi.fn()}/>);
  await screen.findByText(/375 resumes · 63 batches/);
- const create=screen.getByRole('button',{name:'Create profiles across all batches'});
+ const create=screen.getByRole('button',{name:'Create profiles for all uploads'});
  expect(create).toBeDisabled();
- fireEvent.click(screen.getByRole('button',{name:'Apply ATS range to all batches'}));
+ fireEvent.click(screen.getByRole('button',{name:'Apply score range to all uploads'}));
  await waitFor(()=>expect(intakeMutate).toHaveBeenCalledWith('/jobs/backend/ats-review',{minimum:60,maximum:100,expectedSnapshot:data.snapshot,reviewed:false},'PUT'));
- await screen.findByText(/ATS range saved across 63/);
+ await screen.findByText(/Score range saved for 63/);
  fireEvent.click(screen.getByRole('checkbox'));
  expect(create).toBeEnabled();fireEvent.click(create);
  await waitFor(()=>expect(intakeMutate).toHaveBeenCalledWith('/jobs/backend/ats-review/confirm',{minimum:60,maximum:100,expectedSnapshot:data.snapshot,reviewed:true}));

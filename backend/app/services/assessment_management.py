@@ -42,7 +42,7 @@ async def save(db, user, payload, key=None, source_group=None):
         if not is_super and previous.get('roundType') != config.roundType:
             raise HTTPException(422, 'Assessment ID and round type cannot change during editing')
         if not payload.expectedRevision:
-            raise HTTPException(422, 'The saved revision is required')
+            raise HTTPException(422, 'Please refresh the page and try again.')
         if not is_super and await db['candidates'].find_one({'orgId': user.org_id, 'assessmentId': key}):
             raise HTTPException(409, 'An assessment with candidate assignments cannot be edited')
         changes = config.model_dump(mode='json')
@@ -211,9 +211,9 @@ async def create_upstream(config):
         async with httpx.AsyncClient(timeout=60) as client:
             response = await client.post(base + '/assessment', headers=headers, json=upstream_payload(config))
     except (httpx.TimeoutException, httpx.TransportError):
-        raise HTTPException(504, 'Publication outcome is unconfirmed. Check with the provider before retrying; the saved configuration is preserved.') from None
+        raise HTTPException(504, 'We could not confirm the assessment was published. Your saved assessment is safe. Please check before trying again.') from None
     if response.status_code >= 500 or response.status_code == 409:
-        raise HTTPException(504, 'Publication outcome requires provider reconciliation. Automatic retry is blocked to prevent duplicate creation.')
+        raise HTTPException(504, 'We are not sure the assessment was published. Please check before trying again, so it is not created twice.')
     if not response.is_success:
         reason = provider_error(response, headers)
         suffix = f' Reason: {reason}' if reason else ''
@@ -221,7 +221,7 @@ async def create_upstream(config):
     try:
         body = response.json()
     except ValueError:
-        raise HTTPException(504, 'Provider response was unclear. Publication requires reconciliation before retrying.') from None
+        raise HTTPException(504, 'We did not get a clear answer. Please check the assessment before publishing again.') from None
     if isinstance(body, dict) and (str(body.get('status', '')).upper() in {'ERROR', 'FAILED'} or body.get('success') is False):
         raise HTTPException(502, 'PrimeHire rejected the configuration. The draft is preserved.')
 
@@ -232,7 +232,7 @@ async def publish(db, user, key, payload):
     if row.get('publicationState') == 'published':
         return public(row, True, user_role=user.role)  # Idempotent repeated confirmation; no upstream call.
     if row.get('publicationState') != 'draft':
-        raise HTTPException(409, 'Publication is already running or requires provider reconciliation. Do not create a duplicate.')
+        raise HTTPException(409, 'Publishing is already in progress or needs checking. Please do not create a duplicate.')
     config = AssessmentConfig.model_validate({field: row[field] for field in AssessmentConfig.model_fields})
     if config.endDate <= now():
         raise HTTPException(422, 'The assessment window has ended. Edit the draft dates before publishing.')

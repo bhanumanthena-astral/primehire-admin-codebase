@@ -11,8 +11,8 @@ it('shows the saved assignment or an actionable failure and preserves the respon
   const request = withRequestFeedback(send);
   const path = '/api/jobs/example/developer-assignment';
   await act(async () => {expect((await request(path,{method:'PUT'})).ok).toBe(true);});
-  expect(await screen.findByText('Developer assignment saved')).toBeVisible();
+  expect(await screen.findByText('Assignment saved')).toBeVisible();
   await act(async () => {expect((await request(path,{method:'PUT'})).status).toBe(500);});
-  expect(await screen.findByText('Could not save developer assignment', {selector:'h2'})).toBeVisible();
+  expect(await screen.findByText('We could not save the assignment', {selector:'h2'})).toBeVisible();
   expect(screen.queryByText(/PUT \/api/)).toBeNull();
 });

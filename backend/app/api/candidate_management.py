@@ -26,7 +26,7 @@ def require_permission(name):
 
 def database(db=Depends(get_db)):
     if settings.mongodb_database != 'primehire_admin_v2': raise HTTPException(404,'Candidate Management V2 is not enabled')
-    if db is None: raise HTTPException(503,'Database unavailable')
+    if db is None: raise HTTPException(503,'We are having trouble reaching the database. Please try again in a moment.')
     return db
 
 
@@ -38,7 +38,7 @@ def no_store(response: Response):
 async def writable(db, user):
     if not await service.can_manage(db,user): raise HTTPException(403,'Candidate editing and assessment assignment permission is required')
     result=limiter.check(f'candidate-management:{user.org_id}:{user.user_id}',60,60)
-    if not result.allowed: raise HTTPException(429,'Too many changes; retry shortly',headers={'Retry-After':str(result.retry_after)})
+    if not result.allowed: raise HTTPException(429,'You are making changes too quickly. Please wait a moment and try again.',headers={'Retry-After':str(result.retry_after)})
 
 
 @router.get('/capabilities')
@@ -188,4 +188,7 @@ async def assessment_assignments(assessment_id:str,skip:int=Query(0,ge=0),limit:
     if user.role not in service.ADMIN:
         query['candidateId']={'$in':await service.bounded_ids(db['applicants'].find(await service.people_scope(db,user),{'applicantId':1}),'applicantId')}
     rows=await db['candidate_assignments'].find(query).sort([('createdAt',-1),('assignmentId',1)]).skip(skip).limit(limit).to_list(limit)
-    return {'items':[service.assignment_public(r) for r in rows],'total':await db['candidate_assignments'].count_documents(query)}
+    ids=list({r.get('candidateId') for r in rows if r.get('candidateId')})
+    names={a['applicantId']:a.get('name') for a in await db['applicants'].find({'applicantId':{'$in':ids}},{'applicantId':1,'name':1}).to_list(len(ids) or 1)} if ids else {}
+    items=[{**service.assignment_public(r),'candidateName':names.get(r.get('candidateId')) or None} for r in rows]
+    return {'items':items,'total':await db['candidate_assignments'].count_documents(query)}

@@ -9,7 +9,8 @@ async def test_managerial_draft_scope_lock_and_summary_failure(client, db, monke
     row = await create(client, round="managerial")
     url = f'/api/recruitment/interviews/{row["interviewId"]}'
     payload = {"expectedRevision": row["revision"], "notes": "Observed clear ownership"}
-    assert (await client.post(url + '/evaluation-draft', headers=headers('technical_interviewer'), json=payload)).status_code == 404
+    # The job's developer can see this interview but is not its managerial interviewer.
+    assert (await client.post(url + '/evaluation-draft', headers=headers('technical_interviewer'), json=payload)).status_code == 403
     result = await client.post(url + '/evaluation-draft', headers=headers('managerial_interviewer'), json=payload)
     assert result.status_code == 200, result.text
     saved = result.json()
@@ -61,7 +62,8 @@ async def test_successful_summary_is_idempotent(client, db, monkeypatch):
             calls.append(kwargs['json'])
             return Response()
     monkeypatch.setattr(module.httpx, 'AsyncClient', lambda **kwargs: Provider())
-    user = SimpleNamespace(org_id='default', user_id='managerial_interviewer', role='managerial_interviewer')
+    user = SimpleNamespace(org_id='default', user_id='managerial_interviewer', role='managerial_interviewer',
+                           actor_user_id='managerial_interviewer', impersonating=False)
     await module.generate_summary(db, user, row['interviewId'])
     query = {'orgId': 'default', 'interviewId': row['interviewId']}
     saved = await db.recruit_reviews.find_one(query)

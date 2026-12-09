@@ -7,13 +7,13 @@ import type {JobPipeline} from '../lib/hiringApi';
 import {JobPipelineDetails} from './JobPipelineDetails';
 
 export const hiringSteps = [
-  {key:'resumesUploaded', label:'Resumes uploaded', icon:FileText, note:'All uploaded resume records, including resumes awaiting parsing and profiles created before resume intake was introduced.'},
-  {key:'atsTotal', label:'Resumes under ATS', icon:Search, note:'Resumes with completed ATS scores, plus those queued or currently being scored.'},
-  {key:'linksSent', label:'Assessment links sent', icon:Send, note:'Delivered invitations and links confirmed as shared by a candidate submission. Generating a link alone does not count as sending it.'},
-  {key:'assessmentsCompleted', label:'Assessments completed', icon:CheckCircle2, note:'Candidates who submitted their assessment, including reports still being generated and candidates who have moved to later rounds.'},
-  {key:'technical', label:'Technical round', icon:Code2, note:'Candidates who reached this round, including candidates who have advanced to later rounds.'},
-  {key:'managerial', label:'Managerial round', icon:Users, note:'Candidates who reached this round, including candidates who have advanced to later rounds.'},
-  {key:'hr', label:'HR round', icon:MessageCircle, note:'Candidates who reached this round, including candidates who have advanced to later rounds.'},
+  {key:'resumesUploaded', label:'Resumes uploaded', icon:FileText, note:'Every resume uploaded for this job, including ones still being read.'},
+  {key:'atsTotal', label:'Resumes with a match score', icon:Search, note:'Resumes that have a match score, plus those waiting to be scored.'},
+  {key:'linksSent', label:'Assessment links sent', icon:Send, note:'Invitations that were sent, or links the candidate has used. Creating a link on its own does not count as sending it.'},
+  {key:'assessmentsCompleted', label:'Assessments completed', icon:CheckCircle2, note:'Candidates who finished their assessment, including those whose report is still being prepared or who have moved on to later rounds.'},
+  {key:'technical', label:'Technical round', icon:Code2, note:'Candidates who reached this round, including those who have moved on to later rounds.'},
+  {key:'managerial', label:'Managerial round', icon:Users, note:'Candidates who reached this round, including those who have moved on to later rounds.'},
+  {key:'hr', label:'HR round', icon:MessageCircle, note:'Candidates who reached this round, including those who have moved on to later rounds.'},
 ] as const;
 export type HiringStage = typeof hiringSteps[number]['key'];
 
@@ -36,14 +36,14 @@ export function JobHiringProgress({jobId, job, onJobChanged, pipeline, onRefresh
     return ()=>clearInterval(timer);
   },[jobId,selected,!!job]);
   const selectedStep=hiringSteps.find(step=>step.key===selected);
-  return <section aria-label="Hiring lifecycle progress" className="ehr-rise overflow-hidden rounded-[1.25rem] border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
+  return <section aria-label="Hiring progress" className="ehr-rise overflow-hidden rounded-[1.25rem] border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
     <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><p className="text-[0.6875rem] font-semibold uppercase tracking-widest text-muted-foreground">Job hiring pipeline</p><h2 className="mt-1 text-lg font-bold">Hiring progress</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Every stage, from the first resume to the final conversation.</p></div>
+      <div><p className="text-[0.6875rem] font-semibold uppercase tracking-widest text-muted-foreground">Hiring progress for this job</p><h2 className="mt-1 text-lg font-bold">Hiring progress</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Every step, from the first resume to the final interview.</p></div>
       <Button variant="outline" size="sm" onClick={onRefresh}><RefreshCw size={14}/>Refresh counts</Button>
     </header>
-    <div className="mt-5 flex items-center gap-2 text-xs text-muted-foreground"><MousePointer2 size={14}/><span>Select a stage to explore the records behind its number.</span></div>
-    <p className="mt-2 text-[0.6875rem] text-muted-foreground lg:hidden">Swipe across the funnel to explore all seven stages.</p>
-    <div className="-mx-2 mt-3 overflow-x-auto pb-2" role="group" aria-label="Interactive hiring funnel">
+    <div className="mt-5 flex items-center gap-2 text-xs text-muted-foreground"><MousePointer2 size={14}/><span>Select a step to see the people behind its number.</span></div>
+    <p className="mt-2 text-[0.6875rem] text-muted-foreground lg:hidden">Swipe sideways to see all seven steps.</p>
+    <div className="-mx-2 mt-3 overflow-x-auto pb-2" role="group" aria-label="Hiring steps">
       <ol className="grid min-w-[840px] grid-cols-7 gap-1 px-2 py-3">
         {hiringSteps.map(({key,label,icon:Icon},index)=>{
           const active=selected===key;
@@ -69,14 +69,14 @@ export function JobHiringProgress({jobId, job, onJobChanged, pipeline, onRefresh
         })}
       </ol>
     </div>
-    <p className="mt-1 text-[0.6875rem] leading-relaxed text-muted-foreground">Resume and assessment stages show totals; interview stages include candidates who have completed each round. Funnel shapes show the sequence, not conversion percentages.</p>
+    <p className="mt-1 text-[0.6875rem] leading-relaxed text-muted-foreground">Resume and assessment steps show totals. Interview steps include everyone who has completed each round. The shapes show the order of the steps, not percentages.</p>
     {selectedStep&&selected&&<section id="hiring-stage-details" aria-label={`${selectedStep.label} details`} className="mt-5 overflow-hidden rounded-xl border border-border bg-background/40">
       <div className="flex items-start justify-between gap-4 border-b border-border p-4 sm:p-5">
         <div><div className="flex flex-wrap items-center gap-3"><h3 className="text-sm font-bold">{selectedStep.label}</h3><span className="rounded-full bg-primary/20 px-2.5 py-1 text-xs font-bold tabular-nums">{pipeline?.[selected]?.toLocaleString()??'—'}</span></div><p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted-foreground">{selectedStep.note}</p>
           {pipeline&&selected==='atsTotal'&&<p className="mt-2 text-xs font-semibold">{pipeline.atsScored} scored · {pipeline.atsProcessing} queued or scoring</p>}
           {pipeline&&selected==='linksSent'&&<p className="mt-2 text-xs font-semibold">{pipeline.linksGenerated} links generated · {pipeline.linksSent} confirmed sent or attempted</p>}
         </div>
-        <Button variant="ghost" size="icon" aria-label="Close stage details" onClick={()=>setSelected(null)}><X size={16}/></Button>
+        <Button variant="ghost" size="icon" aria-label="Close details" onClick={()=>setSelected(null)}><X size={16}/></Button>
       </div>
       {job ? <HiringStageWorkspace key={selected} stage={selected} job={job} onChanged={onRefresh} onJobChanged={onJobChanged}/> : <JobPipelineDetails key={`${jobId}:${selected}`} jobId={jobId} stage={selected}/>}
     </section>}

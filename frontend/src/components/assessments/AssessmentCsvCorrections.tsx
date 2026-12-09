@@ -30,15 +30,15 @@ export function AssessmentCsvCorrections({preview,busy,onChange}:{preview:CsvPre
   </label>;
  }
  return <details className="rounded-xl border border-border bg-card p-4">
-  <summary className="cursor-pointer font-semibold">Edit CSV values before importing</summary>
+  <summary className="cursor-pointer font-semibold">Fix your file before importing</summary>
   <div className="mt-4 space-y-5">
-   <p className="text-sm text-muted-foreground">Correct the fields here, then validate corrections. Dates accept YYYY-MM-DD or DD/MM/YYYY (day first). Your original file is not changed.</p>
-   <label className="block space-y-1 text-sm font-medium">Assessment to correct<select aria-label="Assessment to correct" disabled={busy} value={group?.groupId} onChange={event=>{setGroupId(event.target.value);setQuestionRow(undefined)}} className="block w-full rounded-lg border border-input bg-background p-2.5">
+   <p className="text-sm text-muted-foreground">Fix the fields here, then check them again. Dates can be written as YYYY-MM-DD or DD/MM/YYYY. Your original file is not changed.</p>
+   <label className="block space-y-1 text-sm font-medium">Assessment to fix<select aria-label="Assessment to fix" disabled={busy} value={group?.groupId} onChange={event=>{setGroupId(event.target.value);setQuestionRow(undefined)}} className="block w-full rounded-lg border border-input bg-background p-2.5">
     {preview.groups.map(item=><option key={item.groupId} value={item.groupId}>{item.groupId} · {item.rows.length} questions · {item.status}</option>)}
    </select></label>
    <section className="space-y-3"><h3 className="font-semibold">Assessment details</h3><p className="text-xs text-muted-foreground">These fields update all {rows.length} questions in this assessment together.</p><div className="grid gap-3 sm:grid-cols-2">{sharedFields.filter(header=>preview.columns?.includes(header)).map(header=>field(header,rows[0],true))}</div></section>
    <section className="space-y-3 border-t border-border pt-4"><h3 className="font-semibold">Question details</h3>
-    <label className="block space-y-1 text-sm font-medium">Question to correct<select aria-label="Question to correct" disabled={busy} value={current.row} onChange={event=>setQuestionRow(Number(event.target.value))} className="block w-full rounded-lg border border-input bg-background p-2.5">
+    <label className="block space-y-1 text-sm font-medium">Question to fix<select aria-label="Question to fix" disabled={busy} value={current.row} onChange={event=>setQuestionRow(Number(event.target.value))} className="block w-full rounded-lg border border-input bg-background p-2.5">
      {rows.map(row=><option key={row.row} value={row.row}>Row {row.row} · {(row.values?.['Question Prompt / Text']||'Untitled question').slice(0,80)}</option>)}
     </select></label>
     <div className="grid gap-3 sm:grid-cols-2">{preview.columns?.filter(header=>!sharedFields.includes(header)&&header!=='Assessment Group ID').map(header=>field(header,current))}</div>

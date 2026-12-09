@@ -50,10 +50,10 @@ export function LegacyResumeUploadPage({initialJobKey=''}:{initialJobKey?:string
                         <span className="ml-1"><Pill tone="warning">AI scoring pending</Pill></span>
                       )}
                       {f.status === 'parsed' && !f.llmStatus && (
-                        <span className="ml-1"><Pill tone="neutral">Saved for later matching</Pill></span>
+                        <span className="ml-1"><Pill tone="neutral">Saved for later</Pill></span>
                       )}
                       {(f.llmStatus === 'failed' || f.llmStatus === 'skipped') && f.status === 'parsed' && (
-                        <span className="ml-1"><Pill tone="neutral">AI unavailable — deterministic score used</Pill></span>
+                        <span className="ml-1"><Pill tone="neutral">AI is unavailable. A standard score was used instead.</Pill></span>
                       )}
                     </TableCell>;
     case 'name':return <TableCell className="px-2 py-1">{f.parsedJson?.name || '—'}</TableCell>;
@@ -110,7 +110,7 @@ export function LegacyResumeUploadPage({initialJobKey=''}:{initialJobKey?:string
       setBatches(b);
       setJobKey(prev=>eligible.some(job=>job.jobKey===prev)?prev:eligible[0]?.jobKey||'');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load.');
+      setError(e instanceof Error ? e.message : 'We could not load this. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -121,8 +121,8 @@ export function LegacyResumeUploadPage({initialJobKey=''}:{initialJobKey?:string
   async function onUpload(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!jobKey || !jobs.some(job=>job.jobKey===jobKey&&acceptsResumes(job)&&hasJobAccess(user,'upload',job))) { setError('Select an open job with resume upload access.'); return; }
-    if (!consent) { setError('Candidate consent is required to upload resumes.'); return; }
+    if (!jobKey || !jobs.some(job=>job.jobKey===jobKey&&acceptsResumes(job)&&hasJobAccess(user,'upload',job))) { setError('Please choose a job that is open for resume uploads.'); return; }
+    if (!consent) { setError('Please confirm the candidates have agreed before uploading.'); return; }
     if (files.length === 0) { setError('Choose at least one PDF, DOCX or DOC file.'); return; }
     setUploading(true);
     try {
@@ -141,7 +141,7 @@ export function LegacyResumeUploadPage({initialJobKey=''}:{initialJobKey?:string
     try {
       setSelected(await fetchBatch(batchId));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load batch.');
+      setError(e instanceof Error ? e.message : 'We could not load this upload. Please try again.');
     }
   }
 
@@ -153,11 +153,11 @@ export function LegacyResumeUploadPage({initialJobKey=''}:{initialJobKey?:string
   return (
     <div className="space-y-6" aria-label="Resume upload">
       <SectionHeader
-        eyebrow="Hiring pipeline"
+        eyebrow="Hiring"
         title="Resume Upload"
-        subtitle="Upload PDF or Word resumes to extract and save candidate details. Saved data can be used for JD matching later."
+        subtitle="Upload PDF or Word resumes and we will read and save the candidate details. You can use them later to match candidates to jobs."
       />
-      {!jobs.length&&!loading&&<p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">No assigned jobs are currently open for resume uploads. Ask your administrator to open a job or grant upload access.</p>}
+      {!jobs.length&&!loading&&<p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">None of your jobs are open for resume uploads. Ask your administrator to open a job or give you upload access.</p>}
       <form onSubmit={onUpload} className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]" aria-label="Upload resumes" aria-busy={uploading}>
         <div className="border-b border-border px-5 py-5 sm:px-6">
           <div className="mb-4 flex items-center gap-2 text-xs font-bold"><BriefcaseBusiness size={16} className="text-primary"/> Choose a job</div>
@@ -165,12 +165,12 @@ export function LegacyResumeUploadPage({initialJobKey=''}:{initialJobKey?:string
             Job profile
             <AppSelect value={jobKey} onValueChange={e => setJobKey(e)} disabled={uploading || loading || !jobs.length}
               className="ehr-input w-full min-w-0 px-3 py-3 text-sm font-medium" aria-label="Job profile">
-              {!jobs.length && <option value="">{loading ? 'Loading available jobs…' : 'No open jobs with upload access'}</option>}
+              {!jobs.length && <option value="">{loading ? 'Loading jobs…' : 'No jobs open for upload'}</option>}
               {jobs.map(job => <option key={job.jobId} value={job.jobKey}>{job.title} — {job.jobKey}</option>)}
             </AppSelect>
           </label>
           {activeJob && <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 font-medium text-success dark:text-success"><span className="h-1.5 w-1.5 rounded-full bg-success"/>Open for resumes</span>
+            <span className="inline-flex items-center gap-1.5 font-medium text-success dark:text-success"><span className="h-1.5 w-1.5 rounded-full bg-success"/>Accepting resumes</span>
             {activeJob.companyName && <span>{activeJob.companyName}</span>}
             {activeJob.location && <span>{activeJob.location}</span>}
           </div>}
@@ -190,31 +190,31 @@ export function LegacyResumeUploadPage({initialJobKey=''}:{initialJobKey?:string
             <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed">
               <Checkbox  checked={consent} disabled={uploading} onCheckedChange={e => setConsent(e)}
                 className="mt-1 h-4 w-4 shrink-0 accent-amber-600" aria-label="Candidate consent confirmed"/>
-              <span>I confirm candidates consented to processing their resumes for this hiring workflow.</span>
+              <span>I confirm the candidates have agreed to us using their resumes for hiring.</span>
             </label>
             {error && <p role="alert" className="mt-4 break-words text-xs text-destructive">{error}</p>}
             <PAButton type="submit" disabled={uploading || !consent || !jobKey || !files.length || loading}
-              title={!files.length ? 'Add resumes to upload' : !consent ? 'Confirm candidate consent to upload' : undefined}
+              title={!files.length ? 'Add resumes to upload' : !consent ? 'Confirm consent to upload' : undefined}
               className="mt-5 w-full py-3">
               {uploading ? <Loader2 size={16} className="animate-spin motion-reduce:animate-none"/> : <Upload size={16}/>}
               {uploading ? 'Uploading…' : 'Upload resumes'}
             </PAButton>
             <p role="status" className="mt-3 text-center text-[0.6875rem] leading-relaxed text-muted-foreground">
-              {uploading ? 'Keep this page open while your files upload.' : !files.length ? 'Add files to get started.' : !consent ? 'Confirm consent to start the upload.' : `${files.length} resume${files.length === 1 ? '' : 's'} ready to upload.`}
+              {uploading ? 'Please keep this page open while your files upload.' : !files.length ? 'Add files to get started.' : !consent ? 'Confirm consent to start the upload.' : `${files.length} resume${files.length === 1 ? '' : 's'} ready to upload.`}
             </p>
             <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[0.6875rem] leading-relaxed text-muted-foreground">
-              <ShieldCheck size={15} className="mt-0.5 shrink-0"/><span>Resumes are linked to the selected job. Follow each file’s processing status below.</span>
+              <ShieldCheck size={15} className="mt-0.5 shrink-0"/><span>Resumes are added to the job you chose. You can follow each file’s progress below.</span>
             </div>
           </aside>
         </div>
       </form>
 
       {selected && (
-        <div className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-[var(--shadow-card)] sm:p-6" aria-label="Batch detail">
+        <div className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-[var(--shadow-card)] sm:p-6" aria-label="Upload details">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <CheckCircle2 size={17} className="text-primary"/><strong>Batch {selected.batch.batchId.slice(0, 8)}</strong>
             <Pill tone={statusTone(selected.batch.status)}>{selected.batch.status}</Pill>
-            {polling && <span className="text-xs opacity-60">Worker running — refreshing…</span>}
+            {polling && <span className="text-xs opacity-60">Reading resumes. Updating…</span>}
             {!polling && selected.batch.status === 'processing' && (
               <Button variant="ghost" onClick={() => void openBatch(selected.batch.batchId)} className="text-xs text-warning hover:underline">
                 Refresh
@@ -227,7 +227,7 @@ export function LegacyResumeUploadPage({initialJobKey=''}:{initialJobKey?:string
           </div>
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>Resume processing</span><span className="tabular-nums">{processed} / {batchTotal} complete</span></div>
-            <Progress aria-label="Resume processing progress" value={Math.min(processed, batchTotal)} max={Math.max(batchTotal, 1)}
+            <Progress aria-label="Resume progress" value={Math.min(processed, batchTotal)} max={Math.max(batchTotal, 1)}
               className="w-full [&_[data-slot=progress-track]]:h-2"/>
           </div>
           <div className="flex justify-end"><TableColumnSettings settings={columns}/></div>
@@ -251,10 +251,10 @@ export function LegacyResumeUploadPage({initialJobKey=''}:{initialJobKey?:string
       )}
 
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold">Upload batches</h3>
-        {loading && <Skeleton className="h-12 rounded-xl border" aria-label="Loading batches" />}
+        <h3 className="text-sm font-semibold">Individual uploads</h3>
+        {loading && <Skeleton className="h-12 rounded-xl border" aria-label="Loading uploads" />}
         {!loading && batches.length === 0 && (
-          <EmptyNote>No uploads yet — run the first batch above.</EmptyNote>
+          <EmptyNote>No uploads yet. Upload your first resumes above.</EmptyNote>
         )}
         {batches.map((b) => (
           <Button variant="ghost"
@@ -285,8 +285,8 @@ export default function ResumeUploadPage({initialJobKey=''}:{initialJobKey?:stri
     void intakeGet<Capabilities>('/capabilities',controller.signal).then(value=>{if(!controller.signal.aborted)setCaps(value);}).catch(()=>undefined).finally(()=>{if(!controller.signal.aborted)setChecked(true);});
     return()=>controller.abort();
   },[attempt]);
-  if(!checked)return <Skeleton aria-label="Loading resume workspace" className="h-48 rounded-2xl border border-border bg-card"/>;
-  if(caps?.enabled)return <React.Suspense fallback={<Skeleton role="status" aria-label="Loading resume workspace" className="h-48 rounded-2xl"/>}><IntakeWorkspace capabilities={caps} initialJobKey={initialJobKey}/></React.Suspense>;
-  if(!legacyScreensAllowed())return <div role="alert" className="rounded-2xl border border-border bg-card p-6">Resume workspace is temporarily unavailable.<Button variant="outline" className="ml-3" onClick={()=>setAttempt(value=>value+1)}>Retry resume workspace</Button></div>;
+  if(!checked)return <Skeleton aria-label="Loading resume upload" className="h-48 rounded-2xl border border-border bg-card"/>;
+  if(caps?.enabled)return <React.Suspense fallback={<Skeleton role="status" aria-label="Loading resume upload" className="h-48 rounded-2xl"/>}><IntakeWorkspace capabilities={caps} initialJobKey={initialJobKey}/></React.Suspense>;
+  if(!legacyScreensAllowed())return <div role="alert" className="rounded-2xl border border-border bg-card p-6">Resume upload is not available right now. Please try again later.<Button variant="outline" className="ml-3" onClick={()=>setAttempt(value=>value+1)}>Try again</Button></div>;
   return <LegacyResumeUploadPage initialJobKey={initialJobKey}/>;
 }

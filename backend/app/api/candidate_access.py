@@ -21,7 +21,7 @@ class Access(BaseModel):
 async def assignment_token(payload:Access,request:Request,db=Depends(get_db)):
     if settings.mongodb_database!='primehire_admin_v2' or db is None: raise HTTPException(404,'Assessment access is unavailable')
     result=limiter.check('candidate-access:'+(request.client.host if request.client else 'unknown'),60,60)
-    if not result.allowed: raise HTTPException(429,'Too many access attempts; retry shortly')
+    if not result.allowed: raise HTTPException(429,'Too many attempts. Please wait a moment and try again.')
     assignment_id=payload.token.split('.')[0]
     if not re.fullmatch(r'ASGN-[a-f0-9]{32}',assignment_id) or not hmac.compare_digest(payload.token,share_token(assignment_id)):
         raise HTTPException(404,'Assessment link is invalid')

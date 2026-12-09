@@ -68,9 +68,12 @@ async def test_previous_interviewer_keeps_own_review_without_access_to_next_inte
     technical = await create(client)
     assert (await review(client, db, technical)).status_code == 200
     await create(client, round='managerial')
-    rows = (await client.get('/api/recruitment/applications', headers=headers('technical_interviewer'))).json()['items']
-    assert rows[0]['latestInterview']['interviewId'] == technical['interviewId']
-    assert rows[0]['activeInterview'] is None
+    items = (await client.get('/api/recruitment/applications', headers=headers('technical_interviewer'))).json()['items']
+    # As the job's assigned developer they list every application of the job; order is newest first.
+    rows = {row['applicationId']: row for row in items}
+    interviewed = rows[technical['applicationId']]
+    assert interviewed['latestInterview']['interviewId'] == technical['interviewId']
+    assert interviewed['activeInterview'] is None  # The managerial booking stays hidden.
 
 
 async def test_legacy_scheduled_booking_without_active_flag_is_not_lost_or_queued(client, db):

@@ -49,7 +49,7 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
   const [saving,setSaving] = useState(false);
   async function loadDirectory() {
     const res = await authFetch('/api/companies');
-    if (!res.ok) throw new Error(res.status===404 ? 'Company directory is unavailable. Restart the backend to load the company routes.' : 'Could not load companies and permissions');
+    if (!res.ok) throw new Error(res.status===404 ? 'Company details are not available right now. Please try again later or contact support.' : 'We could not load companies and permissions. Please try again.');
 
     setDirectory(await res.json());
   }
@@ -58,11 +58,11 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
     setError(null);
     try {
       const res = await authFetch(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      if (!res.ok) throw new Error((await res.json()).detail || 'Could not save change');
+      if (!res.ok) throw new Error((await res.json()).detail || 'We could not save your change. Please try again.');
       await loadDirectory();
       setRequested('');
       setCompanyName('');
-    } catch (err) { setError(err instanceof Error ? err.message : 'Could not save change'); }
+    } catch (err) { setError(err instanceof Error ? err.message : 'We could not save your change. Please try again.'); }
     finally { setSaving(false); }
   }
 
@@ -101,12 +101,12 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
       const res = await authFetch('/api/users');
       if (res.status === 403 && currentUser?.role === 'admin') {setUsers([]); return;}
       if (!res.ok) {
-        throw new Error('Failed to load users');
+        throw new Error('We could not load the team. Please try again.');
       }
       const data = await res.json();
       setUsers(data);
     } catch (err: any) {
-      setError(err.message || 'Error loading users');
+      setError(err.message || 'We could not load the team. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -136,8 +136,8 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
       });
 
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({ detail: 'Failed to invite user' }));
-        throw new Error(errData.detail || 'Failed to invite user');
+        const errData = await res.json().catch(() => ({ detail: 'We could not send the invitation. Please try again.' }));
+        throw new Error(errData.detail || 'We could not send the invitation. Please try again.');
       }
 
       const data = await res.json();
@@ -146,7 +146,7 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
       void loadDirectory().catch(err=>setError(err.message));
       fetchUsers();
     } catch (err: any) {
-      setError(err.message || 'Failed to invite user');
+      setError(err.message || 'We could not send the invitation. Please try again.');
     } finally {
       setInviteLoading(false);
     }
@@ -172,7 +172,7 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
     try {
       const res = await authFetch(`/api/users/${target.userId}/invite`, {method:'POST'});
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || 'Failed to create invitation');
+      if (!res.ok) throw new Error(data.detail || 'We could not create the invitation. Please try again.');
       setInviteEmail(target.email);
       setInviteName(target.name);
       setInviteUrl(teamInvitationUrl(data.inviteUrl));
@@ -203,7 +203,7 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
       setViewAsReason('');
       onViewAs?.();
     } catch (err: any) {
-      alert(err.message || 'Failed to switch view');
+      alert(err.message || 'We could not switch the view. Please try again.');
     } finally {
       setViewAsLoading(false);
     }
@@ -218,16 +218,16 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {accessUser&&<Modal onClose={()=>setAccessUser(null)} dismissible={!accessSaving} labelledBy="team-access-title"><h2 id="team-access-title" className="text-xl font-bold">Access for {accessUser.name}</h2><p className="my-4 text-sm text-muted-foreground">Choose what this person can do in their assigned jobs.</p><JobAccessEditor value={userAccess} onChange={setUserAccess} allowed={defaultJobAccess(accessUser.role)}/>{accessError&&<p role="alert" className="mt-3 text-sm text-destructive">{accessError}</p>}<div className="mt-6 flex justify-end gap-2"><Button variant="ghost" className="rounded-lg border border-border px-4 py-2 text-sm" disabled={accessSaving} onClick={()=>setAccessUser(null)}>Cancel</Button><Button variant="ghost" className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground" disabled={accessSaving} onClick={async()=>{setAccessSaving(true);try{const r=await authFetch(`/api/users/${accessUser.userId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({jobAccess:userAccess})});if(!r.ok){const d=await r.json();throw new Error(d.detail||'Could not update access');}setAccessUser(null);void fetchUsers();}catch(e){setAccessError(e instanceof Error?e.message:'Could not update access');}finally{setAccessSaving(false);}}}>{accessSaving?'Saving…':'Save access'}</Button></div></Modal>}
+      {accessUser&&<Modal onClose={()=>setAccessUser(null)} dismissible={!accessSaving} labelledBy="team-access-title"><h2 id="team-access-title" className="text-xl font-bold">Access for {accessUser.name}</h2><p className="my-4 text-sm text-muted-foreground">Choose what this person can do in their assigned jobs.</p><JobAccessEditor value={userAccess} onChange={setUserAccess} allowed={defaultJobAccess(accessUser.role)}/>{accessError&&<p role="alert" className="mt-3 text-sm text-destructive">{accessError}</p>}<div className="mt-6 flex justify-end gap-2"><Button variant="ghost" className="rounded-lg border border-border px-4 py-2 text-sm" disabled={accessSaving} onClick={()=>setAccessUser(null)}>Cancel</Button><Button variant="ghost" className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground" disabled={accessSaving} onClick={async()=>{setAccessSaving(true);try{const r=await authFetch(`/api/users/${accessUser.userId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({jobAccess:userAccess})});if(!r.ok){const d=await r.json();throw new Error(d.detail||'We could not update access. Please try again.');}setAccessUser(null);void fetchUsers();}catch(e){setAccessError(e instanceof Error?e.message:'We could not update access. Please try again.');}finally{setAccessSaving(false);}}}>{accessSaving?'Saving…':'Save access'}</Button></div></Modal>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b pb-5 border-border dark:border-border">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground dark:text-white flex items-center gap-2.5">
             <Users className="h-6 w-6 text-warning dark:text-warning" />
-            Team & User Management
+            Team and Access
           </h1>
           <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
-            Manage your organization members, assign roles, and issue invitation links.
+            Add team members, choose what each person can do, and send invitation links.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -264,7 +264,7 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
             <option value="">Choose a permission</option>
             {directory.catalog.filter(p=>!directory.granted.includes(p)&&!directory.pending.includes(p)).map(p=><option key={p} value={p}>{permissionLabel(p)}</option>)}
           </select>
-          <Button disabled={saving||!requested} onClick={()=>void changeCompany('/api/companies/requests/'+requested,'POST')}>Request from super admin</Button>
+          <Button disabled={saving||!requested} onClick={()=>void changeCompany('/api/companies/requests/'+requested,'POST')}>Request from a Super Admin</Button>
           {directory.pending.length>0&&<p>Pending approval · {directory.pending.map(permissionLabel).join(', ')}</p>}
         </>}
       </section>}
@@ -283,7 +283,7 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
         ) : users.length === 0 && !directory?.companies?.length ? (
           <div className="text-center p-12 text-muted-foreground">
             <Users className="h-10 w-10 mx-auto mb-2 text-muted-foreground dark:text-foreground" />
-            <p>No users found in this organization.</p>
+            <p>No team members found.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -344,7 +344,7 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
 
                     </div>
                   </article>)}
-                  {!company.members.length&&<p className="text-sm text-muted-foreground">No employees yet. Invite a member to this company.</p>}
+                  {!company.members.length&&<p className="text-sm text-muted-foreground">No team members yet. Invite someone to this company.</p>}
                 </div>
               </section>)}
             </div>
@@ -417,7 +417,7 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
                     </select>
                   </label>
                   {inviteRole==='admin' && <fieldset className="max-h-52 overflow-y-auto rounded border p-3">
-                    <legend>Company admin permissions</legend>
+                    <legend>Company administrator permissions</legend>
                     <label className="flex items-center gap-2 py-1 font-medium"><input type="checkbox" checked={!!directory?.catalog.length && permissions.length===directory.catalog.length} onChange={e=>setPermissions(e.target.checked?(directory?.catalog??[]):[])}/>Select all permissions</label>
                     {directory?.catalog?.map(p=><label key={p} className="flex items-center gap-2 py-1">
                       <input type="checkbox" checked={permissions.includes(p)} onChange={e=>setPermissions(e.target.checked?[...permissions,p]:permissions.filter(value=>value!==p))}/>
@@ -425,7 +425,7 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
                     </label>)}
                   </fieldset>}
                 </>}
-                {inviteRole==='leadership'?<p className="rounded-lg border border-border bg-muted p-3 text-xs text-muted-foreground">Dedicated leadership dashboard with read-only hiring metrics. Candidate contacts, review comments and operational controls are not included.</p>:<JobAccessEditor value={inviteAccess} onChange={setInviteAccess} allowed={defaultJobAccess(inviteRole)} disabled={['admin','super_admin'].includes(inviteRole)}/>}
+                {inviteRole==='leadership'?<p className="rounded-lg border border-border bg-muted p-3 text-xs text-muted-foreground">A leadership dashboard that shows hiring numbers only. It does not include candidate contact details, review comments or any settings.</p>:<JobAccessEditor value={inviteAccess} onChange={setInviteAccess} allowed={defaultJobAccess(inviteRole)} disabled={['admin','super_admin'].includes(inviteRole)}/>}
                 <div className="flex justify-end gap-2.5 pt-2">
                   <Button variant="ghost"
                     type="button"
@@ -482,14 +482,14 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
 
       {/* SuperAdmin View-As Confirmation Modal */}
       {targetUser && (
-        <Modal onClose={() => setTargetUser(null)} label="Impersonate User" dismissible={!viewAsLoading} className="max-w-md p-6 space-y-4">
+        <Modal onClose={() => setTargetUser(null)} label="View as this person" dismissible={!viewAsLoading} className="max-w-md p-6 space-y-4">
             <h2 className="text-lg font-bold text-foreground dark:text-white flex items-center gap-2">
               <Eye className="h-5 w-5 text-warning" />
-              Impersonate User
+              View as this person
             </h2>
             <p className="text-xs text-muted-foreground dark:text-muted-foreground">
               You are about to switch to the view of <strong className="text-foreground dark:text-foreground">{targetUser.name}</strong> ({targetUser.email}).
-              Per security policy, all view-as actions are audited and operate in read-only mode.
+              For security, everything you do while viewing as someone else is recorded, and you can only look, not change anything.
             </p>
 
             <form onSubmit={handleConfirmViewAs} className="space-y-4">
@@ -502,7 +502,7 @@ export const UsersManagementPage: React.FC<{ onViewAs?: () => void }> = ({ onVie
                   rows={3}
                   value={viewAsReason}
                   onChange={(e) => setViewAsReason(e.target.value)}
-                  placeholder="e.g. Investigating issue with candidate assignment visibility reported in ticket #1234"
+                  placeholder="e.g. Looking into a problem a candidate reported with their assessment"
                   className="w-full px-3 py-2 border rounded-lg text-sm bg-background dark:bg-background dark:border-border text-foreground dark:text-white"
                 />
               </div>

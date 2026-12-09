@@ -41,8 +41,8 @@ export default function Header({
             {initialsFromId(meta.candidateId)}
           </div>
           <div className="min-w-0 break-words">
-            <h1 className="text-xl font-bold text-foreground">Candidate #{shortId(meta.candidateId, 10)}</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">Job ID: {shortId(meta.jobId, 14)}</p>
+            <h1 className="text-xl font-bold text-foreground">Candidate report</h1>
+            <p className="text-sm text-muted-foreground mt-0.5">Job reference: {shortId(meta.jobId, 14)}</p>
             <div className="flex flex-wrap items-center gap-4 mt-3 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <Calendar size={14} /> {formatDate(meta.submittedAt)}

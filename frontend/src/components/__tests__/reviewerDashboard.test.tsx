@@ -27,7 +27,7 @@ describe("Personal reviewer dashboard", () => {
     expect(bucket).toHaveBeenLastCalledWith("today");
     fireEvent.click(screen.getByRole("button", { name: "Prepare for interview" }));
     expect(open).toHaveBeenCalledWith(row);
-    expect(screen.queryByText("Recruitment roadmap")).not.toBeInTheDocument();
+    expect(screen.queryByText("Hiring steps")).not.toBeInTheDocument();
     expect(screen.getByText(/technical reviewer’s feedback/)).toBeVisible();
   });
 

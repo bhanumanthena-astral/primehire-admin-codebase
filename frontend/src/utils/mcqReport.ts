@@ -61,12 +61,12 @@ export function normalizeMcq(question:RecordValue,originals:RecordValue[]=[]):Mc
   return {outcome,options,selectedOptionId,correctOptionId,hasMissingOptionText:options.some(o=>!o.text)};
 }
 export function mcqSummary(result:McqResult):string {
-  if(result.outcome==='pending')return 'This answer has not been evaluated yet.';
+  if(result.outcome==='pending')return 'This answer has not been scored yet.';
   if(result.outcome==='unanswered')return 'The candidate has not selected any option.';
-  if(result.outcome==='unknown')return 'The correct answer is unavailable in this report.';
-  if(result.outcome==='correct')return 'You have selected the right option.';
+  if(result.outcome==='unknown')return 'The correct answer is not available in this report.';
+  if(result.outcome==='correct')return 'The candidate chose the right answer.';
   const correct=result.options.find(o=>o.id===result.correctOptionId);
-  return 'You have selected the wrong option. Correct answer: '+result.correctOptionId+'. '+(correct?.text??'Option '+result.correctOptionId+' (text unavailable)')+'.';
+  return 'The candidate chose the wrong answer. Correct answer: '+result.correctOptionId+'. '+(correct?.text??'Option '+result.correctOptionId+' (text unavailable)')+'.';
 }
 export const mcqOutcomeLabel=(result:McqResult)=>({correct:'Correct answer',incorrect:'Incorrect answer',unanswered:'Not answered',pending:'Awaiting evaluation',unknown:'Answer review'})[result.outcome];
 export function mcqOptionLabel(result:McqResult,id:string):string {
@@ -74,4 +74,4 @@ export function mcqOptionLabel(result:McqResult,id:string):string {
   const correct=result.outcome!=='pending'&&id===result.correctOptionId;
   return selected&&correct?'Selected · Correct answer':correct?'Correct answer':selected?'Candidate’s selection':'';
 }
-export const missingOptionMessage='Some option text is unavailable. Answer IDs from the report are shown where the original options could not be matched.';
+export const missingOptionMessage='Some answer text is missing, so a reference code is shown instead.';

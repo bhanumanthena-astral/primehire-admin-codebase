@@ -45,7 +45,7 @@ function ReviewCard({ review }: { review: any }) {
             <dd className="mt-2 text-3xl font-semibold tabular-nums text-accent">{String(value)}<span className="ml-1 text-sm font-medium text-muted-foreground">/ 5</span></dd>
             <RatingScale value={Number(value)}/>
           </div>)}
-        </dl> : <p className="text-sm text-muted-foreground">No ratings recorded for this round.</p>}
+        </dl> : <p className="text-sm text-muted-foreground">No ratings for this round.</p>}
       </section>
       <p className="mt-3 whitespace-pre-wrap text-sm">
         <strong>Strengths: </strong>
@@ -63,7 +63,7 @@ function ReviewCard({ review }: { review: any }) {
       {review.notes && <p className="mt-3 whitespace-pre-wrap text-sm"><strong>Managerial notes: </strong>{review.notes}</p>}
       {review.managerialSummary && <section className="mt-4 space-y-2 rounded-lg border border-border p-4">
         <h4 className="font-semibold">AI managerial summary · {review.managerialSummary.status}</h4>
-        <p className="text-xs text-muted-foreground">AI-assisted feedback for human review. The interviewer’s recommendation remains authoritative.</p>
+        <p className="text-xs text-muted-foreground">This feedback was drafted with AI to help you. The interviewer’s own recommendation is what counts.</p>
         {review.managerialSummary.error && <p role="status" className="text-sm">{review.managerialSummary.error}</p>}
         {review.managerialSummary.content && <>
           <p className="whitespace-pre-wrap text-sm">{review.managerialSummary.content.overview}</p>
@@ -196,7 +196,7 @@ export function InterviewReviewPage({
         ? ["ownership", "leadership", "communication", "cultureFit"]
         : ["communication", "cultureFit"];
   const close = () => {
-    if ((evaluationDirty || dirtyQuestions.size > 0) && !window.confirm('Discard unsaved interview review or question changes?')) return;
+    if ((evaluationDirty || dirtyQuestions.size > 0) && !window.confirm('Discard your unsaved review or question changes?')) return;
     onClose();
   };
   useEffect(() => {
@@ -228,7 +228,7 @@ export function InterviewReviewPage({
         });
     } catch(cause) {
       reviewSubmissionStarted.current=false;
-      setBusy(false);setError(cause instanceof Error?cause.message:'Your review could not be submitted. Please try again.');
+      setBusy(false);setError(cause instanceof Error?cause.message:'We could not submit your review. Please try again.');
       return;
     }
     // The successful POST is authoritative; a later list refresh cannot turn a
@@ -261,7 +261,7 @@ export function InterviewReviewPage({
             <p className="mt-1 text-sm text-muted-foreground">
               {row.jobTitle}
             </p>
-            <p className="mt-1 break-all text-xs text-muted-foreground">Candidate {row.candidate.applicantId} · Application {row.applicationId} · Round {row.interviewId}</p>
+            <p className="mt-1 break-all text-xs text-muted-foreground">{row.candidate.name || 'Candidate'}</p>
             <p className="mt-1 text-xs text-muted-foreground">Application stage: {row.application.currentStage === "HR_ROUND" ? "HR stage" : stageLabel(row.application.currentStage)} · This interview: {row.round === "hr" ? "HR" : stageLabel(row.round)}</p>
           </div>
         </div>
@@ -380,15 +380,15 @@ export function InterviewReviewPage({
                               `/interviews/${row.interviewId}/reveal`,
                               {
                                 reason:
-                                  "Contact details required for the assigned interview",
+                                  "Contact details needed for this interview",
                               },
                             ),
                           ),
-                        "Contact reveal recorded in the audit history.",
+                        "Showing the contact details has been recorded.",
                       )
                     }
                   >
-                    Reveal contact
+                    Show contact details
                   </Button>
                 )}
                 {row.canDownload && (
@@ -474,18 +474,18 @@ export function InterviewReviewPage({
               <ReviewCard key={r.reviewId} review={r} />
             ))}
             {row.review ? (
-              <><ReviewCard review={row.review} />{row.round === 'managerial' && row.interviewerId === row.review.reviewerId && row.review.managerialSummary?.status !== 'completed' && <Button disabled={busy||readOnly} variant="outline" onClick={() => void run(() => recruitmentRequest(`/interviews/${row.interviewId}/managerial-summary`, {}), 'AI summary generation finished.')}>Retry AI summary</Button>}</>
+              <><ReviewCard review={row.review} />{row.round === 'managerial' && row.interviewerId === row.review.reviewerId && row.review.managerialSummary?.status !== 'completed' && <Button disabled={busy||readOnly} variant="outline" onClick={() => void run(() => recruitmentRequest(`/interviews/${row.interviewId}/managerial-summary`, {}), 'The AI summary is ready.')}>Retry AI summary</Button>}</>
             ) : row.canReview ? (
               <form onSubmit={submit} onChange={() => setEvaluationDirty(true)}>
                 <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-5 rounded-2xl border border-border bg-card p-4 sm:p-6">
-                {!readOnly&&reviewNotStarted&&<p id="review-availability" role="status" className="rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm">Review submission opens at <strong>{formatTime(row.startsAt)} IST</strong>. You can prepare your feedback now; Submit review becomes available automatically when the interview starts.</p>}
+                {!readOnly&&reviewNotStarted&&<p id="review-availability" role="status" className="rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm">You can submit your review from <strong>{formatTime(row.startsAt)} IST</strong>. You can write your feedback now. The Submit button will turn on when the interview starts.</p>}
                 <h3 className="flex items-center gap-2 font-bold">
                   <MessageSquare className="h-4 w-4" />
                   Your interview review
                 </h3>
                 <fieldset className="rounded-2xl border border-primary/25 bg-[var(--primary-soft)] p-4 sm:p-5">
                   <legend className="px-2 text-base font-semibold">Your ratings</legend>
-                  <p className="mb-4 text-sm text-muted-foreground">Rate each area out of 5, then add the evidence and your recommendation below.</p>
+                  <p className="mb-4 text-sm text-muted-foreground">Rate each area out of 5, then add your notes and recommendation below.</p>
 
                     <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
                   {criteria.map((c:string) => (
@@ -542,7 +542,7 @@ export function InterviewReviewPage({
                   />
                 </label>
                 {row.round === 'managerial' && <label className="block space-y-2 text-sm font-medium">Managerial notes
-                  <Textarea aria-label="Managerial notes" value={notes} onChange={e => setNotes(e.target.value)} maxLength={10000} placeholder="Additional observations from this interview" />
+                  <Textarea aria-label="Managerial notes" value={notes} onChange={e => setNotes(e.target.value)} maxLength={10000} placeholder="Other notes from this interview" />
                   <span className="text-xs text-muted-foreground">{notes.length}/10000 · {row.evaluationDraft ? `Draft saved ${formatTime(row.evaluationDraft.updatedAt)}` : 'Not saved'}</span>
                 </label>}
                 <label className="block space-y-2 text-sm font-medium">
@@ -554,7 +554,7 @@ export function InterviewReviewPage({
                   >
                     <option value="advance">
                       {row.round === "technical"
-                        ? "Proceed to managerial"
+                        ? "Move to managerial round"
                         : row.round === "managerial"
                           ? "Proceed to HR"
                           : "Recommend offer"}
@@ -564,7 +564,7 @@ export function InterviewReviewPage({
                         ? "Do not hire"
                         : "Recommend rejection"}
                     </option>
-                    <option value="hold">Hold — follow up later</option>
+                    <option value="hold">Put on hold and follow up later</option>
                     {row.round !== "hr" && (
                       <option value="another_round">
                         Another interview in this round
@@ -591,7 +591,7 @@ export function InterviewReviewPage({
                 {row.round === 'managerial' && <Button type="button" variant="outline" disabled={busy} onClick={() => void run(async () => {
                   await recruitmentRequest(`/interviews/${row.interviewId}/evaluation-draft`, { expectedRevision: row.revision, strengths, concerns, comments, notes, decision, scorecard: Object.fromEntries(criteria.map(key => [key, scorecard[key] || 3])), followUpAt: followup ? new Date(`${followup}+05:30`).toISOString() : null });
                   setEvaluationDirty(false);
-                }, 'Managerial draft saved. The evaluation has not been submitted.')}>Save draft</Button>}
+                }, 'Draft saved. Your evaluation has not been submitted yet.')}>Save draft</Button>}
                 <Button
                   type="submit"
                   className="self-start"
@@ -618,7 +618,7 @@ export function InterviewReviewPage({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-bold">
-                  HR questions based on the JD and resume
+                  HR questions based on the job description and resume
                 </h3>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Motivation, communication, teamwork, ownership and role expectations.
@@ -634,7 +634,7 @@ export function InterviewReviewPage({
                         `/interviews/${row.interviewId}/questions`,
                         { expectedRevision: row.revision },
                       ),
-                    "HR question set ready.",
+                    "HR questions are ready.",
                   )
                 }
               >
@@ -648,7 +648,7 @@ export function InterviewReviewPage({
             </div>
             {confirmQuestions && (
               <section aria-label="Confirm HR question regeneration" className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
-                <p className="text-sm">Replace these unused suggestions with 10 HR questions based on the current JD and resume?</p>
+                <p className="text-sm">Replace these unused suggestions with 10 new HR questions based on the job description and resume?</p>
                 <div className="flex gap-2">
                   <Button disabled={busy || !!questionsUsed || dirtyQuestions.size > 0} onClick={() => {
                     setConfirmQuestions(false);
@@ -656,8 +656,8 @@ export function InterviewReviewPage({
                       expectedRevision: row.revision, regenerate: true,
                       expectedQuestionRevision: row.questions.revision,
                     }), "HR questions regenerated.");
-                  }}>Replace unused questions</Button>
-                  <Button variant="ghost" disabled={busy} onClick={() => setConfirmQuestions(false)}>Keep current questions</Button>
+                  }}>Replace questions</Button>
+                  <Button variant="ghost" disabled={busy} onClick={() => setConfirmQuestions(false)}>Keep these questions</Button>
                 </div>
               </section>
             )}
@@ -813,8 +813,8 @@ export function InterviewReviewPage({
                       setAction(null);
                     },
                     action === "send-invitation"
-                      ? "Invitation request recorded. Check delivery status below."
-                      : action==="confirm-rejection"?"Candidate rejected. Rejection email queued.":"Action recorded.",
+                      ? "Invitation is on its way. Check the delivery status below."
+                      : action==="confirm-rejection"?"Candidate rejected. The rejection email is on its way.":"Action recorded.",
                   );
                 }}
               >
@@ -823,8 +823,8 @@ export function InterviewReviewPage({
                   {action === "cancel"
                     ? "Cancel this interview?"
                     : action === "confirm-rejection"
-                      ? "Approve this rejection?"
-                      : "Send this candidate the current schedule?"}
+                      ? "Confirm this rejection?"
+                      : "Send the interview schedule to this candidate?"}
                 </h4>
                 <label className="block text-sm">
                   Reason
@@ -935,7 +935,7 @@ function QuestionEditor({
       />
       <Textarea
         aria-label={`Answer ${index + 1}`}
-        placeholder="Record the candidate’s answer"
+        placeholder="Write down the candidate’s answer"
         value={answer}
         onChange={(e) => setAnswer(e.target.value)}
         maxLength={3000}

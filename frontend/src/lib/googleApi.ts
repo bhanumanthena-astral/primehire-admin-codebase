@@ -10,14 +10,14 @@ export async function googleRequest<T>(path:string, body?:unknown, method=body==
     method, signal:requestSignal, credentials:'include', headers:{'Content-Type':'application/json'},
     ...(body===undefined?{}:{body:JSON.stringify(body)}),
   });
-  const data=await response.json().catch(()=>({detail:'Google Calendar request failed'}));
-  if(!response.ok) throw new Error(typeof data.detail==='string'?data.detail:'Google Calendar request failed');
+  const data=await response.json().catch(()=>({detail:'We could not reach Google Calendar. Please try again.'}));
+  if(!response.ok) throw new Error(typeof data.detail==='string'?data.detail:'We could not reach Google Calendar. Please try again.');
   return data;
   },signal);
 }
 
 export function followGoogle(url:string) {
   const target=new URL(url);
-  if(target.origin!=='https://accounts.google.com'||target.pathname!=='/o/oauth2/v2/auth') throw new Error('Invalid Google authorization address');
+  if(target.origin!=='https://accounts.google.com'||target.pathname!=='/o/oauth2/v2/auth') throw new Error('We could not connect to Google. Please try again.');
   window.location.assign(target.href);
 }

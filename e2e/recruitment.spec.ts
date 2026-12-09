@@ -8,7 +8,7 @@ async function login(page: Page, email = "admin@example.com") {
     await page.getByRole("button", { name: /^Recruitment Tracker/ }).click();
   else {
     await expect(page.getByRole('region',{name:'Your interview overview'})).toBeVisible();
-    await expect(page.getByRole('heading',{name:'Recruitment roadmap'})).toHaveCount(0);
+    await expect(page.getByRole('heading',{name:'Hiring steps'})).toHaveCount(0);
     await page.screenshot({path:`test-results/recruitment/${email.split('@')[0]}-overview.png`,fullPage:true});
     if (email === 'managerial_interviewer@example.com') {
       await page.evaluate(()=>document.documentElement.classList.add('dark'));
@@ -30,7 +30,7 @@ test("recruiter schedules manually and sees shared calendar and professional inv
     page.getByRole("heading", { name: "Recruitment workspace" }),
   ).toBeVisible();
   await page
-    .getByLabel("Search recruitment candidates")
+    .getByLabel("Search candidates")
     .fill("Interview Candidate 0");
   await page
     .getByRole("article")
@@ -65,7 +65,7 @@ test("recruiter schedules manually and sees shared calendar and professional inv
   await bookedCard.getByRole('button',{name:'Candidate roadmap',exact:true}).click();
   const roadmap=page.getByRole('region',{name:'Candidate roadmap',exact:true});
   await expect(roadmap.getByRole('heading',{name:'Interview Candidate 0',exact:true})).toBeVisible();
-  await expect(roadmap.getByRole('list',{name:'Candidate recruitment history'})).toContainText('Recruiter approved this technical interview');
+  await expect(roadmap.getByRole('list',{name:'Candidate hiring history'})).toContainText('Recruiter approved this technical interview');
   const roadmapRect=(await roadmap.boundingBox())!;
   const mainRect=(await page.locator('#main-content').boundingBox())!;
   expect(Math.abs(roadmapRect.x+roadmapRect.width/2-mainRect.x-mainRect.width/2)).toBeLessThan(3);
@@ -125,20 +125,20 @@ test("technical reviewer sees assigned candidate, submits locked review and has 
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.screenshot({path:'test-results/recruitment/technical-overview-dark.png',fullPage:true});
   await page.getByRole('button',{name:'Switch to light mode'}).click();
-  await page.getByLabel("Interview view filter").click();
+  await page.getByLabel("Show").click();
   await page
     .getByRole("option", { name: "Pending reviews", exact: true })
     .click();
   const card = page
     .getByRole("article")
     .filter({ hasText: "Interview Candidate 1" });
-  await card.getByRole("button", { name: "View candidate & review" }).click();
+  await card.getByRole("button", { name: "View candidate and review" }).click();
   const dialog = page.getByRole("region",{name:"Interview Candidate 1 interview workspace"});
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect((await dialog.boundingBox())!.width).toBeGreaterThan(1200);
   await dialog.getByRole('button',{name:'Back to interviews'}).click();
-  await expect(card.getByRole('button',{name:'View candidate & review'})).toBeFocused();
-  await card.getByRole('button',{name:'View candidate & review'}).click();
+  await expect(card.getByRole('button',{name:'View candidate and review'})).toBeFocused();
+  await card.getByRole('button',{name:'View candidate and review'}).click();
   await expect(
     dialog.getByText("Assessment score", { exact: true }),
   ).toBeVisible();
@@ -168,14 +168,14 @@ test("technical reviewer sees assigned candidate, submits locked review and has 
   await dialog
     .getByRole("button", { name: "Submit review", exact: true })
     .click();
-  const success=page.getByRole('heading',{name:'Review submitted successfully'});
+  const success=page.getByRole('heading',{name:'Review submitted'});
   await expect(success).toBeVisible();
   await expect(page.getByRole('navigation',{name:'Recruitment workspace'}).getByRole('button',{name:'My interviews',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByText('Congratulations, Rahul!',{exact:false})).toBeVisible();
-  const illustration=page.getByRole('img',{name:'A friendly 3D colleague showing appreciation'});
+  const illustration=page.getByRole('img',{name:'A friendly illustration saying thank you'});
   await expect(illustration).toBeVisible();
   await expect.poll(()=>illustration.evaluate((image:HTMLImageElement)=>image.complete&&image.naturalWidth>0)).toBe(true);
-  await expect(page.getByLabel('Interview view filter')).toContainText('Completed reviews');
+  await expect(page.getByLabel('Show')).toContainText('Completed reviews');
   await page.screenshot({path:'test-results/recruitment/review-submission-success.png',fullPage:true});
   await page.getByRole('button',{name:'Switch to dark mode'}).click();
   await page.screenshot({path:'test-results/recruitment/review-submission-success-dark.png',fullPage:true});
@@ -213,14 +213,14 @@ test("managerial portal has assigned work and review decisions", async ({
   await expect(
     page.getByRole("heading", { name: "Managerial Interview Portal" }),
   ).toBeVisible();
-  await page.getByLabel("Interview view filter").click();
+  await page.getByLabel("Show").click();
   await page
     .getByRole("option", { name: "Pending reviews", exact: true })
     .click();
   await page
     .getByRole("article")
     .filter({ hasText: "Interview Candidate 2" })
-    .getByRole("button", { name: "View candidate & review" })
+    .getByRole("button", { name: "View candidate and review" })
     .click();
   const workspace=page.getByRole('region',{name:'Interview Candidate 2 interview workspace'});
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -240,7 +240,7 @@ test("HR generates ten questions, records answer and compensation", async ({
   await expect(
     page.getByRole("heading", { name: "HR Interview Portal" }),
   ).toBeVisible();
-  await page.getByLabel("Interview view filter").click();
+  await page.getByLabel("Show").click();
   await page
     .getByRole("option", { name: "Pending reviews", exact: true })
     .click();
@@ -255,17 +255,17 @@ test("HR generates ten questions, records answer and compensation", async ({
   expect((await profilePage.boundingBox())!.width).toBe(390);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:'test-results/recruitment/hr-candidate-profile-mobile.png',fullPage:true});
-  await profilePage.getByRole('button',{name:'View interview & review'}).click();
+  await profilePage.getByRole('button',{name:'View interview and review'}).click();
   const profileReview=page.getByRole('region',{name:'Interview Candidate 3 interview workspace'});
   await expect(profileReview).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await profileReview.getByRole('button',{name:'Back to interviews'}).click();
-  await expect(hrCard.getByRole('button',{name:'View candidate & review'})).toBeFocused();
+  await expect(hrCard.getByRole('button',{name:'View candidate and review'})).toBeFocused();
   await page.setViewportSize({width:1920,height:1080});
   await page
     .getByRole("article")
     .filter({ hasText: "Interview Candidate 3" })
-    .getByRole("button", { name: "View candidate & review" })
+    .getByRole("button", { name: "View candidate and review" })
     .click();
   const dialog = page.getByRole('region',{name:'Interview Candidate 3 interview workspace'});
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -296,51 +296,51 @@ test("HR generates ten questions, records answer and compensation", async ({
   await dialog.getByLabel('Candidate strengths').fill('Thoughtful communication and a clear motivation for the role');
   await dialog.getByLabel('Review reasons').fill('HR feedback is recorded after discussing expectations and fit');
   await dialog.getByRole('button',{name:'Submit review',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Review submitted successfully'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Review submitted'})).toBeVisible();
   await expect(page.getByText('Your HR interview feedback',{exact:false})).toBeVisible();
-  await expect(page.getByLabel('Interview view filter')).toContainText('Completed reviews');
+  await expect(page.getByLabel('Show')).toContainText('Completed reviews');
 });
 
 test('managerial advancement remains discoverable until HR is scheduled', async ({page,browser})=>{
   await login(page, 'managerial_interviewer@example.com');
-  await page.getByRole('combobox',{name:'Interview view filter'}).click();
+  await page.getByRole('combobox',{name:'Show'}).click();
   await page.getByRole('option',{name:'Pending reviews',exact:true}).click();
-  await page.getByRole('article').filter({hasText:'Interview Candidate 2'}).getByRole('button',{name:'View candidate & review'}).click();
+  await page.getByRole('article').filter({hasText:'Interview Candidate 2'}).getByRole('button',{name:'View candidate and review'}).click();
   await page.getByRole('tab',{name:'Reviews & decision'}).click();
   await page.getByLabel('Candidate strengths').fill('Strong leadership and ownership demonstrated');
   await page.getByLabel('Review reasons').fill('Ready for the HR discussion after managerial review');
   await page.getByRole('button',{name:'Submit review',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Review submitted successfully'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Review submitted'})).toBeVisible();
   await expect(page.getByText('Congratulations, Srinivas!',{exact:false})).toBeVisible();
-  await expect(page.getByLabel('Interview view filter')).toContainText('Completed reviews');
+  await expect(page.getByLabel('Show')).toContainText('Completed reviews');
   await page.getByRole('button',{name:'Continue to interviews'}).click();
-  await expect(page.getByRole('heading',{name:'Review submitted successfully'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Review submitted'})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Managerial Interview Portal'})).toBeFocused();
   const context=await browser.newContext();
   try {
     const admin=await context.newPage();
     await login(admin);
     await admin.getByRole('button',{name:'Interviews',exact:true}).click();
-    await admin.getByRole('combobox',{name:'Interview view filter'}).click();
-    await admin.getByRole('option',{name:'HR interview scheduling pending',exact:true}).click();
+    await admin.getByRole('combobox',{name:'Show'}).click();
+    await admin.getByRole('option',{name:'HR interview not scheduled yet',exact:true}).click();
     const card=admin.getByRole('article').filter({hasText:'Interview Candidate 2'});
     await expect(card).toBeVisible();
-    await card.getByRole('button',{name:'View candidate & reviews'}).click();
+    await card.getByRole('button',{name:'View candidate and reviews'}).click();
     await expect(admin.getByRole('heading',{name:'Interview Candidate 2',exact:true})).toBeVisible();
     await admin.getByRole('tab',{name:'Reviews & decision'}).click();
     await expect(admin.getByText('Strong leadership and ownership demonstrated',{exact:false})).toBeVisible();
     await admin.getByRole('button',{name:'Back to interviews'}).click();
     await card.getByRole('button',{name:'Schedule HR interview'}).click();
     await expect(admin.getByRole('dialog').getByRole('combobox',{name:'Interview round'})).toHaveAttribute('value','hr');
-    await expect(admin.getByLabel('Manual exception reason')).toHaveCount(0);
+    await expect(admin.getByLabel('Reason for skipping the usual order')).toHaveCount(0);
     await admin.screenshot({path:'test-results/recruitment/hr-handoff-scheduling.png',fullPage:true});
   } finally { await context.close(); }
 });
 
 test('recruiter compares the talent pool, reviews historical context and reuses the same candidate', async ({page})=>{
   await login(page);
-  await page.getByRole('button',{name:'Intelligent talent pool',exact:true}).click();
-  await page.getByLabel('Recruitment job scope').click();
+  await page.getByRole('button',{name:'Talent Pool',exact:true}).click();
+  await page.getByLabel('Job').click();
   await page.getByRole('option',{name:'Recruitment Platform Engineer',exact:true}).click();
   await page.getByRole('button',{name:'Compare talent pool',exact:true}).click();
   const card=page.getByRole('article').filter({hasText:'Interview Candidate 6'});
@@ -350,7 +350,7 @@ test('recruiter compares the talent pool, reviews historical context and reuses 
   const dialog=page.getByRole('dialog');
   await expect(dialog.getByText('Strong Python service design',{exact:false})).toBeVisible();
   await expect(dialog.getByText('Joining availability did not match the earlier role',{exact:true})).toBeVisible();
-  await dialog.getByLabel('Talent reuse reason').fill('Recruiter approved reconsideration after reviewing the previous journey');
+  await dialog.getByLabel('Reason for considering this candidate again').fill('Recruiter approved reconsideration after reviewing the previous journey');
   await dialog.getByRole('button',{name:'Add to this job for review'}).click();
   await expect(page.getByText(/Candidate is associated with this job at/)).toBeVisible();
   await page.setViewportSize({width:390,height:844});
@@ -371,11 +371,11 @@ test('developer range table bulk shortlist reaches the admin scheduling queue', 
   await page.getByPlaceholder('Passcode').fill('Browser-test-only-2026!');
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
   await page.getByRole('button',{name:'Jobs & assessments',exact:true}).click();
-  await page.getByLabel('Recruitment job scope').click();
+  await page.getByLabel('Job').click();
   await page.getByRole('option',{name:'Recruitment Platform Engineer',exact:true}).click();
   const table=page.getByRole('table',{name:'Candidate assessments'});
   await expect(table.getByRole('row')).toHaveCount(7);
-  await page.getByLabel('Score to filter').selectOption('assessment');
+  await page.getByLabel('Score to filter by').selectOption('assessment');
   const minimum=page.getByRole('slider',{name:'Minimum assessment score'});
   await minimum.focus();
   await minimum.press('ArrowRight');
@@ -396,11 +396,11 @@ test('developer range table bulk shortlist reaches the admin scheduling queue', 
   await expect(table.getByText('Developer shortlisted',{exact:true})).toHaveCount(3);
   await page.getByRole('button',{name:'Sign out',exact:true}).click();
   await login(page);
-  await page.getByLabel('Pipeline stage filter').click();
+  await page.getByLabel('Stage').click();
   await page.getByRole('option',{name:'Developer shortlisted',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Schedule developer interview',exact:true})).toHaveCount(3);
+  await expect(page.getByRole('button',{name:'Schedule technical interview',exact:true})).toHaveCount(3);
   await page.screenshot({path:'test-results/recruitment/developer-shortlist-admin.png',fullPage:true});
-  await page.getByRole('button',{name:'Schedule developer interview',exact:true}).first().click();
+  await page.getByRole('button',{name:'Schedule technical interview',exact:true}).first().click();
   await expect(page.getByRole('dialog').getByLabel('Assigned interviewer')).toContainText('Rahul Demo');
   await expect(page.getByRole('dialog')).toContainText('Developer shortlisted. Schedule this round');
 });
@@ -479,7 +479,7 @@ test('Super Admin View As opens the same assigned Developer Portal in read-only 
   await page.getByRole('button', { name: /^Team & Access/ }).click();
   const member = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Rahul Demo' }) });
   await member.getByRole('button', { name: 'View As', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Impersonate User' });
+  const dialog = page.getByRole('dialog', { name: 'View as this person' });
   await dialog.getByRole('textbox').fill('Review assigned Developer Portal');
   await dialog.getByRole('button', { name: 'Confirm & View As' }).click();
 

@@ -22,7 +22,7 @@ async def queue(db, user, job, application_ids):
     config = configuration()
     approval = job.get('whatsappApproval') or {}
     if not config['configured'] or not approval.get('enabled') or approval.get('price') != config['price'] or approval.get('currency') != config['currency']:
-        raise HTTPException(409, 'WhatsApp requires configured Meta credentials, pricing and current manager approval.')
+        raise HTTPException(409, 'WhatsApp is not ready yet. It needs account details, a price per message and manager approval.')
     results = []
     for key in dict.fromkeys(application_ids):
         application = await db['applications'].find_one({'orgId': user.org_id, 'jobId': job['jobId'], 'applicationId': key})

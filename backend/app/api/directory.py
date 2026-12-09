@@ -24,7 +24,7 @@ router = APIRouter(dependencies=[Depends(require_permission("applications.view_a
 
 def _db() -> Any:
     if not settings.has_mongo:
-        raise HTTPException(status_code=503, detail="MongoDB is not configured")
+        raise HTTPException(status_code=503, detail="The database is not set up yet. Please contact support.")
     return get_database(settings.mongodb_uri, settings.mongodb_database)
 
 
@@ -69,5 +69,5 @@ async def list_candidates(
             items = await repo.list_all(limit=limit, skip=skip)
             total = await db["candidates"].count_documents({})
     except Exception:  # noqa: BLE001
-        raise HTTPException(status_code=500, detail="Candidate lookup failed.") from None
+        raise HTTPException(status_code=500, detail="We could not find this candidate. Please try again.") from None
     return {"items": items, "total": total, "limit": limit, "skip": skip}

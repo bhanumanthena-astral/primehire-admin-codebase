@@ -99,7 +99,7 @@ async def bulk_send_assessments(
     db: Any = Depends(get_db),
 ) -> dict[str, Any]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     if not payload.applicationIds:
         raise HTTPException(status_code=400, detail="No applications selected.")
     items: list[dict[str, Any]] = []
@@ -150,7 +150,7 @@ async def request_single_assessment(
     db: Any = Depends(get_db),
 ) -> dict[str, Any]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     if not await can_access_application(db, current_user, application_id):
         raise HTTPException(status_code=404, detail="Application not found")
     outcome = await request_assessment_send(
@@ -168,7 +168,7 @@ async def get_org_settings(
     db: Any = Depends(get_db),
 ) -> dict[str, Any]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     org = await OrganizationRepository(db).get_by_org_id(current_user.org_id)
     merged = dict(default_settings())
     merged.update((org or {}).get("settings") or {})
@@ -184,7 +184,7 @@ async def update_org_settings(
     db: Any = Depends(get_db),
 ) -> dict[str, Any]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = OrganizationRepository(db)
     org = await repo.get_by_org_id(current_user.org_id)
     if not org:
@@ -224,7 +224,7 @@ async def trigger_sync_sweep(
     db: Any = Depends(get_db),
 ) -> dict[str, Any]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     if owner_scope(current_user):
         raise HTTPException(status_code=403, detail="Only an administrator can trigger an organization-wide sweep")
     from ..config import settings as _settings
@@ -247,7 +247,7 @@ class WhatsAppSend(BulkSendRequest):
 async def whatsapp_job(db, user, job_id):
     from ..security.job_access import job_repository
     if db is None:
-        raise HTTPException(503, "Database unavailable")
+        raise HTTPException(503, "We are having trouble reaching the database. Please try again in a moment.")
     row = await job_repository(db, user).get_by_id(job_id, user.org_id)
     if not row:
         row = await db["jobs"].find_one({"orgId": user.org_id, "jobId": job_id, "createdBy": user.user_id})
@@ -272,7 +272,7 @@ async def approve_whatsapp(job_id: str, payload: WhatsAppApproval, user=Depends(
     from ..models.recruitment import now
     await whatsapp_job(db, user, job_id)
     if user.role == "admin" and "whatsapp.campaign" not in user.permissions:
-        raise HTTPException(403, "Request WhatsApp campaign access from your super admin")
+        raise HTTPException(403, "Ask your Super Admin to turn on WhatsApp messages.")
     if user.impersonating or user.role not in {"super_admin", "admin", "hr"}:
         raise HTTPException(403, "A manager must approve WhatsApp costs")
     config = configuration()
@@ -289,7 +289,7 @@ async def send_whatsapp(job_id: str, payload: WhatsAppSend, user=Depends(require
     from ..services.whatsapp_invites import queue
     row = await whatsapp_job(db, user, job_id)
     if user.role == "admin" and "whatsapp.campaign" not in user.permissions:
-        raise HTTPException(403, "Request WhatsApp campaign access from your super admin")
+        raise HTTPException(403, "Ask your Super Admin to turn on WhatsApp messages.")
     if user.impersonating or user.role not in {"super_admin", "admin", "hr", "recruiter"} or user.role not in {"super_admin", "admin"} and user.user_id not in {row.get("createdBy"), row.get("assigneeUserId")}:
         raise HTTPException(403, "Only this job's creator, assignee or administrator can send WhatsApp invitations")
     if not payload.recipientConsentConfirmed or not payload.applicationIds:

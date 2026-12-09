@@ -19,6 +19,6 @@ export function StaticTeamAvatar({role='member',accountId,className='',portrait=
   const source=appearance.image||(role==='admin'&&accountId===BHANU_ACCOUNT_ID?'/images/team/bhanu-static.png':assets[role]);
   useEffect(()=>setFailed(false),[source]);
   return <div className={`team-avatar ${portrait?'team-avatar-portrait':''} ${className}`}>
-    {failed?<span className="team-avatar-fallback" role="img" aria-label={`${label} illustration`}>{role==='hr'?'HR':role==='manager'?'M':role==='developer'?'D':'A'}</span>:<img src={source} alt={appearance.image?'Custom profile image':`${label} illustration`} decoding="async" onError={()=>setFailed(true)}/>}
+    {failed?<span className="team-avatar-fallback" role="img" aria-label={`${label} illustration`}>{role==='hr'?'HR':role==='manager'?'M':role==='developer'?'D':'A'}</span>:<img src={source} alt={appearance.image?'Profile picture':`${label} illustration`} decoding="async" onError={()=>setFailed(true)}/>}
   </div>;
 }

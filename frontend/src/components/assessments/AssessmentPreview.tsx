@@ -12,8 +12,8 @@ export function AssessmentPreview({ config }: { config: Config }) {
       <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>Question {index+1} · {question.type}</span><span>{question.maxDuration}s{config.roundType!=='HR'&&` · Max score ${question.maxScore} · Weight ${question.weightage}%`}</span></div>
       <p className="mt-3 whitespace-pre-wrap break-words text-sm font-medium">{question.text}</p>
       {question.type==='MCQ'&&<ul className="mt-3 space-y-1">{question.options?.map(option=><li key={option} className={`rounded-lg p-2 text-sm ${option===question.correctOption?'bg-primary/15 font-semibold':'bg-muted/30'}`}>{option}{option===question.correctOption?' · Correct answer':''}</li>)}</ul>}
-      <p className="mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground"><strong className="text-foreground">Expected reference answer: </strong>{question.referenceAnswer||question.criteria||question.correctOption||'Not available'}</p>
+      <p className="mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground"><strong className="text-foreground">Model answer: </strong>{question.referenceAnswer||question.criteria||question.correctOption||'Not available'}</p>
     </article>)}</section>
-    {config.roundType==='HR'&&<p className="text-xs text-muted-foreground">HR assessments preserve the existing unscored question format.</p>}
+    {config.roundType==='HR'&&<p className="text-xs text-muted-foreground">HR assessments have questions without scores.</p>}
   </div>;
 }

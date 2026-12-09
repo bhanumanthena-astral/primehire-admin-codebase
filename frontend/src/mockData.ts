@@ -312,7 +312,7 @@ export async function mockGetAssessmentDetail(store: AssessmentProfile[], assess
 export async function mockToggleAssessmentActive(store: AssessmentProfile[], assessmentId: string): Promise<AssessmentProfile[]> {
   try {
     await primehireClient.toggleAssessmentActive(assessmentId);
-    toast.success('Successfully updated active status on PrimeHire API!');
+    toast.success('Status updated.');
   } catch (error: any) {
     console.warn('[PrimeHire Client] Toggle active status endpoint not available on backend, updating local state:', error);
   }
@@ -359,7 +359,7 @@ export async function mockAddCandidatesToAssessment(
     }));
 
     const addedList = await primehireClient.addCandidates(assessmentId, formattedCands);
-    toast.success(`Registered ${addedList.length} candidate(s) for assessment profile!`);
+    toast.success(`${addedList.length} candidate${addedList.length===1?'':'s'} added to the assessment.`);
 
     return addedList.map((c: any) => ({
       id: asLocalCandidateId(c.id || 'CAND-' + generate32BitId()),
@@ -380,7 +380,7 @@ export async function mockAddCandidatesToAssessment(
     }));
   } catch (error: any) {
     console.warn('[PrimeHire Client] Add candidates failed, falling back to local sandbox:', error);
-    toast.error(`API Error: ${error.message || error}. Storing candidates in local sandbox.`);
+    toast.error(`We could not save to the server (${error.message || error}). The candidates are saved on this device only for now.`);
 
     return candidates.map(c => ({
       ...c,
@@ -506,7 +506,7 @@ export async function mockGenerateLink(
 
   try {
     const interviewResponse = await primehireClient.createInterview(resolvedJobId, roundType, candsPayload);
-    toast.success('Successfully generated interview links on PrimeHire API!');
+    toast.success('Assessment links created.');
     const interviewData = extractInterviewsFromResponse(interviewResponse);
     console.log('[Generate Link] API response interviews:', interviewData);
     return mapInterviewResultsToCandidates(interviewData, candidateIds, storeCandidates, roundType);
@@ -538,7 +538,7 @@ export async function mockGenerateLink(
           
           // Retry scheduling
           const retryResponse = await primehireClient.createInterview(resolvedJobId, roundType, candsPayload);
-          toast.success('Interview links generated successfully!');
+          toast.success('Assessment links created.');
           const retryData = extractInterviewsFromResponse(retryResponse);
           console.log('[Self-Healing] Retry response interviews:', retryData);
           return mapInterviewResultsToCandidates(retryData, candidateIds, storeCandidates, roundType);
@@ -552,7 +552,7 @@ export async function mockGenerateLink(
           try {
             console.log('[Self-Healing] Assessment may already exist. Retrying interview directly...');
             const retryResponse = await primehireClient.createInterview(resolvedJobId, roundType, candsPayload);
-            toast.success('Interview links generated successfully!');
+            toast.success('Assessment links created.');
             const retryData = extractInterviewsFromResponse(retryResponse);
             return mapInterviewResultsToCandidates(retryData, candidateIds, storeCandidates, roundType);
           } catch (retryErr: any) {
@@ -596,7 +596,7 @@ export async function mockGenerateLink(
     }
 
     console.warn('[PrimeHire Client] Generate link failed, falling back:', error);
-    toast.error(`API Error: ${error.message || error}. Simulating links locally.`);
+    toast.error(`We could not create the links on the server (${error.message || error}). They are on this device only for now.`);
 
     const nowStr = new Date().toISOString();
 
@@ -1036,7 +1036,7 @@ export async function mockRegenerateReport(candidateId: LocalCandidateId, storeC
 
   try {
     await primehireClient.generateReport(asResponseId(responseId));
-    toast.success('Successfully triggered AI report generation on PrimeHire API!');
+    toast.success('We are preparing the report. It will be ready shortly.');
   } catch (error: any) {
     console.warn('[PrimeHire Client] Generate report failed:', error);
     const errorMsg = error.message || '';
@@ -1044,7 +1044,7 @@ export async function mockRegenerateReport(candidateId: LocalCandidateId, storeC
     if (errorMsg.includes('PYDANTIC') || errorMsg.includes('pydantic') || errorMsg.includes('JSON Schema format')) {
       throw new Error('Report generation failed due to a backend schema validation issue. This typically occurs when question IDs contain special characters (hyphens, numbers at start). The assessment may need to be recreated with compatible question IDs.');
     }
-    toast.error(`API Error: ${errorMsg}`);
+    toast.error(`We could not start the report. ${errorMsg}`);
     throw error;
   }
 

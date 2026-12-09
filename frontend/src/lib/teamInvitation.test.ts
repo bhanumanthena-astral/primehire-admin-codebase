@@ -23,6 +23,6 @@ describe('public team invitation links', () => {
   });
 
   it('rejects unrelated paths rather than sharing a broken invitation', () => {
-    expect(() => teamInvitationUrl('/login#token=synthetic-token')).toThrow('Invalid invitation link');
+    expect(() => teamInvitationUrl('/login#token=synthetic-token')).toThrow('This invitation link is not valid');
   });
 });

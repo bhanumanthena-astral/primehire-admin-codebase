@@ -19,7 +19,7 @@ afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
 it('shows a disabled Google sign-in when server setup is missing',async()=>{
   vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response('{"enabled":false}')));
   render(<GoogleSignInButton returnTo="/reports" onError={vi.fn()}/>);
-  expect(await screen.findByText('Google sign-in needs administrator setup.')).toBeVisible();
+  expect(await screen.findByText('Google sign-in needs to be set up by an administrator first.')).toBeVisible();
   expect(screen.getByRole('button',{name:'Sign in with Google'})).toBeDisabled();
 });
 
@@ -61,8 +61,8 @@ it('shows pending calendar delivery and allows an authorized retry',async()=>{
   const changed=vi.fn();
   render(<InterviewCalendarStatus interview={{interviewId:'interview',status:'scheduled',canManage:true,
     googleCalendarStatus:'pending',googleCalendarError:'Temporary failure'} as any} onChanged={changed}/>);
-  expect(screen.getByRole('status')).toHaveTextContent('sync pending');
-  fireEvent.click(screen.getByRole('button',{name:'Retry calendar sync'}));
+  expect(screen.getByRole('status')).toHaveTextContent('Adding to Google Calendar');
+  fireEvent.click(screen.getByRole('button',{name:'Try again'}));
   await waitFor(()=>expect(changed).toHaveBeenCalledTimes(1));
   expect(googleRequest).toHaveBeenCalledWith('/interviews/interview/retry',{});
 });
@@ -74,14 +74,14 @@ it('lets an administrator enroll existing MFA and save recovery codes before Goo
     .mockResolvedValueOnce(new Response('{"recoveryCodes":["synthetic-one","synthetic-two"]}'));
   vi.stubGlobal('fetch',send);
   render(<GoogleMfaSetup/>);
-  fireEvent.click(screen.getByRole('button',{name:'Set up two-factor authentication'}));
-  expect(await screen.findByLabelText('Authenticator setup key')).toHaveValue('synthetic-setup-key');
-  fireEvent.change(screen.getByLabelText('Authenticator verification code'),{target:{value:'123456'}});
-  fireEvent.click(screen.getByRole('button',{name:'Verify and enable'}));
+  fireEvent.click(screen.getByRole('button',{name:'Set up two-step verification'}));
+  expect(await screen.findByLabelText('Setup key')).toHaveValue('synthetic-setup-key');
+  fireEvent.change(screen.getByLabelText('Verification code'),{target:{value:'123456'}});
+  fireEvent.click(screen.getByRole('button',{name:'Verify and turn on'}));
   expect(await screen.findByText('synthetic-one')).toBeVisible();
-  expect(screen.queryByLabelText('Authenticator setup key')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button',{name:'I saved my recovery codes'}));
-  expect(await screen.findByText('Enabled. Google sign-in will also ask for your verification code.')).toBeVisible();
+  expect(screen.queryByLabelText('Setup key')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'I have saved my backup codes'}));
+  expect(await screen.findByText('Turned on. Signing in with Google will also ask for your verification code.')).toBeVisible();
   expect(refreshUser).toHaveBeenCalledOnce();
 });
 

@@ -183,7 +183,8 @@ def test_notifications_rbac_and_org_isolation(client, monkeypatch):
     headers = _sa()
     created = post_job(client, headers, headers, "NTF-RBAC")
     # Interviewers are denied (same split as activity).
-    assert client.get(f"/api/jobs/{created['jobId']}/notifications", headers=_iv()).status_code == 403
+    # Not the assigned developer, so the job is not visible.
+    assert client.get(f"/api/jobs/{created['jobId']}/notifications", headers=_iv()).status_code == 404
     # Other org sees nothing (404 — no cross-org leak).
     other = _sa(org="other-org")
     assert client.get(f"/api/jobs/{created['jobId']}/notifications", headers=other).status_code == 404

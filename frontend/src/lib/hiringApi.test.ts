@@ -13,7 +13,7 @@ describe('hiringApi network failure classification', () => {
   it('maps a fetch TypeError to a clear network message', async () => {
     mockAuthFetch.mockRejectedValue(new TypeError('Failed to fetch'));
     await expect(fetchJobs()).rejects.toThrow(
-      'Network unavailable. Check your connection and try again.',
+      'We could not reach the server. Please check your internet connection and try again.',
     );
   });
 

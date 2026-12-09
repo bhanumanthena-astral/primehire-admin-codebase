@@ -40,7 +40,7 @@ def module_permission(permission):
             if not actor or actor.get("role") != user.role or not actor.get("isActive", True):
                 raise HTTPException(401, "Your account changed. Sign in again.")
             if permission != 'jobs.view' and user.impersonating:
-                raise HTTPException(403, "View-as sessions are read-only.")
+                raise HTTPException(403, "You are viewing as another person, so you can only look. Stop viewing as them to make changes.")
         return user
     return guard
 
@@ -70,7 +70,7 @@ def public_item(item, *, detail=False, reveal=False, original_allowed=True):
 async def batch_for(db, user, batch_id):
     batch = await IntakeRepository(db).get_batch(batch_id, user.org_id)
     if not batch:
-        raise HTTPException(404, "Batch not found.")
+        raise HTTPException(404, "We could not find this upload.")
     await intake.job_for(db, user, batch["jobId"])
     return batch
 
@@ -100,7 +100,7 @@ async def update_settings(payload: SettingsUpdate, user: CurrentUser = Depends(m
     available(db)
     require_job_admin(user)
     if user.impersonating:
-        raise HTTPException(403, "View-as sessions are read-only.")
+        raise HTTPException(403, "You are viewing as another person, so you can only look. Stop viewing as them to make changes.")
     from pymongo.errors import DuplicateKeyError
     query = {"_id": user.org_id, "revision": payload.expectedRevision}
     if payload.expectedRevision == 0:
@@ -108,9 +108,9 @@ async def update_settings(payload: SettingsUpdate, user: CurrentUser = Depends(m
     try:
         result = await db["resume_intake_settings"].update_one(query, {"$set": {"settings": payload.settings.model_dump(), "updatedAt": now()}, "$inc": {"revision": 1}}, upsert=payload.expectedRevision == 0)
     except DuplicateKeyError:
-        raise HTTPException(409, "Settings changed. Refresh before saving.") from None
+        raise HTTPException(409, "These settings were changed by someone else. Please refresh the page before saving.") from None
     if not result.matched_count and result.upserted_id is None:
-        raise HTTPException(409, "Settings changed. Refresh before saving.")
+        raise HTTPException(409, "These settings were changed by someone else. Please refresh the page before saving.")
     await intake.audit(db, user, "settings", user.org_id, {"settings": payload.settings.model_dump()})
     return {"settings": payload.settings, "revision": payload.expectedRevision + 1}
 
@@ -134,7 +134,7 @@ async def upload(jobId: str = Form(...), mode: str = Form("single"), source: str
             uploads=files, archive=resumeArchive, request_key=idempotency_key)
     except HTTPException as exc:
         if exc.status_code == 409 and exc.detail == 'Another request is processing this candidate. Retry shortly.':
-            raise HTTPException(429,'Upload admission is busy. Your files remain selected; retry shortly.',headers={'Retry-After':'2'}) from None
+            raise HTTPException(429,'Uploads are busy right now. Your files are still selected. Please try again in a moment.',headers={'Retry-After':'2'}) from None
         raise
 
 
@@ -164,7 +164,7 @@ async def job_items(job_id: str, skip: int = Query(0, ge=0), limit: int = Query(
     available(db)
     await intake.job_for(db, user, job_id)
     if status and status not in STATUSES:
-        raise HTTPException(422, "Unknown processing status.")
+        raise HTTPException(422, "This status is not recognised.")
     query = {"orgId": user.org_id, "jobId": job_id, "status": status or {"$ne": "deleted"}}
     if atsOnly:
         query["atsState"] = {"$in": ["done", "queued", "scoring"]}
@@ -184,7 +184,7 @@ async def batch_items(batch_id: str, skip: int = Query(0, ge=0), limit: int = Qu
     user: CurrentUser = Depends(module_permission("jobs.view")), db=Depends(get_db)):
     available(db)
     if status and status not in STATUSES:
-        raise HTTPException(422, "Unknown processing status.")
+        raise HTTPException(422, "This status is not recognised.")
     batch = await batch_for(db, user, batch_id)
     query = {"orgId": user.org_id, "batchId": batch_id}
     if status:
@@ -197,7 +197,7 @@ async def batch_items(batch_id: str, skip: int = Query(0, ge=0), limit: int = Qu
     target=await intake.job_for(db,user,batch['jobId'])
     if scoreBand:
         policy=batch.get('atsRange')
-        if not policy:raise HTTPException(409,'Select an ATS score range first.')
+        if not policy:raise HTTPException(409,'Please choose a match score range first.')
         fresh={'atsState':'done','atsPreviewJobHash':job_fingerprint(target),'atsStale':{'$ne':True}}
         query['status']={'$in':list(ats_selection.SCOREABLE)} if not status else status
         if scoreBand=='pending':query['$nor']=[fresh]
@@ -223,10 +223,10 @@ async def save_ats_range(batch_id:str,payload:AtsRangeRequest,user:CurrentUser=D
     if batch.get('createdBy')!=user.user_id and user.role not in {'super_admin','admin'}:
         raise HTTPException(403,'Only the uploader or an administrator can change this batch ATS range.')
     from ..security.rate_limit import limiter
-    if not limiter.check(f'ats-range:{user.org_id}:{user.user_id}',30,60).allowed:raise HTTPException(429,'Too many ATS range changes. Retry shortly.')
+    if not limiter.check(f'ats-range:{user.org_id}:{user.user_id}',30,60).allowed:raise HTTPException(429,'Too many changes. Please wait a moment and try again.')
     async with fenced_claim(db,user.org_id,['ats-range:'+batch_id]):
         batch=await IntakeRepository(db).get_batch(batch_id,user.org_id)
-        if batch.get('atsRangeRevision',0)!=payload.expectedRevision:raise HTTPException(409,'The ATS range changed. Refresh before saving.')
+        if batch.get('atsRangeRevision',0)!=payload.expectedRevision:raise HTTPException(409,'The score range changed. Please refresh the page before saving.')
         revision=payload.expectedRevision+1
         policy={'minimum':payload.minimum,'maximum':payload.maximum}
         await db['resume_intake_batches'].update_one({'_id':batch_id,'orgId':user.org_id},{'$set':{
@@ -241,15 +241,15 @@ async def save_ats_range(batch_id:str,payload:AtsRangeRequest,user:CurrentUser=D
 @router.post('/items/{item_id}/score')
 async def preview_score(item_id:str,payload:RevisionRequest,user:CurrentUser=Depends(module_permission('resumes.upload')),db=Depends(get_db)):
     available(db);item,target=await intake.item_for(db,user,item_id,existing_write=True)
-    if item['revision']!=payload.expectedRevision:raise HTTPException(409,'Resume changed. Refresh before scoring.')
+    if item['revision']!=payload.expectedRevision:raise HTTPException(409,'This resume was changed by someone else. Please refresh the page before scoring.')
     batch=await IntakeRepository(db).get_batch(item['batchId'],user.org_id)
-    if not batch:raise HTTPException(404,'Upload batch not found.')
+    if not batch:raise HTTPException(404,'We could not find this upload.')
     if item['status'] not in ats_selection.SCOREABLE:raise HTTPException(409,'Finish parsing and scanning before scoring.')
     from ..security.rate_limit import limiter
-    if not limiter.check(f'ats-preview:{user.org_id}:{user.user_id}',30,60).allowed:raise HTTPException(429,'Too many scoring requests. Retry shortly.')
+    if not limiter.check(f'ats-preview:{user.org_id}:{user.user_id}',30,60).allowed:raise HTTPException(429,'Too many requests. Please wait a moment and try again.')
     async with fenced_claim(db,user.org_id,['item:'+item_id]):
         item,target=await intake.item_for(db,user,item_id,existing_write=True)
-        if item['revision']!=payload.expectedRevision:raise HTTPException(409,'Resume changed. Refresh before scoring.')
+        if item['revision']!=payload.expectedRevision:raise HTTPException(409,'This resume was changed by someone else. Please refresh the page before scoring.')
         await ats_selection.enqueue_score(db,item,target,retry=True)
     await IntakeRepository(db).refresh_summary(item['batchId'],user.org_id)
     return {'atsState':'queued'}
@@ -261,10 +261,10 @@ async def resume_job_ats(job_id:str,payload:ResumeAtsRequest,user:CurrentUser=De
     target=await intake.job_for(db,user,job_id,write=True)
     if payload.batchId:
         batch=await batch_for(db,user,payload.batchId)
-        if batch['jobId']!=job_id:raise HTTPException(404,'Upload batch not found in this job.')
+        if batch['jobId']!=job_id:raise HTTPException(404,'We could not find this upload for this job.')
     from ..security.rate_limit import limiter
     if not limiter.check(f'resume-ats:{user.org_id}:{user.user_id}',10,60).allowed:
-        raise HTTPException(429,'Too many ATS resume requests. Retry shortly.')
+        raise HTTPException(429,'Too many requests. Please wait a moment and try again.')
     async with fenced_claim(db,user.org_id,['resume-ats:'+job_id]):
         result=await ats_selection.resume_ats(db,target,batch_id=payload.batchId)
     await intake.audit(db,user,'ats_resumed',job_id,{**result,'batchId':payload.batchId})
@@ -278,12 +278,12 @@ async def confirm_batch(batch_id: str, payload: BulkConfirmRequest, user: Curren
     await intake.job_for(db, user, batch["jobId"], write=True)
     if not payload.reviewed or not batch.get("imported"):
         raise HTTPException(422, "Finish importing and explicitly confirm that you reviewed the profiles.")
-    if not batch.get('atsRange'):raise HTTPException(409,'Select and save an ATS range before confirming profiles.')
-    if payload.atsRangeRevision is not None and payload.atsRangeRevision!=batch.get('atsRangeRevision',0):raise HTTPException(409,'The ATS range changed; review it before confirming.')
+    if not batch.get('atsRange'):raise HTTPException(409,'Choose and save a match score range before confirming profiles.')
+    if payload.atsRangeRevision is not None and payload.atsRangeRevision!=batch.get('atsRangeRevision',0):raise HTTPException(409,'The score range changed. Please review it before confirming.')
     async with fenced_claim(db, user.org_id, [f"bulk:{batch_id}", "ats-range:"+batch_id]):
         current = await IntakeRepository(db).get_batch(batch_id, user.org_id)
         if current.get("atsRangeRevision",0)!=batch.get("atsRangeRevision",0):
-            raise HTTPException(409,"The ATS range changed; review it before confirming.")
+            raise HTTPException(409,"The score range changed. Please review it before confirming.")
         if current.get("bulkApprovalRunning"):
             return {"status": "queued"}
         approval_id, approved_at = uuid.uuid4().hex, now()
@@ -311,11 +311,11 @@ async def save_job_ats_review(job_id: str, payload: JobAtsReviewRequest,
     target = await intake.job_for(db, user, job_id, write=True)
     from ..security.rate_limit import limiter
     if not limiter.check(f'job-ats:{user.org_id}:{user.user_id}', 10, 60).allowed:
-        raise HTTPException(429, 'Too many range changes. Retry shortly.')
+        raise HTTPException(429, 'Too many changes. Please wait a moment and try again.')
     async with fenced_claim(db, user.org_id, ['job-ats:'+job_id], ttl=900):
         batches = await resume_job_review.batches_for(db, user, job_id)
         if resume_job_review.fingerprint(batches) != payload.expectedSnapshot:
-            raise HTTPException(409, 'Uploads or ATS ranges changed. Refresh before applying to all batches.')
+            raise HTTPException(409, 'Uploads or score ranges changed. Please refresh the page before applying to all uploads.')
         policy = {'minimum': payload.minimum, 'maximum': payload.maximum}
         for batch in batches:
             batch_id = batch['_id']
@@ -346,9 +346,9 @@ async def confirm_job_ats_review(job_id: str, payload: JobAtsReviewRequest,
         batches = await resume_job_review.batches_for(db, user, job_id)
         policy = {'minimum': payload.minimum, 'maximum': payload.maximum}
         if resume_job_review.fingerprint(batches) != payload.expectedSnapshot or any(b.get('atsRange') != policy for b in batches):
-            raise HTTPException(409, 'Uploads or ATS ranges changed. Apply the range to all batches and review again.')
+            raise HTTPException(409, 'Uploads or score ranges changed. Please apply the range to all uploads and review again.')
         if any(not b.get('imported') for b in batches):
-            raise HTTPException(409, 'Wait for all upload batches to finish importing.')
+            raise HTTPException(409, 'Please wait for all uploads to finish.')
         status = await resume_job_review.overview(db, user, target)
         if status['counts'].get('pending') or status['counts'].get('score_failed'):
             raise HTTPException(409, 'Finish ATS scoring before creating profiles across all batches.')
@@ -712,7 +712,7 @@ async def assign(item_id: str, payload: AssignRequest, user: CurrentUser = Depen
     if not item.get("applicationId"):
         raise HTTPException(409, "Confirm the application before assigning a reviewer.")
     if user.impersonating:
-        raise HTTPException(403, "View-as sessions are read-only.")
+        raise HTTPException(403, "You are viewing as another person, so you can only look. Stop viewing as them to make changes.")
     async with fenced_claim(db, user.org_id, [f"item:{item_id}"]):
         fresh = await IntakeRepository(db).get_item(item_id, user.org_id)
         if fresh["revision"] != payload.expectedRevision:

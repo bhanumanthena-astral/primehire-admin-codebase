@@ -650,9 +650,9 @@ export default function CreateJobForm({
         <div aria-hidden className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--success-soft)] text-[var(--success)]">
           ✓
         </div>
-        <h2 className="text-[1.25rem] font-semibold tracking-tight">Job created successfully.</h2>
+        <h2 className="text-[1.25rem] font-semibold tracking-tight">Your job has been created.</h2>
         <p className="mt-1 text-[0.8125rem] text-muted-foreground">
-          {created.jobKey} · {created.title} · {created.lifecycleStatus}
+          {created.title} · Reference {created.jobKey}
         </p>
         <PAButton className="mt-5" onClick={onExit}>Back to Jobs</PAButton>
       </div>
@@ -673,12 +673,12 @@ export default function CreateJobForm({
       </div>
 
       {/* ── JD upload ── */}
-      <section aria-label="Upload JD" className="rounded-[1.25rem] border border-border bg-card p-5 shadow-[var(--shadow-card)]">
-        <h2 className="text-[0.875rem] font-semibold">Upload JD <span className="font-semibold text-muted-foreground">(optional)</span></h2>
+      <section aria-label="Upload job description" className="rounded-[1.25rem] border border-border bg-card p-5 shadow-[var(--shadow-card)]">
+        <h2 className="text-[0.875rem] font-semibold">Upload job description <span className="font-semibold text-muted-foreground">(optional)</span></h2>
         <p className="mt-1 text-[0.78125rem] text-muted-foreground">
           Upload a PDF, DOCX or DOC up to {JD_UPLOAD_MAX_MB} MB to review its fields. The original file is not retained.
         </p>
-        <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="JD upload type">
+        <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Job description upload type">
           <Button variant="ghost"
             type="button"
             role="radio"
@@ -687,7 +687,7 @@ export default function CreateJobForm({
             disabled={jdParsing}
             className={`rounded-[10px] border px-3.5 py-2 text-xs font-bold shadow-[var(--shadow-card)] transition-all disabled:opacity-50 ${jdMode === 'template' ? 'border-[var(--ring)] bg-[var(--primary-soft)]' : 'border-border bg-card hover:border-[var(--ring)]'}`}
           >
-            JD Template
+            Job description template
           </Button>
           <Button variant="ghost"
             type="button"
@@ -697,9 +697,9 @@ export default function CreateJobForm({
             disabled={jdParsing}
             className={`rounded-[10px] border px-3.5 py-2 text-xs font-bold shadow-[var(--shadow-card)] transition-all disabled:opacity-50 ${jdMode === 'document' ? 'border-[var(--ring)] bg-[var(--primary-soft)]' : 'border-border bg-card hover:border-[var(--ring)]'}`}
           >
-            JD Document
+            Job description document
             <span className="ml-1.5 inline-flex items-center rounded-full bg-[var(--warning-soft)] px-2 py-0.5 align-middle text-[0.6875rem] font-bold text-[var(--warning)]">
-              Local parsing
+              Reading the document
             </span>
           </Button>
         </div>
@@ -710,14 +710,14 @@ export default function CreateJobForm({
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5">
-            {jdParsing ? 'Extracting…' : jdMode === 'document' ? 'Upload JD Document' : 'Upload JD'}
+            {jdParsing ? 'Extracting…' : jdMode === 'document' ? 'Upload job description Document' : 'Upload job description'}
             <input
               type="file"
               accept=".pdf,.docx,.doc"
               className="sr-only"
               disabled={jdParsing}
               onChange={(e) => void handleJdFile(e.target.files?.[0] ?? null)}
-              aria-label="Upload JD file"
+              aria-label="Upload job description file"
             />
           </label>
           <Button variant="ghost"
@@ -731,7 +731,7 @@ export default function CreateJobForm({
           {jdFile && <span className="text-[0.75rem] text-muted-foreground">{jdFile.name}</span>}
         </div>
         {jdParsing && (
-          <div className="mt-3" role="status" aria-label="JD processing stages">
+          <div className="mt-3" role="status" aria-label="Document processing steps">
             <p className="text-[0.75rem] font-bold">Processing JD — validating, extracting text and analyzing…</p>
             <ol className="mt-1.5 space-y-1 text-[0.75rem] text-muted-foreground">
               {['Uploading JD', 'Validating document', 'Extracting text', 'Analyzing JD', 'Preparing review'].map((stage) => (
@@ -762,7 +762,7 @@ export default function CreateJobForm({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-[0.875rem] font-semibold">Local extraction review</h2>
             <span className="inline-flex items-center rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-[0.6875rem] font-bold text-[var(--warning)]">
-              Local document parsing
+              Reading the document
             </span>
           </div>
           <p className="mt-1 text-[0.78125rem] text-muted-foreground">
@@ -839,16 +839,16 @@ export default function CreateJobForm({
 
       <form onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-5">
         {/* ── Identity ── */}
-        <section aria-label="Job identity" className="rounded-[1.25rem] border border-border bg-card p-5 shadow-[var(--shadow-card)]">
+        <section aria-label="Job details" className="rounded-[1.25rem] border border-border bg-card p-5 shadow-[var(--shadow-card)]">
           <h2 className="mb-3 text-[0.875rem] font-semibold">Job information</h2>
           <div className="grid gap-3.5 md:grid-cols-2">
             <div className="rounded-[10px] border border-dashed border-border bg-[var(--primary-soft)]/50 px-3 py-2 text-[0.78125rem]">
-              <span className="font-bold">Job ID:</span>{' '}
-              <span className="text-muted-foreground">Auto-generated on save (read-only)</span>
+              <span className="font-bold">Job reference:</span>{' '}
+              <span className="text-muted-foreground">Created automatically when you save</span>
             </div>
-            <Field label="Job Key" required error={err('jobKey')} hint="Generated by the system; cannot be modified">
-              <Input value="Generated when saved" readOnly
-                placeholder="ACME-BE-2026-01" className="ehr-input px-3 py-2 text-[0.84375rem]" aria-label="Job Key" />
+            <Field label="Job reference" required error={err('jobKey')} hint="Created automatically. You cannot change it.">
+              <Input value="Created when you save" readOnly
+                placeholder="ACME-BE-2026-01" className="ehr-input px-3 py-2 text-[0.84375rem]" aria-label="Job reference" />
             </Field>
             <Field label="Company Name" required error={err('companyName')} badge={aiBadgeFor('companyName')} aiNote={aiNoteFor('companyName')}>
               <Input value={draft.companyName} onChange={(e) => set('companyName', e.target.value)}
@@ -965,7 +965,7 @@ export default function CreateJobForm({
             <div className="flex flex-col gap-1 text-[0.75rem] font-bold">
               <span>Assignee Email <span className="font-normal text-muted-foreground">(auto-populated)</span></span>
               <Input value={assigneeEmail} readOnly aria-readonly aria-label="Assignee Email"
-                placeholder="Select an assignee first"
+                placeholder="Choose who will manage this job first"
                 className="ehr-input cursor-not-allowed bg-muted px-3 py-2 text-[0.84375rem]" />
             </div>
             <Field label="Opened At" required error={err('openedAt')} badge={aiBadgeFor('openedAt')} aiNote={aiNoteFor('openedAt')}>
@@ -999,7 +999,7 @@ export default function CreateJobForm({
           </h2>
           <JdEditor value={draft.jdHtml} onChange={(html) => set('jdHtml', html)} describedBy="jd-limits" />
           <p id="jd-limits" className="mt-1 text-[0.71875rem] text-muted-foreground">
-            Headings, bold/italic, bullets, quotes and links supported. Paste from anywhere — formatting is preserved.
+            You can use headings, bold, italics, bullet points, quotes and links. You can also paste text from another document and its formatting will stay.
           </p>
           {(submitErrors.jdHtml || liveErrors.jdHtml) && (
             <p role="alert" className="mt-1 text-[0.75rem] font-medium text-destructive">

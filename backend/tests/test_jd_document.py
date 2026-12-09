@@ -230,7 +230,7 @@ def test_document_unextractable_pdf_is_422(client):
     corrupt = b"%PDF-1.4\n%garbage that is not a real pdf body"
     res = _upload(client, corrupt, "broken.pdf", _hr(), mode="document")
     assert res.status_code == 422
-    assert "extract" in res.text.lower() or "readable" in res.text.lower()
+    assert "read any text" in res.text.lower() or "readable" in res.text.lower()
 
 
 @pytest.mark.parametrize("mode", ["template", "document"])
@@ -257,7 +257,7 @@ def test_document_quarantined_is_422(client, monkeypatch):
     )
     res = _upload(client, make_docx_bytes(JD_PROSE_LINES), "pm-jd.docx", _hr(), mode="document")
     assert res.status_code == 422
-    assert "security scan" in res.json()["detail"].lower()
+    assert "virus check" in res.json()["detail"].lower()
 
 
 def test_document_timeout_is_422(client, monkeypatch):
@@ -269,7 +269,7 @@ def test_document_timeout_is_422(client, monkeypatch):
     monkeypatch.setattr(hiring_api, "parse_bytes_isolated", _boom)
     res = _upload(client, make_docx_bytes(JD_PROSE_LINES), "pm-jd.docx", _hr(), mode="document")
     assert res.status_code == 422
-    assert "extract" in res.json()["detail"].lower()
+    assert "read any text" in res.json()["detail"].lower()
 
 
 # ---- Normalizer units ----

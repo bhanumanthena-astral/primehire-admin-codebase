@@ -10,7 +10,7 @@ async function hiringFetch(input: RequestInfo | URL, init?: RequestInit): Promis
     return await authFetch(input, init);
   } catch (err) {
     if (err instanceof TypeError) {
-      throw new Error('Network unavailable. Check your connection and try again.');
+      throw new Error('We could not reach the server. Please check your internet connection and try again.');
     }
     throw err;
   }
@@ -55,7 +55,7 @@ export interface Job {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
-  // PRD requisition fields (Slices 1â€“2; optional for older payloads).
+  // PRD requisition fields (Slices 1–2; optional for older payloads).
   companyName?: string;
   jobRole?: string;
   department?: string;
@@ -120,7 +120,7 @@ export interface ParsedJd {
   text: string;
   mapped: Record<string, unknown>;
   warnings: string[];
-  // AI document-ingestion path (Phases 2â€“3). Absent on the template path
+  // AI document-ingestion path (Phases 2–3). Absent on the template path
   // and when no AI extraction was available. Consumed by the Review UI.
   aiExtract?: Record<string, unknown> | null;
   missingFields?: string[];
@@ -474,7 +474,7 @@ export async function uploadResumes(
   form.append('jobKey', jobKey);
   form.append('consent', consent ? 'true' : 'false');
   for (const f of files) form.append('files', f, f.name);
-  // NOTE: no Content-Type header â€” the browser sets multipart boundary.
+  // NOTE: no Content-Type header — the browser sets multipart boundary.
   const res = await hiringFetch(`${API_BASE}/api/resumes/upload`, { method: 'POST', body: form });
   if (!res.ok) throw new Error(await apiErrorMessage(res));
   return res.json();

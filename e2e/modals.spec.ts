@@ -73,9 +73,9 @@ test('card status dialog covers the viewport and remains stable through hover an
 test('details access and long edit/invite dialogs are centered and scroll within the viewport', async ({page}, testInfo) => {
   await signIn(page);
   await page.getByRole('article', {name: 'Viewer Assigned Engineer'}).getByRole('button', {name: 'View job', exact: true}).click();
-  const accessButton = page.getByRole('button', {name: 'Assignee access', exact: true});
+  const accessButton = page.getByRole('button', {name: 'Who can access', exact: true});
   await accessButton.click();
-  const access = page.getByRole('dialog', {name: 'Access for this job'});
+  const access = page.getByRole('dialog', {name: 'Who can access this job'});
   await expectViewportModal(page, access);
   await page.screenshot({path: testInfo.outputPath('job-access-desktop.png')});
   await page.keyboard.press('Escape');

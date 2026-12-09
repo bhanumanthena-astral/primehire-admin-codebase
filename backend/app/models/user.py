@@ -223,6 +223,7 @@ class InvitationRepository:
         kind: str,
         created_by: str,
         expires_at: datetime,
+        credential_fingerprint: str | None = None,
     ) -> dict[str, Any]:
         record = {
             "tokenHash": token_hash,
@@ -234,6 +235,8 @@ class InvitationRepository:
             "expiresAt": expires_at,
             "usedAt": None,
         }
+        if credential_fingerprint is not None:
+            record["credentialFingerprint"] = credential_fingerprint
         await self.coll.insert_one(record)
         record.pop("_id", None)
         return record

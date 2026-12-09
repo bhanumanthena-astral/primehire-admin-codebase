@@ -35,7 +35,7 @@ beforeEach(() => {
 
 it("generates HR questions using the interview revision", async () => {
   open();
-  expect(screen.getByRole("heading", {name: "HR questions based on the JD and resume"})).toBeVisible();
+  expect(screen.getByRole("heading", {name: "HR questions based on the job description and resume"})).toBeVisible();
   fireEvent.click(screen.getByRole("button", {name: "Generate 10 HR questions"}));
   await waitFor(() => expect(recruitmentRequest).toHaveBeenCalledWith(
     "/interviews/hr-interview/questions", {expectedRevision: 4},
@@ -47,7 +47,7 @@ it("replaces unused old suggestions only after confirmation with both revisions"
   expect(screen.getByText("Based on: Earlier interview feedback")).toBeVisible();
   fireEvent.click(screen.getByRole("button", {name: "Regenerate HR questions"}));
   expect(recruitmentRequest).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", {name: "Replace unused questions"}));
+  fireEvent.click(screen.getByRole("button", {name: "Replace questions"}));
   await waitFor(() => expect(recruitmentRequest).toHaveBeenCalledWith(
     "/interviews/hr-interview/questions", {
       expectedRevision: 4, regenerate: true, expectedQuestionRevision: 1,

@@ -1,4 +1,5 @@
 import {AdminHiringProgress} from './AdminHiringProgress';
+import {friendlyStatus} from '../lib/friendlyLabels';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 import {JobStatusControl} from './JobStatusControl';
@@ -187,11 +188,11 @@ function ApplicationRow({
   return (
     <li className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2.5">
       <div className="min-w-0">
-        <div className="truncate font-mono text-[0.75rem] font-bold" title={applicantId}>
-          {applicantId ? `${applicantId.slice(0, 8)}…` : 'Unknown applicant'}
+        <div className="truncate text-[0.75rem] font-bold">
+          {String(app.candidateName || app.name || '') || 'Candidate'}
         </div>
         <div className="text-[0.6875rem] text-muted-foreground">
-          {String(app.currentStage || '').replace(/_/g, ' ') || 'No stage'} · {String(app.status || 'active')}
+          {friendlyStatus(String(app.currentStage || ''), 'No stage')} · {friendlyStatus(String(app.status || 'active'))}
         </div>
       </div>
       {applicantId && (
@@ -212,7 +213,7 @@ function NotificationRow({ item }: { item: JobNotification }) {
   const label =
     status === 'sent' ? 'Sent' :
     status === 'failed' ? 'Failed' :
-    status === 'sending' ? 'Sending' : 'Queued';
+    status === 'sending' ? 'Sending' : 'Waiting to send';
   const tone =
     status === 'sent'
       ? 'bg-[var(--success-soft)] text-success border-success/30'
@@ -223,11 +224,11 @@ function NotificationRow({ item }: { item: JobNotification }) {
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2.5">
       <div className="min-w-0">
         <div className="truncate text-[0.78125rem] font-bold" title={item.subject || ''}>
-          {item.toName ? `To ${item.toName}` : 'Assignee notification'}
+          {item.toName ? `To ${item.toName}` : 'Notification to the person managing this job'}
           {item.toMasked ? <span className="font-medium text-muted-foreground"> · {item.toMasked}</span> : null}
         </div>
         <div className="mt-0.5 text-[0.6875rem] text-muted-foreground">
-          {item.sentVia === 'dry_run' ? 'Recorded (dry-run, not sent)' : label}
+          {item.sentVia === 'dry_run' ? 'Saved (test mode, not sent)' : label}
           {typeof item.attempts === 'number' && item.attempts > 0 ? ` · ${item.attempts} attempt${item.attempts === 1 ? '' : 's'}` : ''}
           {status === 'failed' && item.lastError ? ` · ${item.lastError}` : ''}
         </div>
@@ -284,8 +285,8 @@ export default function JobDetailsPage({
       setDetail(result);
       onLoaded?.(result.job);
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Failed to load job.';
-      setError(/404/.test(message) ? 'Job not found.' : message);
+      const message = e instanceof Error ? e.message : 'We could not load this job. Please try again.';
+      setError(/404/.test(message) ? 'We could not find this job.' : message);
     } finally {
       firstDetail.current = undefined;
       setLoading(false);
@@ -312,7 +313,7 @@ export default function JobDetailsPage({
       setNotifications(res.items);
     } catch (e) {
       setNotifications([]);
-      setNotifError(e instanceof Error ? e.message : 'Failed to load notifications.');
+      setNotifError(e instanceof Error ? e.message : 'We could not load the notifications. Please try again.');
     } finally {
       setNotifLoading(false);
     }
@@ -399,7 +400,7 @@ export default function JobDetailsPage({
       <div className="space-y-4">
         <PAButton variant="secondary" onClick={onBack}>← Back to Jobs</PAButton>
         <div role="alert" className="rounded-[1.25rem] border border-border bg-card p-8 text-center shadow-[var(--shadow-card)]">
-          <p className="text-[0.9375rem] font-bold">{error || 'Job not found.'}</p>
+          <p className="text-[0.9375rem] font-bold">{error || 'We could not find this job.'}</p>
           <PAButton variant="secondary" className="mt-4" onClick={() => void load()}>Retry</PAButton>
         </div>
       </div>
@@ -429,18 +430,18 @@ export default function JobDetailsPage({
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <LifecycleBadge status={lifecycle} />
               <span className="font-mono text-[0.75rem] text-muted-foreground" title={job.jobId}>
-                Job ID: {job.jobKey}
+                Job reference: {job.jobKey}
               </span>
             </div>
           </div>
-          {acceptsResumes(job)&&hasJobAccess(user,'upload',job)&&<PAButton onClick={()=>{if(user?.role==="admin"){window.dispatchEvent(new Event("admin-upload-resumes"));document.querySelector('[aria-label="Guided hiring workflow"]')?.scrollIntoView({behavior:"smooth"})}else onUpload?.(job)}}>Upload resumes</PAButton>}
+          {acceptsResumes(job)&&hasJobAccess(user,'upload',job)&&<PAButton onClick={()=>{if(user?.role==="admin"){window.dispatchEvent(new Event("admin-upload-resumes"));document.querySelector('[aria-label="Step-by-step hiring guide"]')?.scrollIntoView({behavior:"smooth"})}else onUpload?.(job)}}>Upload resumes</PAButton>}
           {canManage && (
             <div className="flex flex-wrap items-center gap-1.5">
               {isJobAdmin(user)&&<JobStatusControl compact job={job} busy={busy} canRestoreArchived={canRestoreArchived} onChange={status=>{
                 if(status==='OPEN'&&['CLOSED','ARCHIVED'].includes(lifecycle)){setReopening(true);return;}
                 void runAction(()=>status==='CLOSED'?closeJob(job.jobId):status==='ARCHIVED'?archiveJob(job.jobId):setJobLifecycle(job.jobId,status as "OPEN"|"ON_HOLD"));
               }}/>}
-              {isJobAdmin(user)&&lifecycle!=='ARCHIVED'&&<PAButton variant="secondary" onClick={()=>setAccessOpen(true)}>Assignee access</PAButton>}
+              {isJobAdmin(user)&&lifecycle!=='ARCHIVED'&&<PAButton variant="secondary" onClick={()=>setAccessOpen(true)}>Who can access</PAButton>}
               {isJobAdmin(user)&&lifecycle!=='ARCHIVED'&&<PAButton variant="secondary" onClick={()=>{setDeveloperId(job.assignedDeveloperUserId||'');setDeveloperAssigning(value=>!value)}}>{job.assignedDeveloperName ? `Developer: ${job.assignedDeveloperName}` : 'Assign developer'}</PAButton>}
               {accessOpen&&<JobAccessModal job={job} onClose={()=>setAccessOpen(false)} onSaved={updated=>{onChanged(updated);void load();}}/>}
               {isJobAdmin(user) && ['DRAFT', 'OPEN', 'ON_HOLD'].includes(lifecycle) && (
@@ -456,7 +457,7 @@ export default function JobDetailsPage({
               </Button>
               )}
               {actions.canClose && (
-                <ConfirmAction label="Close" confirmLabel="Confirm close?"
+                <ConfirmAction label="Close" confirmLabel="Close this job?"
                   title="Are you sure you want to close this job? New applications will no longer be accepted."
                   busy={busy} onConfirm={() => void runAction(() => closeJob(job.jobId))} />
               )}
@@ -467,11 +468,11 @@ export default function JobDetailsPage({
                 </Button>
               )}
               {actions.canArchive && (
-                <ConfirmAction label="Archive" confirmLabel="Confirm archive?" busy={busy}
+                <ConfirmAction label="Archive" confirmLabel="Archive this job?" busy={busy}
                   onConfirm={() => void runAction(() => archiveJob(job.jobId))} />
               )}
               {actions.canDelete && (
-                <ConfirmAction label="Delete" confirmLabel="Delete forever?" tone="danger" busy={busy}
+                <ConfirmAction label="Delete" confirmLabel="Delete this job permanently?" tone="danger" busy={busy}
                   onConfirm={() => void runAction(() => deleteJob(job.jobId), { remove: true, removeId: job.jobId })} />
               )}
             </div>
@@ -487,7 +488,7 @@ export default function JobDetailsPage({
               setDeveloperAssigning(false);
               await load();
             } catch (error) {
-              setActionError(error instanceof Error ? error.message : 'Developer assignment failed.');
+              setActionError(error instanceof Error ? error.message : 'We could not assign the developer. Please try again.');
             } finally {
               setBusy(false);
             }
@@ -532,7 +533,7 @@ export default function JobDetailsPage({
         <summary className="cursor-pointer text-[0.875rem] font-semibold tracking-tight">Job overview</summary>
         <dl className="mt-2 grid gap-x-10 md:grid-cols-2">
           <InfoRow label="Company Name" value={job.companyName || '—'} />
-          <InfoRow label="Job ID" value={job.jobKey} mono />
+          <InfoRow label="Job reference" value={job.jobKey} mono />
           <InfoRow label="Job Role" value={job.jobRole || '—'} />
           <InfoRow label="Job Title" value={job.title} />
           <InfoRow label="Department" value={job.department || '—'} />
@@ -578,8 +579,8 @@ export default function JobDetailsPage({
         {onShowApplications&&user?.role!=='viewer'&&<PAButton variant="secondary" className="mt-3" onClick={onShowApplications}>Show applications</PAButton>}
         {applications.length === 0 ? (
           <p className="mt-2 text-[0.8125rem] text-muted-foreground">
-            {user?.role === 'viewer' && counts.total > 0 ? 'Candidate details require hiring access.' : 'No applications yet.'}{' '}
-            {job.acceptingApplications ? 'This job is open and accepting applications.' : lifecycle === 'CLOSED' ? 'This job should no longer accept applications.' : 'This job is not accepting new applications.'}
+            {user?.role === 'viewer' && counts.total > 0 ? 'You need hiring access to see candidate details.' : 'No applications yet.'}{' '}
+            {job.acceptingApplications ? 'This job is open and accepting applications.' : lifecycle === 'CLOSED' ? 'This job should stop accepting applications.' : 'This job is not accepting new applications.'}
           </p>
         ) : (
           <ul className="mt-3 grid gap-2 md:grid-cols-2">
@@ -613,9 +614,9 @@ export default function JobDetailsPage({
 
       {/* ── Notifications (read-only visibility over the existing outbox) ── */}
       <section aria-label="Notifications" className="ehr-rise rounded-[1.25rem] border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
-        <h2 className="text-[0.875rem] font-semibold tracking-tight">Notifications</h2>
+        <h2 className="text-[0.875rem] font-semibold tracking-tight">Emails sent about this job</h2>
         <p className="mt-1 text-[0.75rem] text-muted-foreground">
-          Assignment emails queued through the existing outbox. The Activity trail above remains authoritative for who changed the assignee and when.
+          Emails sent to the person managing this job. The Activity list above shows who changed the assignment and when.
         </p>
         {notifLoading ? (
           <Skeleton index={2} className="mt-3 h-16 rounded-lg" aria-label="Loading notifications" />
@@ -625,7 +626,7 @@ export default function JobDetailsPage({
             <Button variant="ghost" type="button" onClick={() => void loadNotifications()} className="font-bold underline underline-offset-2">Retry</Button>
           </div>
         ) : notifications.length === 0 ? (
-          <EmptyNote>No assignment notifications queued yet.</EmptyNote>
+          <EmptyNote>No notifications yet.</EmptyNote>
         ) : (
           <ul className="mt-3 space-y-2">
             {notifications.map((n) => (

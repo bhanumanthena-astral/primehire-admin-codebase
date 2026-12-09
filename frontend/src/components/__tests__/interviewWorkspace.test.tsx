@@ -5,7 +5,7 @@ import {InterviewDialog} from '../recruitment/InterviewDialog';
 import {recruitmentRequest} from '../../lib/recruitmentApi';
 import {chooseSelect} from '../../test-select';
 vi.mock('../../lib/recruitmentApi',async original=>({...await original<any>(),recruitmentRequest:vi.fn()}));
-vi.mock('../report/PreviousRoundReport',()=>({PreviousRoundReport:()=> <section aria-label="Previous round report snapshot">Preserved assessment report</section>}));
+vi.mock('../report/PreviousRoundReport',()=>({PreviousRoundReport:()=> <section aria-label="Earlier round report (saved copy)">Preserved assessment report</section>}));
 const initial:any={interviewId:'interview',applicationId:'application',interviewerId:'reviewer',round:'technical',
   status:'scheduled',revision:2,startsAt:'2026-11-03T06:30:00Z',endsAt:'2026-11-03T07:30:00Z',serverTime:'2026-11-03T08:00:00Z',
   candidate:{name:'Synthetic Candidate',skills:['Python']},application:{currentStage:'ROUND1_SCHEDULED',assessment:{score:84}},
@@ -31,7 +31,7 @@ it('shows prior technical ratings before written feedback without inventing miss
   const ratings=screen.getByRole('region',{name:'Technical review ratings'});
   expect(ratings).toHaveTextContent('Technical depth');expect(ratings).toHaveTextContent('5/ 5');
   expect(ratings.compareDocumentPosition(screen.getAllByText(/Detailed technical evidence/)[0])&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByText('No ratings recorded for this round.')).toBeVisible();
+  expect(screen.getByText('No ratings for this round.')).toBeVisible();
 });
 it('keeps score values in the existing review request and preserves the submitted lock',async()=>{
   const saved={...initial,status:'reviewed',canReview:false,review:{createdAt:'2026-11-03T08:00:00Z',round:'technical',decision:'advance',scorecard:{technicalDepth:5,problemSolving:3,communication:3},strengths:'Clear technical reasoning',comments:'Evidence supports the next round'}};
@@ -45,7 +45,7 @@ it('keeps score values in the existing review request and preserves the submitte
   await waitFor(()=>expect(changed).toHaveBeenCalledOnce());
   expect(recruitmentRequest).toHaveBeenCalledWith('/interviews/interview/review',expect.objectContaining({expectedRevision:2,scorecard:{technicalDepth:5,problemSolving:3,communication:3}}));
   expect(screen.queryByRole('button',{name:'Submit review'})).not.toBeInTheDocument();
-  expect(screen.getByRole('heading',{name:'Review submitted successfully'})).toBeVisible();
+  expect(screen.getByRole('heading',{name:'Review submitted'})).toBeVisible();
   fireEvent.click(screen.getByRole('button',{name:'View submitted review'}));
   expect(screen.getByRole('region',{name:'Technical review ratings'})).toHaveTextContent('5/ 5');
 });

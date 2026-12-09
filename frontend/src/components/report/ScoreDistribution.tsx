@@ -19,7 +19,7 @@ export default function ScoreDistribution({ overall, delay = 0 }: { overall: Nor
       transition={{ delay, duration: 0.4 }}
       className="bg-card border border-border rounded-2xl p-5 shadow-sm"
     >
-      <p className="text-sm font-semibold text-foreground mb-3">Score Distribution</p>
+      <p className="text-sm font-semibold text-foreground mb-3">Score breakdown</p>
       <ResponsiveContainer width="100%" height={220}>
         <BarChart data={data}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--muted)" vertical={false} />

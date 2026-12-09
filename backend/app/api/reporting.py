@@ -21,7 +21,7 @@ router=APIRouter(prefix='/api/reporting',tags=['reporting'])
 
 
 def database(db=Depends(get_db)):
-    if db is None:raise HTTPException(503,'Report storage is temporarily unavailable')
+    if db is None:raise HTTPException(503,'Reports are temporarily unavailable. Please try again in a moment.')
     return db
 
 
@@ -73,7 +73,7 @@ async def list_reports(response:Response,q:str=Query('',max_length=200),
 async def sync(payload:SyncRequest,response:Response,user=Depends(require_permission('reports.refresh')),db=Depends(database)):
     private(response)
     budget=limiter.check(f'report-sync:{user.org_id}:{user.user_id}',10,60)
-    if not budget.allowed:raise HTTPException(429,'Too many report sync requests. Retry shortly.',headers={'Retry-After':str(budget.retry_after)})
+    if not budget.allowed:raise HTTPException(429,'Too many requests. Please wait a moment and try again.',headers={'Retry-After':str(budget.retry_after)})
     return await service.queue_sync(db,user,application_id=payload.applicationId,job_id=payload.jobId)
 
 
@@ -131,20 +131,20 @@ async def validate_media_url(value):
         parsed=urlsplit(value)
         port=parsed.port
     except ValueError:
-        raise HTTPException(409,'Video reference is unavailable') from None
+        raise HTTPException(409,'This video is not available.') from None
     allowed={host.strip().lower() for host in settings.report_media_allowed_hosts.split(',') if host.strip()}
     from ..services.assessment_management import provider_connection
     from ..services.primehire_api import UpstreamError
     try:allowed.add(urlsplit(provider_connection()[0]).hostname)
     except (RuntimeError,UpstreamError):pass
     if parsed.scheme!='https' or parsed.hostname not in allowed or parsed.username or parsed.password or port not in {None,443}:
-        raise HTTPException(409,'Video is unavailable through the configured media service')
+        raise HTTPException(409,'This video is not available right now.')
     try:
         addresses=await asyncio.get_running_loop().getaddrinfo(parsed.hostname,443,type=socket.SOCK_STREAM)
         if not addresses or any(not ipaddress.ip_address(address[4][0]).is_global for address in addresses):
             raise ValueError('Non-public media origin')
     except (OSError,ValueError):
-        raise HTTPException(409,'Video is unavailable through the configured media service') from None
+        raise HTTPException(409,'This video is not available right now.') from None
 
 
 def media_content_type(url, content_type):
@@ -194,7 +194,7 @@ async def media(report_id:str,question_reference:str,request:Request,version:int
         if int(upstream.headers.get('content-length','0'))>128*1024*1024:raise ValueError('Media too large')
     except Exception:
         await client.aclose()
-        raise HTTPException(503,'Video is temporarily unavailable. The rest of the report remains available.') from None
+        raise HTTPException(503,'This video is not available right now. The rest of the report is still available.') from None
     await service.audit(db,user,'video_viewed',report_id,{'version':version,'questionReference':question_reference,'applicationId':app['applicationId']})
     async def stream():
         size=0

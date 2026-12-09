@@ -28,10 +28,10 @@ describe("Candidate roadmap page", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(within(dialog).getByRole("heading", { name: "Test Candidate app/a" })).toHaveFocus();
     expect(within(dialog).getByRole("heading", { name: "Test Candidate app/a" })).toBeVisible();
-    expect(within(dialog).getByRole("status", { name: "Loading candidate roadmap" })).toBeVisible();
+    expect(within(dialog).getByRole("status", { name: "Loading candidate journey" })).toBeVisible();
     expect(recruitmentRequest).toHaveBeenCalledWith("/tracker?applicationId=app%2Fa", undefined, "GET", expect.any(AbortSignal));
     await act(async () => resolve(tracker("Recruiter approved technical screening")));
-    expect(await within(dialog).findByRole("list", { name: "Candidate recruitment history" })).toHaveTextContent("Technical Scheduled");
+    expect(await within(dialog).findByRole("list", { name: "Candidate hiring history" })).toHaveTextContent("Technical Scheduled");
     expect(dialog).toHaveTextContent("Recruiter approved technical screening");
     expect(dialog).toHaveTextContent("Test Recruiter");
     expect(dialog).toHaveTextContent(/12:00 pm/i);
@@ -47,7 +47,7 @@ describe("Candidate roadmap page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Temporary connection failure");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("No stage history recorded yet for this candidate.")).toBeVisible();
+    expect(await screen.findByText("Nothing has happened for this candidate yet.")).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(recruitmentRequest).toHaveBeenCalledTimes(2);
     expect(vi.mocked(recruitmentRequest).mock.calls.every(([path]) => path === "/tracker?applicationId=app-a")).toBe(true);
@@ -92,6 +92,6 @@ it('shows the projected profile and links to the existing review without adding 
   expect(screen.getByRole('region',{name:'Candidate profile'})).toHaveTextContent('0 years');
   expect(screen.getByRole('region',{name:'Candidate profile'})).toHaveTextContent('0%');
   expect(screen.getByText('B.Tech')).toBeVisible();
-  fireEvent.click(screen.getByRole('button',{name:'View interview & review'}));
+  fireEvent.click(screen.getByRole('button',{name:'View interview and review'}));
   expect(onReview).toHaveBeenCalledOnce();
 });

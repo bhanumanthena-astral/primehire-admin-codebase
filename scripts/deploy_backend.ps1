@@ -15,9 +15,13 @@
     ELITEHR_RESULT|ok|<version>
     ELITEHR_RESULT|dry-run|<version>
     ELITEHR_RESULT|fail|<stage>|<reason>
+    ELITEHR_PROGRESS|<stage>|<percent>|<note>
+
+  PROGRESS lines come while a long stage runs (pytest's own percentage), so the
+  band can show movement instead of a frozen stage.
 
   Command output goes to artifacts/backend/deploy-logs/<version>/ and is not
-  printed. The host and SSH key path come from backend/secrets/e2e-local-launch.json
+  printed. The tests log is written line by line while pytest runs. The host and SSH key path come from backend/secrets/e2e-local-launch.json
   (written by scripts/start_e2e_local.ps1); their values are never printed.
 
   The install stage runs deploy/e2e/update.sh on the host detached (nohup/setsid),
@@ -96,6 +100,36 @@ function Invoke-Native([string]$exe, [string[]]$arguments, [string]$logFile) {
     }
     if ($logFile) {
         $output | Out-File -LiteralPath $logFile -Append -Encoding utf8
+    }
+    return [pscustomobject]@{ Code = $code; Output = $output }
+}
+
+# Like Invoke-Native, but writes the log as lines arrive and turns pytest's
+# "[ 42%]" line endings into ELITEHR_PROGRESS markers. Write-Host, not
+# Write-Output, so the markers reach stdout without becoming the return value.
+function Invoke-NativeWithProgress([string]$stage, [string]$exe, [string[]]$arguments, [string]$logFile) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $lastPercent = -1
+    $failing = 0
+    try {
+        $output = @(& $exe @arguments 2>&1 | ForEach-Object {
+            $line = "$_"
+            if ($logFile) { Add-Content -LiteralPath $logFile -Value $line -Encoding utf8 }
+            if ($line -match '\[\s*(\d{1,3})%\]\s*$') {
+                $failing += ([regex]::Matches(($line -replace '\[.*$', ''), '[FE]')).Count
+                $percent = [int]$Matches[1]
+                if ($percent -ne $lastPercent) {
+                    $lastPercent = $percent
+                    $note = if ($failing -gt 0) { "$failing failing so far" } else { 'all passing so far' }
+                    Write-Host ('ELITEHR_PROGRESS|{0}|{1}|{2}' -f $stage, $percent, $note)
+                }
+            }
+            $line
+        })
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previous
     }
     return [pscustomobject]@{ Code = $code; Output = $output }
 }
@@ -185,7 +219,7 @@ try {
         Emit-Stage 'tests' 'skip' 'skipped by -SkipTests'
     } else {
         Emit-Stage 'tests' 'start' 'Running the backend test suite'
-        $tests = Invoke-Native $python @('-m', 'pytest', 'backend\tests', '-q', '-p', 'no:cacheprovider') (Join-Path $logDir 'tests.log')
+        $tests = Invoke-NativeWithProgress 'tests' $python @('-m', 'pytest', 'backend\tests', '-q', '-p', 'no:cacheprovider') (Join-Path $logDir 'tests.log')
         if ($tests.Code -ne 0) {
             Stop-Deploy 'tests' ("pytest exited $($tests.Code): " + (Last-Line $tests.Output) + " (log in $logDir)")
         }

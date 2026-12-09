@@ -16,14 +16,14 @@ export function JobResumeList({jobId,reload,...tableProps}:Props) {
   const [loading,setLoading]=useState(true);
   useEffect(()=>{
     const controller=new AbortController();let inFlight=false;
-    setLoading(true);setError('');setData(null);
+    setLoading(true);setError('');
     async function refresh() {
       if(inFlight)return;inFlight=true;
       try {
         const query=new URLSearchParams({skip:String(page*25),limit:'25',q:search,atsOnly:String(atsOnly)});
         const result=await intakeGet<{items:IntakeItem[];total:number}>(`/jobs/${encodeURIComponent(jobId)}/items?${query}`,controller.signal);
         if(!controller.signal.aborted){setData(result);setError('');}
-      }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Could not load resumes.');}
+      }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'We could not load the resumes. Please try again.');}
       finally{inFlight=false;if(!controller.signal.aborted)setLoading(false);}
     }
     const delay=setTimeout(()=>void refresh(),200);
@@ -33,15 +33,15 @@ export function JobResumeList({jobId,reload,...tableProps}:Props) {
   const pending=(data?.items||[]).filter(item=>item.batchId&&item.canEdit!==false&&['review_required','duplicate_suspected','confirmation_paused'].includes(item.status));
   return <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
     <h3 className="text-base font-bold">All resumes for this job</h3>
-    <p className="text-xs text-muted-foreground">Includes every upload batch. Open Upload batches to set ATS ranges and create profiles for a batch.</p>
-    <label className="flex flex-col gap-2 text-xs font-bold">Find a resume across all batches<Input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label>
-    <label className="flex items-center gap-2 text-xs"><Checkbox checked={atsOnly} onCheckedChange={value=>{setAtsOnly(value===true);setPage(0);}}/>Resumes under ATS only (scored, queued or scoring)</label>
+    <p className="text-xs text-muted-foreground">Includes every upload. Open "Individual uploads" to set a score range and create profiles for one upload.</p>
+    <label className="flex flex-col gap-2 text-xs font-bold">Search resumes across all uploads<Input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label>
+    <label className="flex items-center gap-2 text-xs"><Checkbox checked={atsOnly} onCheckedChange={value=>{setAtsOnly(value===true);setPage(0);}}/>Only resumes with a match score (or waiting for one)</label>
     {error&&<p role="alert">{error}</p>}
-    {loading&&<p role="status">Loading resumes…</p>}
+    {loading&&!data&&<p role="status">Loading resumes…</p>}
     {data&&<>
       {tableProps.caps.canUpload&&tableProps.onContinueToAts&&pending.length>0&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
-        <div><h4 className="text-sm font-semibold">Continue reviewing parsed resumes</h4><p className="mt-1 text-xs text-muted-foreground">{pending.length} resumes on this page need review. Open their upload batch to choose an ATS range, apply it and create eligible profiles.</p></div>
-        <PAButton disabled={tableProps.busy} onClick={()=>tableProps.onContinueToAts?.(pending[0])}>Review next upload batch</PAButton>
+        <div><h4 className="text-sm font-semibold">Continue reviewing resumes</h4><p className="mt-1 text-xs text-muted-foreground">{pending.length} resumes on this page need review. Open their upload batch to choose an ATS range, apply it and create eligible profiles.</p></div>
+        <PAButton disabled={tableProps.busy} onClick={()=>tableProps.onContinueToAts?.(pending[0])}>Review next upload</PAButton>
       </div>}
       <ResumeReviewTable {...tableProps} items={data.items}/>
       {!data.items.length&&<p>No resumes match these filters.</p>}

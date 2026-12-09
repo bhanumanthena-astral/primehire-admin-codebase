@@ -67,7 +67,7 @@ export default function ApplicantsPage({ onOpen }: { onOpen: (id: string) => voi
       setItems(list);
       setDryRun(mode.dryRun);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load applicants.');
+      setError(e instanceof Error ? e.message : 'We could not load the applicants. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -103,7 +103,7 @@ export default function ApplicantsPage({ onOpen }: { onOpen: (id: string) => voi
       setConfirming(false);
       await load(query);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Bulk send failed.');
+      setError(e instanceof Error ? e.message : 'We could not send to all the selected applicants. Please try again.');
     } finally {
       setSending(false);
     }
@@ -112,9 +112,9 @@ export default function ApplicantsPage({ onOpen }: { onOpen: (id: string) => voi
   return (
     <div className="space-y-4" aria-label="Applicants">
       <SectionHeader
-        eyebrow="Hiring pipeline"
+        eyebrow="Hiring"
         title="Applicants"
-        subtitle="Parsed candidates with match scores. Contact details are masked until explicitly revealed (audited)."
+        subtitle="Candidates found in uploaded resumes, with their match scores. Contact details are hidden until you choose to show them, and each time is recorded."
       />
       <DryRunBanner dryRun={dryRun} />
       {selected.size > 0 && (
@@ -132,7 +132,7 @@ export default function ApplicantsPage({ onOpen }: { onOpen: (id: string) => voi
         </div>
       )}
       {confirming && (
-        <div role="dialog" aria-label="Confirm bulk send" className="rounded-xl border border-sky-500/50 p-4 text-sm space-y-2">
+        <div role="dialog" aria-label="Confirm sending to selected applicants" className="rounded-xl border border-sky-500/50 p-4 text-sm space-y-2">
           <p>
             Send assessment invites to <strong>{selected.size}</strong> shortlisted candidate(s)?
             Each invite is rendered, queued in the encrypted outbox, and tracked per row.
@@ -153,12 +153,12 @@ export default function ApplicantsPage({ onOpen }: { onOpen: (id: string) => voi
         </div>
       )}
       {results && (
-        <div className="rounded-xl border p-3 text-sm space-y-1" aria-label="Bulk send results">
+        <div className="rounded-xl border p-3 text-sm space-y-1" aria-label="Sending results">
           <strong>Results:</strong>{' '}
-          {results.filter((r) => r.result === 'accepted').length}/{results.length} queued
+          {results.filter((r) => r.result === 'accepted').length} of {results.length} sent
           {results.filter((r) => r.result !== 'accepted').map((r) => (
             <p key={r.applicationId} className="text-xs">
-              <span className="font-mono">{r.applicationId.slice(0, 8)}</span>{' '}
+              <span>Candidate</span>{' '}
               <Pill tone={r.result === 'skipped' ? 'neutral' : 'danger'}>{r.result}</Pill>{' '}
               <span className="opacity-70">{r.reason || ''}</span>
             </p>
@@ -174,19 +174,19 @@ export default function ApplicantsPage({ onOpen }: { onOpen: (id: string) => voi
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search name, email, or skill…"
+          placeholder="Search by name, email or skill…"
           className="w-full max-w-sm rounded-md border px-2 py-1.5 bg-transparent text-sm"
           aria-label="Search applicants"
         />
         <Button variant="ghost" type="submit" className="rounded-md border px-3 py-1.5 text-sm">Search</Button>
       </form>
-      {loading && <LoadingState label="Loading applicants…" compact/>}
+      {loading && items.length === 0 && <LoadingState label="Loading applicants…" compact/>}
       {!loading && error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {!loading && !error && items.length === 0 && (
-        <EmptyNote>No applicants yet — upload resumes to create candidate profiles.</EmptyNote>
+        <EmptyNote>No applicants yet. Upload resumes to create candidate profiles.</EmptyNote>
       )}
-      {!loading && !error && items.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border">
+      {!error && items.length > 0 && (
+        <div className={`overflow-x-auto rounded-xl border transition-opacity duration-150 ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
           <Table className="w-full text-sm">
             <TableHeader>
               <TableRow className="text-left opacity-70">
@@ -214,7 +214,7 @@ export default function ApplicantsPage({ onOpen }: { onOpen: (id: string) => voi
 
                           checked={selected.has(appId)}
                           onCheckedChange={() => toggleSelect(appId)}
-                          aria-label={`Select ${a.name} for assessment`}
+                          aria-label={`Select ${a.name} for an assessment`}
                         />
                       )}
                     </TableCell>
@@ -227,7 +227,7 @@ export default function ApplicantsPage({ onOpen }: { onOpen: (id: string) => voi
                     <TableCell className="px-3 py-2 font-mono text-xs">
                       {rev.email || a.email}{' '}
                       {!rev.email && (
-                        <Button variant="ghost" onClick={() => void onReveal(a.applicantId)} className="text-accent hover:underline" aria-label={`Reveal contact for ${a.name}`}>
+                        <Button variant="ghost" onClick={() => void onReveal(a.applicantId)} className="text-accent hover:underline" aria-label={`Show contact details for ${a.name}`}>
                           Reveal
                         </Button>
                       )}

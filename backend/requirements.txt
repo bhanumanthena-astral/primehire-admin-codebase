@@ -22,4 +22,5 @@ python-docx>=1.1,<2
 openpyxl>=3.1,<4
 PyMuPDF>=1.24,<2
 olefile>=0.47,<1
+nh3>=0.3.8,<0.4
 tzdata>=2024.1

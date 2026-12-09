@@ -83,7 +83,9 @@ async def test_list_details_scope_masking_and_filters(module,db):
     result=await module.get(BASE,headers=headers())
     assert result.status_code==200,result.text
     assert result.json()['total']==3
-    row=result.json()['items'][0]
+    # Fixtures share one timestamp, so pick person0 by id instead of list position.
+    row=next(item for item in result.json()['items'] if item['candidateId']=='person0')
+    assert all('...' in item['profile']['email'] for item in result.json()['items'])
     assert '...' in row['profile']['email'] and row['profile']['phone']=='......3210'
     assert (await module.get(BASE+'?search=person0',headers=headers())).json()['total']==1
     assert (await module.get(BASE+'?jobId=missing',headers=headers())).json()['total']==0

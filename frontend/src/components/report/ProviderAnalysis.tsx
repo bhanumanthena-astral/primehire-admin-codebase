@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 const label = (key:string) => key.replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,value=>value.toUpperCase());
 
 function Evidence({value}:{value:unknown}):ReactNode {
-  if(value==null)return <p className="text-sm text-muted-foreground">Unavailable from the provider.</p>;
+  if(value==null)return <p className="text-sm text-muted-foreground">Not available.</p>;
   if(Array.isArray(value))return <ul className="list-disc space-y-2 pl-5">{value.map((item,index)=><li key={index}><Evidence value={item}/></li>)}</ul>;
   if(typeof value==='object')return <dl className="grid gap-4 sm:grid-cols-2">{Object.entries(value).map(([key,item])=><div key={key}><dt className="text-sm font-semibold">{label(key)}</dt><dd className="mt-1 whitespace-pre-wrap text-sm"><Evidence value={item}/></dd></div>)}</dl>;
   return <span className="whitespace-pre-wrap break-words">{String(value)}</span>;

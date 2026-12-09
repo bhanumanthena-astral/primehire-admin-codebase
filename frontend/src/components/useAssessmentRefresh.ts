@@ -24,7 +24,7 @@ export function useAssessmentRefresh(items:Application[],path:string,revision:nu
         const next=snapshot(value.items);
         progress.current={path,revision,snapshot:next,unchanged:next===before?progress.current.unchanged+1:0};
         callbacks.current.onRows(value);
-      }).catch(()=>{if(active)callbacks.current.onError('Could not refresh assessment results. Use Refresh results to try again.');});
+      }).catch(()=>{if(active)callbacks.current.onError('We could not refresh the assessment results. Select Refresh results to try again.');});
     },delay);
     return()=>{active=false;clearTimeout(timer);controller.abort();};
   },[items,path,revision,paused,visible]);

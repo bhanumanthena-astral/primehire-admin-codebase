@@ -14,7 +14,7 @@ export type InterviewReportSnapshot={reference:{status:string;reason?:string;sou
 export class ReportingError extends Error {constructor(message:string,public status:number){super(message);}}
 export async function reportingResponse(path:string,body?:unknown,signal?:AbortSignal){
  const response=await authFetch(base+path,{method:body===undefined?'GET':'POST',signal,...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
- if(!response.ok){let detail:any;try{detail=(await response.json()).detail;}catch{}throw new ReportingError(typeof detail==='string'?detail:detail?.message||`Report request failed (${response.status}). Please retry.`,response.status);}
+ if(!response.ok){let detail:any;try{detail=(await response.json()).detail;}catch{}throw new ReportingError(typeof detail==='string'?detail:detail?.message||`We could not load the report (error ${response.status}). Please try again.`,response.status);}
  return response;
 }
 export async function reportingRequest<T>(path:string,body?:unknown,signal?:AbortSignal):Promise<T>{return (await reportingResponse(path,body,signal)).json();}

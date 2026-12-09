@@ -30,15 +30,15 @@ it('uses the same Admin report summary and controls without opening any videos',
 it('preserves question analysis and loads only the selected question URL for this version',async()=>{
  render(<InteractiveStoredReport content={content} metadata={metadata}/>);
  fireEvent.click(await screen.findByRole('button',{name:/Question by question/}));
- expect(await screen.findByLabelText('Authorized question video')).toHaveAttribute('src','https://media.example/q1.webm');
+ expect(await screen.findByLabelText('Question video')).toHaveAttribute('src','https://media.example/q1.webm');
  expect(reportingResponse).toHaveBeenCalledTimes(1);
  fireEvent.click(screen.getByRole('tab',{name:'Evaluation'}));
  expect(screen.getByText('Technical:').parentElement).toHaveTextContent('71');
  expect(screen.getByText('Confidence:').parentElement).toHaveTextContent('84');
  fireEvent.click(screen.getByRole('button',{name:/Q2 Question 2/}));
- await waitFor(()=>expect(screen.getByLabelText('Authorized question video')).toHaveAttribute('src','https://media.example/q2.webm'));
+ await waitFor(()=>expect(screen.getByLabelText('Question video')).toHaveAttribute('src','https://media.example/q2.webm'));
  expect(reportingResponse).toHaveBeenCalledTimes(2);
  expect(reportingResponse).toHaveBeenLastCalledWith('/reports/preserved/media-url/q2?version=3',undefined,expect.any(AbortSignal));
- expect(screen.getAllByLabelText('Authorized question video')).toHaveLength(1);
+ expect(screen.getAllByLabelText('Question video')).toHaveLength(1);
  expect(URL.createObjectURL).not.toHaveBeenCalled();
 });

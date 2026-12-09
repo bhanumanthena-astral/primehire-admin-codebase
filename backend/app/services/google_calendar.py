@@ -228,7 +228,7 @@ async def sync_interview(db, row):
                 identifier = event_id(row['orgId'], row['interviewId'], row['interviewerId'], subject)
                 old = await request(db, row['orgId'], row['interviewerId'], 'GET', event_id=identifier, allow=(404, 410))
                 if old and old.get('status') == 'cancelled':
-                    raise HTTPException(409, 'The Google Calendar event was deleted outside Elite HR. Schedule a new interview to create a new reminder.')
+                    raise HTTPException(409, 'The Google Calendar event was deleted outside PrimeHire. Schedule a new interview to create a new reminder.')
                 if old and not owns(old, row):
                     raise HTTPException(409, 'The Google event identity changed. Administrator review is required.')
                 body = event_body(row, identifier)

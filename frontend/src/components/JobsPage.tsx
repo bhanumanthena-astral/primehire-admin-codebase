@@ -233,7 +233,7 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
       setTotal(pageData.total);
       setCounts(appCounts);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load jobs.');
+      setError(e instanceof Error ? e.message : 'We could not load the jobs. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -338,7 +338,7 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
 
   if (mode === 'create') {
     return (
-      <Suspense fallback={<LoadingState label="Opening job form…"/>}>
+      <Suspense fallback={<LoadingState label="Loading…"/>}>
         <CreateJobForm
           onCreated={(job) => {
             openJob(job.jobId);
@@ -355,7 +355,7 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
 
   if (mode === 'details' && selectedJob) {
     return (
-      <Suspense fallback={<LoadingState label="Opening job workspace…"/>}>
+      <Suspense fallback={<LoadingState label="Loading…"/>}>
         <JobWorkspace
           key={selectedJob.id}
           jobId={selectedJob.id}
@@ -384,9 +384,9 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
     <div className="space-y-4" aria-label="Jobs">
       {accessJob&&<JobAccessModal job={accessJob} onClose={()=>setAccessJob(null)} onSaved={j=>setJobs(prev=>prev.map(old=>old.jobId===j.jobId?{...j,pipeline:j.pipeline??old.pipeline}:old))}/>}
       <SectionHeader
-        eyebrow="Hiring pipeline"
+        eyebrow="Hiring"
         title="Jobs"
-        subtitle={isJobAdmin(user) ? 'A clear view of every opportunity. Manage hiring status and keep your team moving.' : 'Your assigned opportunities. Everything you need to move the right candidates forward.'}
+        subtitle={isJobAdmin(user) ? 'See every job in one place, manage its hiring status and keep your team moving.' : 'The jobs assigned to you. Everything you need to move the right candidates forward.'}
         action={hasJobAccess(user,'create') ? (
           <div className="flex gap-2">
             {isJobAdmin(user)&&<PAButton variant="secondary" onClick={() => setMode(mode === 'owners' ? 'list' : 'owners')}>
@@ -397,7 +397,7 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
         ) : undefined}
       />
 
-      {mode === 'owners' && canManage && !ownerDataReady && <LoadingState label="Loading owners…"/>}
+      {mode === 'owners' && canManage && !ownerDataReady && <LoadingState label="Loading…"/>}
       {mode === 'owners' && canManage && ownerDataReady && (
         <OwnersDirectory
           directory={directory}
@@ -455,7 +455,7 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
               ))}
             </AppSelect>
           </label>
-          <details className="col-span-full"><summary className="cursor-pointer py-2 text-xs font-bold text-muted-foreground">More filters · company, experience & dates</summary><div className="apple-job-extra-filters mt-3 grid gap-3">          <label className="flex flex-col gap-1 text-[0.6875rem] font-bold uppercase tracking-wide text-muted-foreground">
+          <details className="col-span-full"><summary className="cursor-pointer py-2 text-xs font-bold text-muted-foreground">More filters: company, experience and dates</summary><div className="apple-job-extra-filters mt-3 grid gap-3">          <label className="flex flex-col gap-1 text-[0.6875rem] font-bold uppercase tracking-wide text-muted-foreground">
             Company
             <Input
               value={filters.company}
@@ -480,9 +480,9 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
             <Input
               value={filters.assignee}
               onChange={(e) => setFilter({ assignee: e.target.value })}
-              placeholder="email or user id"
+              placeholder="email address"
               className="ehr-input px-3 py-2 text-[0.8125rem] font-normal normal-case tracking-normal"
-              aria-label="Filter by assignee"
+              aria-label="Filter by person managing the job"
             />
           </label>
           <label className="flex flex-col gap-1 text-[0.6875rem] font-bold uppercase tracking-wide text-muted-foreground">
@@ -555,7 +555,7 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm font-semibold text-muted-foreground">{total} opportunit{total===1?'y':'ies'}</p><Button variant="ghost" className="ml-auto rounded-lg border border-border bg-card p-2 text-muted-foreground" aria-label="Refresh jobs" title="Refresh jobs and access" disabled={loading} onClick={()=>{void refreshUser?.();void load();}}><RefreshCw size={14}/></Button><label className="inline-flex items-center gap-2 text-xs text-muted-foreground">Sort by <AppSelect aria-label="Sort jobs" className="ehr-input w-auto min-w-28 px-2 py-1" value={sort} onValueChange={e=>{setSort(e);setPage(0);}}><option value="createdAt">Newest</option><option value="title">Job title</option><option value="companyName">Company</option><option value="closesAt">Closing date</option></AppSelect><Button variant="ghost" className="ml-2 rounded-lg border border-border p-2" aria-label="Reverse sort order" onClick={()=>setOrder(o=>o==='asc'?'desc':'asc')}>{order==='asc'?'↑':'↓'}</Button></label></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm font-semibold text-muted-foreground">{total} opportunit{total===1?'y':'ies'}</p><Button variant="ghost" className="ml-auto rounded-lg border border-border bg-card p-2 text-muted-foreground" aria-label="Refresh jobs" title="Refresh jobs and access" disabled={loading} onClick={()=>{void refreshUser?.();void load();}}><RefreshCw size={14}/></Button><label className="inline-flex items-center gap-2 text-xs text-muted-foreground">Sort by <AppSelect aria-label="Sort jobs" className="ehr-input w-auto min-w-28 px-2 py-1" value={sort} onValueChange={e=>{setSort(e);setPage(0);}}><option value="createdAt">Newest</option><option value="title">Job title</option><option value="companyName">Company</option><option value="closesAt">Closing date</option></AppSelect><Button variant="ghost" className="ml-2 rounded-lg border border-border p-2" aria-label="Reverse the order" onClick={()=>setOrder(o=>o==='asc'?'desc':'asc')}>{order==='asc'?'↑':'↓'}</Button></label></div>
       {/* ── Job cards ── */}
       <div className="space-y-5">
         {loading ? (
@@ -568,7 +568,7 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
           <EmptyNote>
             {hasActiveFilters
               ? 'No jobs found.'
-              : hasJobAccess(user,'create') ? "You haven't created any jobs yet. Create your first job to start receiving applications." : 'No jobs are assigned to you yet. Your administrator will assign an opportunity when it is ready.'}
+              : hasJobAccess(user,'create') ? "You have not created any jobs yet. Create your first job to start receiving applications." : 'No jobs have been assigned to you yet. Your administrator will assign one when it is ready.'}
           </EmptyNote>
         ) : (
           <div className="apple-job-grid grid items-start gap-3">
@@ -623,7 +623,7 @@ export default function JobsPage({onUpload,renderAssessments}: {onUpload?: (job:
           onError={setActionError}
         />
       )}
-      {assigning && !ownerDataReady && <LoadingState label="Loading assignees…"/>}
+      {assigning && !ownerDataReady && <LoadingState label="Loading…"/>}
       {assigning && ownerDataReady && (
         <AssignModal
           job={assigning}
@@ -689,7 +689,7 @@ export function EditJobModal({
       if (email && email !== (job.assigneeEmail || '')) {
         const users = await fetchUserDirectory();
         const owner = users.find(u => u.isActive && u.email.toLowerCase() === email.toLowerCase());
-        if (!owner) throw new Error('Choose an active assignee from this organization.');
+        if (!owner) throw new Error('Choose an active team member.');
         rest.assigneeUserId = owner.userId;
       }
       if (!closed) rest.positionsTotal = Number(positions);
@@ -720,7 +720,7 @@ export function EditJobModal({
           </Suspense>
         </label>
         <label className="flex flex-col gap-1 text-[0.75rem] font-bold">
-          Assignee email
+          Person’s email
           <Input value={assigneeEmail} onChange={(e) => setAssigneeEmail(e.target.value)} placeholder="hr@company.com" className="ehr-input px-3 py-2 font-normal" />
         </label>
         <label className="flex flex-col gap-1 text-[0.75rem] font-bold">
@@ -769,7 +769,7 @@ export function AssignModal({
       ? selected?.email || ''
       : emailFallback.trim();
     if (!email) {
-      setError(useDirectory ? 'Select an active user.' : 'Enter the new assignee email.');
+      setError(useDirectory ? 'Please choose an active team member.' : 'Please enter the new person’s email address.');
       return;
     }
     setError(null);
@@ -787,7 +787,7 @@ export function AssignModal({
           /* resync is best-effort; the error below is authoritative */
         }
       }
-      setError(err instanceof Error ? err.message : 'Reassignment failed.');
+      setError(err instanceof Error ? err.message : 'We could not reassign this job. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -820,14 +820,14 @@ export function AssignModal({
         </div>
         {useDirectory ? (
           <label className="flex flex-col gap-1 text-[0.75rem] font-bold">
-            New assignee (active users only)
+            New person (active users only)
             <AppSelect
               value={selectedId}
               onValueChange={(e) => setSelectedId(e)}
               className="ehr-input cursor-pointer px-3 py-2 font-normal"
-              aria-label="New assignee"
+              aria-label="New person"
             >
-              <option value="">Select an active user…</option>
+              <option value="">Choose a team member…</option>
               {directory.map((u) => (
                 <option key={u.userId} value={u.userId}>
                   {u.name} · {u.email} · {u.role}
@@ -838,13 +838,13 @@ export function AssignModal({
           </label>
         ) : (
           <label className="flex flex-col gap-1 text-[0.75rem] font-bold">
-            New assignee email
+            New person’s email
             <Input
               value={emailFallback}
               onChange={(e) => setEmailFallback(e.target.value)}
               placeholder="hr@company.com"
               className="ehr-input px-3 py-2 font-normal"
-              aria-label="New assignee email"
+              aria-label="New person’s email"
             />
           </label>
         )}
@@ -877,14 +877,14 @@ export function ReopenModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <ModalShell title={`${restoring?'Restore archived job':'Reopen'} · ${job.jobKey}`} onClose={onClose} dismissible={!saving}>
+    <ModalShell title={`${restoring?'Bring back archived job':'Reopen'} · ${job.jobKey}`} onClose={onClose} dismissible={!saving}>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
           setError(null);
           onError(null);
           if (!closesAt) {
-            setError('A valid future closing date is required to reopen.');
+            setError('Please choose a closing date in the future to reopen this job.');
             return;
           }
           setSaving(true);
@@ -899,7 +899,7 @@ export function ReopenModal({
         className="space-y-3"
       >
         <p className="text-[0.78125rem] text-muted-foreground">
-          {restoring?'Restoring an archived job requires a valid future closing date. Its candidates and history are preserved.':'Reopening requires a valid future closing date.'} The job returns to OPEN.
+          {restoring?'To bring back an archived job, choose a closing date in the future. Its candidates and history are kept.':'Please choose a closing date in the future to reopen this job.'} The job returns to OPEN.
         </p>
         <label className="flex flex-col gap-1 text-[0.75rem] font-bold">
           New closing date

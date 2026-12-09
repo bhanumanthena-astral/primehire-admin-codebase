@@ -113,4 +113,6 @@ def test_negative_path_unauthorized_denied(client):
     assert client.put(f"/api/jobs/{job['jobId']}", json={"title": "Hacked Title"}, headers=interviewer).status_code == 403
     assert client.post(f"/api/jobs/{job['jobId']}/close", json={}, headers=interviewer).status_code == 403
     assert client.delete(f"/api/jobs/{job['jobId']}", headers=interviewer).status_code == 403
-    assert client.get(f"/api/jobs/{job['jobId']}/activity", headers=interviewer).status_code == 403
+    # Not the assigned developer, so the job is not visible at all.
+    assert client.get(f"/api/jobs/{job['jobId']}/activity", headers=interviewer).status_code == 404
+    assert client.get("/api/jobs", headers=interviewer).json() == []

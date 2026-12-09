@@ -37,7 +37,7 @@ describe('invitation setup', () => {
     show(); passwords(); fireEvent.click(screen.getByRole('button', {name:'Create password'}));
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid or expired invitation');
     cleanup(); show('');
-    expect(screen.getByText(/Ask your administrator/)).toBeInTheDocument();
+    expect(screen.getByText(/ask your administrator/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', {name:'Create password'})).not.toBeInTheDocument();
   });
 });

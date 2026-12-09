@@ -35,7 +35,7 @@ it('extends an expired published assessment using the date-only editor',async()=
   const dialog=await screen.findByRole('dialog',{name:'Edit assessment dates'});
   fireEvent.change(within(dialog).getByLabelText('End date (IST)'),{target:{value:'2029-01-31T18:00'}});
   fireEvent.click(within(dialog).getByRole('button',{name:'Save dates'}));
-  await screen.findByText('Assessment dates updated successfully.');
+  await screen.findByText('Assessment dates updated.');
   expect(assessmentRequest).toHaveBeenCalledWith('/JOB-test/dates',{
     expectedRevision:1,startDate:'2025-01-01T00:00:00.000Z',endDate:'2029-01-31T12:30:00.000Z',
   },'PUT');
@@ -81,10 +81,10 @@ describe('Assessment Management additions',()=>{
     fireEvent.click(await screen.findByRole('button',{name:'View'},{timeout:5000}));
     fireEvent.click(await screen.findByRole('button',{name:'Candidate assignments'}));
     expect(await screen.findByRole('heading',{name:'Candidate assignments'})).toBeVisible();
-    fireEvent.click(screen.getByRole('button',{name:'View assignment statuses'}));
-    expect(await screen.findByText('No candidate assignments in your access scope.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button',{name:'View assessment status'}));
+    expect(await screen.findByText('No candidates have been given this assessment yet.')).toBeVisible();
     expect(candidateRequest).toHaveBeenCalledWith('/assessment-assignments/JOB-test?skip=0',undefined,'GET',expect.any(AbortSignal));
-    fireEvent.click(screen.getByRole('button',{name:'Manage assignments in Candidates'}));
+    fireEvent.click(screen.getByRole('button',{name:'Go to Candidates'}));
     expect(openCandidates).toHaveBeenCalledOnce();
     expect(screen.queryByRole('button',{name:'Generate link'})).not.toBeInTheDocument();
   });
@@ -117,10 +117,10 @@ describe('Assessment Management additions',()=>{
 
   it('shows a scoped empty state and hides creation actions for read-only users',async()=>{
     render(<AssessmentLibrary canManage={false} onNew={vi.fn()} onEdit={vi.fn()} onAssignments={vi.fn()} onPublished={vi.fn()}/>);
-    expect(await screen.findByText('No assessments are available in your access scope.')).toBeVisible();
+    expect(await screen.findByText('There are no assessments available to you yet.')).toBeVisible();
     expect(screen.queryByRole('button',{name:'New assessment'})).not.toBeInTheDocument();
     expect(screen.queryByRole('button',{name:'Import assessment CSV'})).not.toBeInTheDocument();
-    await chooseSelect(screen.getByLabelText('Assessment language filter'),'DUTCH');
+    await chooseSelect(screen.getByLabelText('Language'),'DUTCH');
     await waitFor(()=>expect(vi.mocked(assessmentRequest).mock.calls.some(([path])=>path?.includes('language=DUTCH'))).toBe(true));
     fireEvent.click(screen.getByRole('button',{name:'Clear filters'}));
     await waitFor(()=>expect(vi.mocked(assessmentRequest).mock.calls.at(-1)?.[0]).not.toContain('language='));
@@ -132,9 +132,9 @@ describe('Assessment Management additions',()=>{
     fireEvent.click(await screen.findByRole('button',{name:'View'}));
     expect(await screen.findByText('Key value pairs')).toBeVisible();
     fireEvent.click(screen.getByRole('button',{name:'Review before publishing'}));
-    const dialog=await screen.findByRole('dialog',{name:'Confirm assessment publication'});
+    const dialog=await screen.findByRole('dialog',{name:'Confirm publishing'});
     expect(vi.mocked(assessmentRequest).mock.calls.some(([path])=>path?.endsWith('/publish'))).toBe(false);
-    expect(dialog).toHaveTextContent('No invitation is sent now.');
+    expect(dialog).toHaveTextContent('No invitations are sent now.');
     fireEvent.click(within(dialog).getByRole('button',{name:'Publish assessment'}));
     await waitFor(()=>expect(assessmentRequest).toHaveBeenCalledWith('/JOB-test/publish',{expectedRevision:1,confirmed:true}));
   });
@@ -147,10 +147,10 @@ describe('Assessment Management additions',()=>{
     const file=new File(['test'],'assessments.csv',{type:'text/csv'});Object.defineProperty(file,'text',{value:async()=> 'test'});
     fireEvent.change(screen.getByLabelText('Assessment CSV file'),{target:{files:[file]}});
     expect(await screen.findByText('Question prompt: Required')).toBeVisible();
-    fireEvent.click(screen.getByRole('button',{name:'Import valid questions'}));
+    fireEvent.click(screen.getByRole('button',{name:'Import correct questions'}));
     expect(vi.mocked(assessmentRequest).mock.calls.some(([path])=>path==='/csv/import')).toBe(false);
     fireEvent.click(screen.getByRole('button',{name:'Confirm import'}));
-    expect(await screen.findByRole('region',{name:'Assessment import summary'})).toHaveTextContent('1 drafts created');
+    expect(await screen.findByRole('region',{name:'Import summary'})).toHaveTextContent('1 drafts created');
   });
 
   it('does not reopen details when a request finishes after navigating back',async()=>{
@@ -184,20 +184,20 @@ it('lets users correct grouped dates and a question, revalidate, then import the
  const file=new File(['source'],'source.csv',{type:'text/csv'});Object.defineProperty(file,'text',{value:async()=> 'source'});
  fireEvent.change(screen.getByLabelText('Assessment CSV file'),{target:{files:[file]}});
  await screen.findByText(/0 valid assessments/);
- expect(screen.getByRole('button',{name:'Import valid questions'})).toBeDisabled();
- fireEvent.click(screen.getByText('Edit CSV values before importing'));
+ expect(screen.getByRole('button',{name:'Import correct questions'})).toBeDisabled();
+ fireEvent.click(screen.getByText('Fix your file before importing'));
  fireEvent.change(screen.getByLabelText('Start Date'),{target:{value:'2027-01-01'}});
  fireEvent.change(screen.getByLabelText('End Date'),{target:{value:'2027-02-01'}});
  fireEvent.change(screen.getByLabelText('Round Type'),{target:{value:'TECHNICAL'}});
  fireEvent.change(screen.getByLabelText('Question Type'),{target:{value:'SPEAK_TO_ANSWER'}});
  fireEvent.change(screen.getByLabelText('Question Prompt / Text'),{target:{value:'Explain "HTML", including\nsemantics'}});
- expect(screen.getByText(/Corrections have not been validated/)).toBeVisible();
+ expect(screen.getByText(/Your fixes have not been checked/)).toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:'Validate corrections'}));
- await waitFor(()=>expect(screen.getByRole('button',{name:'Import valid questions'})).toBeEnabled());
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Import correct questions'})).toBeEnabled());
  const corrected=(vi.mocked(assessmentRequest).mock.calls.filter(([path])=>path==='/csv/validate').at(-1)?.[1] as any).text;
  expect(corrected.match(/2027-01-01/g)).toHaveLength(2);
  expect(corrected).toContain('Explain ""HTML"", including\nsemantics');
- fireEvent.click(screen.getByRole('button',{name:'Import valid questions'}));
+ fireEvent.click(screen.getByRole('button',{name:'Import correct questions'}));
  expect(vi.mocked(assessmentRequest).mock.calls.some(([path])=>path==='/csv/import')).toBe(false);
  fireEvent.click(screen.getByRole('button',{name:'Confirm import'}));
  await waitFor(()=>expect(assessmentRequest).toHaveBeenCalledWith('/csv/import',{text:corrected,previewHash:'b'.repeat(64),confirmed:true}));

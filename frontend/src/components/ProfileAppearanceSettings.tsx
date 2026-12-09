@@ -15,7 +15,7 @@ export function ProfileAppearanceSettings() {
   if (!user) return null;
   function save(value: typeof preferences, message: string) {
     try { saveProfileAppearance(user!.userId, value); toast.success(message); }
-    catch { toast.error('Could not save your appearance. Browser storage may be full or unavailable.'); }
+    catch { toast.error('We could not save your choices. Your browser may be out of storage.'); }
   }
   async function upload(file?: File) {
     if (!file) return;
@@ -24,19 +24,19 @@ export function ProfileAppearanceSettings() {
     try {
       const image = await prepareProfileImage(file);
       if (activeAccount.current === id) save({...preferences, image}, 'Profile image updated.');
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not read this image. Try another file.'); }
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'We could not read this image. Please try a different file.'); }
     finally { setBusy(false); if (input.current) input.current.value = ''; }
   }
   return <section className="profile-section" aria-labelledby="appearance-title">
-    <div className="profile-section-title"><div><h2 id="appearance-title">Profile image</h2><p>Make your workspace feel like yours.</p></div></div>
+    <div className="profile-section-title"><div><h2 id="appearance-title">Profile image</h2><p>Make your workspace your own.</p></div></div>
     <div className="flex flex-wrap items-center gap-4">
       <StaticTeamAvatar accountId={user.userId} role={avatarRole(user.role)} portrait className="size-24 overflow-hidden rounded-2xl"/>
-      <div className="space-y-3"><p className="text-sm text-muted-foreground">Your generated portrait is the default. PNG, JPEG or WebP, up to 5 MB.</p>
-        <input ref={input} className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Custom profile image" disabled={busy || !!impersonatingUser} onChange={e=>void upload(e.target.files?.[0])}/>
-        <div className="flex flex-wrap gap-2"><button type="button" className="profile-primary" disabled={busy || !!impersonatingUser} onClick={()=>input.current?.click()}>{busy?<StatusMark status="running" label="Preparing image…"/>:'Upload image'}</button>
-          <button type="button" className="profile-secondary" disabled={busy || !preferences.image || !!impersonatingUser} onClick={()=>save({...preferences, image: undefined}, 'Default portrait restored.')}>Restore default</button></div>
+      <div className="space-y-3"><p className="text-sm text-muted-foreground">A picture is made for you by default. You can upload a PNG, JPEG or WebP image up to 5 MB.</p>
+        <input ref={input} className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Profile picture" disabled={busy || !!impersonatingUser} onChange={e=>void upload(e.target.files?.[0])}/>
+        <div className="flex flex-wrap gap-2"><button type="button" className="profile-primary" disabled={busy || !!impersonatingUser} onClick={()=>input.current?.click()}>{busy?<StatusMark status="running" label="Getting your image ready…"/>:'Upload image'}</button>
+          <button type="button" className="profile-secondary" disabled={busy || !preferences.image || !!impersonatingUser} onClick={()=>save({...preferences, image: undefined}, 'Default picture restored.')}>Restore default</button></div>
       </div>
     </div>
-    <p className="mt-3 text-xs text-muted-foreground">Appearance is saved for your account in this browser.</p>
+    <p className="mt-3 text-xs text-muted-foreground">Your choices are saved for your account in this browser.</p>
   </section>;
 }

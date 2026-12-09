@@ -28,7 +28,7 @@ async def read_report(db, user, job_id, application_id):
     except (asyncio.TimeoutError, RuntimeError):
         raise HTTPException(503, 'Assessment report service is temporarily unavailable. Please retry.') from None
     if not report:
-        raise HTTPException(409, 'The assessment report is still pending. Sync results and retry when it is ready.')
+        raise HTTPException(409, 'The assessment report is still being prepared. Please try again when it is ready.')
     # Reuse central contact projection, including nested free text. Never return
     # raw provider envelopes. Read-through capture retains immutable source versions
     # without modifying candidate, application, assessment scores, or hiring stages.
@@ -37,7 +37,7 @@ async def read_report(db, user, job_id, application_id):
     try:
         record=await capture(db,application,job,report,report_available=True,submitted=True,reason='Authorized job report synchronization')
     except ValueError:
-        raise HTTPException(502,'The provider report does not match the selected application') from None
+        raise HTTPException(502,'This report belongs to a different application.') from None
     contract=await detail(db,user,record['reportId'])
     # Older clients may still read the legacy report shape. Keep direct media URLs
     # private; the current viewer loads video through the authorized report endpoint.

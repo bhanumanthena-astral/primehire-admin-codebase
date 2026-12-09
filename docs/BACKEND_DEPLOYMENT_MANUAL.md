@@ -1,0 +1,223 @@
+# Backend deployment manual
+
+This runbook covers the Windows workstation and the existing Linux V2 backend. Run workstation commands from the repository root in PowerShell 7. Run Linux commands only in an SSH session on the configured backend host.
+
+## How a backend deployment works
+
+1. Identify the running release through `/opt/elitehr/current` and check `/api/ready`.
+2. Build a versioned backend archive with a SHA-256 checksum and a manifest containing a hash for each source file.
+3. Extract a local copy, verify every file, and run the relevant tests against that copy.
+4. Upload the archive and checksum over SSH, then verify them again on Linux.
+5. Install dependencies into a new release directory and run the database, storage, configuration and scanner preflight.
+6. Create an encrypted database, uploaded-file and configuration backup. The backup procedure pauses active application services and verifies authenticated decryption.
+7. Stop active application services, point `/opt/elitehr/current` at the new release, and restart those services.
+8. Verify API readiness, the active release, service status and the working directory of each running service.
+
+The previous release directory stays available for code rollback. Existing configuration and application data live outside the release directory. Backend source archives contain application source, migrations, deployment files and production requirements.
+
+## Prerequisites
+
+- The repository has `backend/.venv-v2/Scripts/python.exe` and its test dependencies.
+- PuTTY supplies `plink.exe` and `pscp.exe` under `C:/Program Files/PuTTY`.
+- `backend/secrets/e2e-local-launch.json` contains the existing server address and private-key path. The key must exist and SSH authentication must work.
+- The Linux host has `/etc/elitehr/migration-verified.json`, the systemd service units and the configured backup procedure.
+- Review the intended source changes and use a unique release version.
+
+Keep credentials, private-key contents, environment files, uploaded documents and database dumps out of source archives and Git.
+
+## Standard deployment helper
+
+The existing workstation helper packages the entire current `backend` directory, including uncommitted backend source edits. Review the scope before running it.
+
+```powershell
+git status --short
+git diff -- backend
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy_backend.ps1
+```
+
+The helper runs preflight, the backend test suite, packaging, checksum/manifest verification, upload and installation. It prints a release ID and stage progress. Logs are written under `artifacts/backend/deploy-logs/<release>/`.
+
+To exercise packaging locally, use the dry-run mode.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy_backend.ps1 -DryRun
+```
+
+The helper launches the host installation detached and polls its log. If the workstation disconnects, inspect the remote log and exit-code file before starting another deployment.
+
+The current helper uses PuTTY's default transfer mode. This host has previously closed that transfer with an unexpected EOF. The targeted deployment below uses `pscp -scp`. A transfer failure requires checking the active release and remote staging state before retrying.
+
+## Targeted deployment used for the HR report update
+
+Release `20261208-hr-basic-reports-01` starts from live release `20261208-view-as-backend-01`. It changes five runtime files.
+
+```text
+app/api/reporting.py
+app/services/assessment_flow.py
+app/services/report_content.py
+app/services/report_normalize.py
+app/services/reporting.py
+```
+
+The process retrieves only manifest-listed source files from the live release and verifies their hashes. It then applies the reviewed report patch to that source. This keeps the package aligned with the currently deployed release.
+
+The exact local preparation and deployment files for this run are under `.tmp/hr-reports-backend-20261208/`. This is temporary operational evidence. The final archive and checksum are under `artifacts/backend/`.
+
+### Build and verify
+
+After preparing the reviewed source directory, build the archive.
+
+```powershell
+.\backend\.venv-v2\Scripts\python.exe -B backend/deploy/build_release.py `
+  --root .tmp/hr-reports-backend-20261208/source `
+  --version 20261208-hr-basic-reports-01
+
+Get-FileHash artifacts/backend/elitehr-backend-20261208-hr-basic-reports-01.tar.gz -Algorithm SHA256
+Get-Content artifacts/backend/elitehr-backend-20261208-hr-basic-reports-01.tar.gz.sha256
+```
+
+Extract into a fresh directory and verify it before adding test files. The manifest verifier deliberately rejects unexpected files.
+
+```powershell
+New-Item -ItemType Directory .tmp/hr-reports-backend-20261208/verified
+tar.exe -xzf artifacts/backend/elitehr-backend-20261208-hr-basic-reports-01.tar.gz `
+  -C .tmp/hr-reports-backend-20261208/verified
+.\backend\.venv-v2\Scripts\python.exe -B `
+  .tmp/hr-reports-backend-20261208/verified/deploy/build_release.py `
+  --root .tmp/hr-reports-backend-20261208/verified --verify
+```
+
+Compare the old and new manifests and require the five-file list above. Copy the test directory and pytest configuration into the extracted copy only after verification. Run its tests with the workstation virtual environment from that extracted directory.
+
+```powershell
+$testPython = (Resolve-Path backend/.venv-v2/Scripts/python.exe).Path
+Copy-Item backend/tests .tmp/hr-reports-backend-20261208/verified/tests -Recurse
+Copy-Item backend/pytest.ini .tmp/hr-reports-backend-20261208/verified/pytest.ini
+Push-Location .tmp/hr-reports-backend-20261208/verified
+& $testPython -B -m pytest tests/test_hr_report_compatibility.py `
+  tests/test_reporting_module.py tests/test_assessment_flow.py `
+  tests/test_report_backfill.py -q -p no:cacheprovider
+Pop-Location
+```
+
+Use fresh staging paths and a new version for each future deployment. This run's directories already exist after execution.
+
+### Upload and install
+
+Read the saved SSH profile without printing its values. Create a private remote staging directory using `mktemp -d`. Upload the archive, `.sha256` file and reviewed `deploy.sh` with `pscp -scp -batch -q -i <key-path>`.
+
+The reviewed wrapper verifies the expected previous release, obtains `/run/lock/elitehr-backend-update.lock`, checks the uploaded archive, verifies the manifest and exact changed-file list, imports the Linux application and smoke-tests HR/Basic presentation. It then invokes the established updater.
+
+```bash
+bash "$source_dir/deploy/e2e/update.sh" "$source_dir"
+```
+
+Launch that wrapper detached with output redirected to a private `deploy.log`, and record its exit code in `deploy.exit`. Poll the log until the exit code is present. Exit code zero is followed by independent service and API verification.
+
+The upload and launch commands for a prepared, reviewed package follow. Run them once for a new version. The release-specific wrapper checks its expected previous release and refuses an already-installed target.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$profile = Get-Content backend/secrets/e2e-local-launch.json -Raw | ConvertFrom-Json
+if ($profile.server -notmatch '^[A-Za-z0-9.-]+$') { throw 'Invalid saved host' }
+$plink = Join-Path $env:ProgramFiles 'PuTTY/plink.exe'
+$pscp = Join-Path $env:ProgramFiles 'PuTTY/pscp.exe'
+$login = 'root@' + $profile.server
+$archive = (Resolve-Path artifacts/backend/elitehr-backend-20261208-hr-basic-reports-01.tar.gz).Path
+$wrapper = (Resolve-Path .tmp/hr-reports-backend-20261208/deploy.sh).Path
+$stage = (& $plink -batch -ssh -T -i $profile.privateKeyPath $login `
+  'umask 077; mktemp -d /var/tmp/elitehr-hr-reports-20261208.XXXXXXXX' | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $stage -notmatch '^/var/tmp/elitehr-hr-reports-20261208\.[A-Za-z0-9]{8}$') {
+  throw 'Remote staging failed'
+}
+& $pscp -scp -batch -q -i $profile.privateKeyPath $archive ($archive + '.sha256') `
+  $wrapper ('{0}:{1}/' -f $login, $stage)
+if ($LASTEXITCODE -ne 0) { throw 'Upload failed' }
+$launch = 'set -eu; bash -n {0}/deploy.sh; nohup setsid bash -c ''bash {0}/deploy.sh; rc=$?; echo "$rc" > {0}/deploy.exit; exit "$rc"'' > {0}/deploy.log 2>&1 < /dev/null & echo DEPLOY_STARTED'
+& $plink -batch -ssh -T -i $profile.privateKeyPath $login ($launch -f $stage)
+if ($LASTEXITCODE -ne 0) { throw 'Remote launch failed' }
+```
+
+Check progress through the same SSH connection. Repeat this read-only command until `DEPLOY_EXIT=0` appears. A nonzero exit requires inspecting the log and the active release.
+
+```powershell
+$poll = 'tail -n 24 {0}/deploy.log; if test -f {0}/deploy.exit; then printf "DEPLOY_EXIT="; cat {0}/deploy.exit; fi'
+& $plink -batch -ssh -T -i $profile.privateKeyPath $login ($poll -f $stage)
+```
+
+## Verify the backend
+
+Run on Linux after installation.
+
+```bash
+readlink -f /opt/elitehr/current
+curl --fail --silent --show-error http://127.0.0.1:8002/api/ready
+systemctl is-active elitehr@api elitehr@resume elitehr@assessment elitehr@recruitment
+```
+
+Readiness should report `ready` with PostgreSQL, storage and scanner all `ok`. Each service that was active before deployment should be active afterward and running from the new release directory.
+
+```bash
+for role in api resume assessment recruitment; do
+  unit="elitehr@$role.service"
+  pid=$(systemctl show --property=MainPID --value "$unit")
+  printf '%s ' "$unit"
+  readlink -f "/proc/$pid/cwd"
+done
+```
+
+For this release, the deployment also checks the Linux report parser with synthetic HR and Basic results. A real candidate submission requires its own end-to-end verification after the matching frontend is deployed.
+
+## Rollback
+
+The standard updater attempts to restore the previous release if readiness fails. The reviewed wrapper additionally checks and restarts services whose working directory still points at the failed release.
+
+For an operator-controlled rollback of this specific release, obtain the deployment lock, stop the services that are currently active, switch the symlink and start those same services. Run this as root on Linux.
+
+```bash
+set -Eeuo pipefail
+exec 9>/run/lock/elitehr-backend-update.lock
+flock -n 9
+previous=/opt/elitehr/releases/20261208-view-as-backend-01
+test -d "$previous"
+active=()
+for role in api resume assessment recruitment scheduler; do
+  unit="elitehr@$role.service"
+  if systemctl is-active --quiet "$unit"; then active+=("$unit"); fi
+done
+if ((${#active[@]})); then systemctl stop "${active[@]}"; fi
+ln -sfn "$previous" /opt/elitehr/current
+if ((${#active[@]})); then systemctl start "${active[@]}"; fi
+curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused \
+  http://127.0.0.1:8002/api/ready
+```
+
+Code rollback restores application code. Database restoration is a separate operation that must account for writes made after the backup. This report update requires no database migration.
+
+## Time required
+
+For a prepared targeted release on this host, allow approximately 3–10 minutes for review, packaging, scoped tests, upload, backup, installation and verification. A full backend test suite or dependency downloads can extend the standard-helper workflow to 10–30 minutes or longer. These are planning estimates, and network or package-registry delays can increase them.
+
+The backend continues serving while local tests, packaging, upload and dependency installation run. The backup pauses active application services, and the code switch includes another service restart. Those are the interruption windows. Total deployment time and user-visible interruption are different measurements.
+
+### Observed deployment on December 8, 2026
+
+All times below are IST.
+
+| Measurement | Observed result |
+| --- | --- |
+| Work started | 19:48:27 |
+| Remote deployment wrapper started | 19:53:49 |
+| Remote deployment completed | 19:54:07 |
+| Independent verification completed | 19:55:52 |
+| Preparation, exact-package tests, deployment and verification | Approximately 7 minutes 25 seconds |
+| Remote installation, backup, switch and wrapper checks | Approximately 18 seconds |
+| Exact-package tests | 75 passed, pytest runtime approximately 6 seconds |
+| Production readiness | PostgreSQL, storage and scanner all `ok` |
+| Active service checks | API, resume, assessment and recruitment active in the new release |
+
+The remote 18-second measurement includes dependency setup, preflight, backup, switching and checks. User-visible interruption was not instrumented separately.
+
+Backup `elitehr-postgres-20261208T142400Z.enc` was encrypted and passed authenticated decryption verification. A fresh PostgreSQL restore exercise remains unverified for this run.
+
+The deployed parser passed HR, Basic, camelCase-envelope and unavailable-evaluation smoke checks as the unprivileged `elitehr` service account. The matching frontend release is required to display the new HR sections in the browser.

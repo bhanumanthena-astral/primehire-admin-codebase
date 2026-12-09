@@ -7,14 +7,14 @@ import { AppSelect } from "../ui/AppSelect";
 import { Staff, Page, Job, recruitmentRequest } from "../../lib/recruitmentApi";
 const LABELS: Record<string, string> = {
   skills: "Skills",
-  experience: "Experience and role",
+  experience: "Experience and job",
   education: "Education",
   summary: "Resume summary",
   assessment: "Assessment result",
-  resume: "Original resume download",
-  previousReviews: "Previous round reviews",
+  resume: "Download the original resume",
+  previousReviews: "Reviews from earlier rounds",
   compensation: "Compensation (HR only)",
-  contact: "Audited contact reveal",
+  contact: "Show contact details (recorded)",
 };
 export function RecruitmentAccess() {
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -83,7 +83,7 @@ export function RecruitmentAccess() {
           "PUT",
         ),
       );
-      setNotice("Interview visibility updated and audited.");
+      setNotice("Interview access updated and recorded.");
       setReason("");
     } catch (e: any) {
       setError(e.message);
@@ -113,7 +113,7 @@ export function RecruitmentAccess() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Input
-          aria-label="Find staff for access"
+          aria-label="Find a team member"
           placeholder="Find an interviewer by name"
           value={search}
           onChange={(e) => {
@@ -122,11 +122,11 @@ export function RecruitmentAccess() {
           }}
         />
         <AppSelect
-          aria-label="Interviewer access profile"
+          aria-label="What this interviewer can see"
           value={selected}
           onValueChange={setSelected}
         >
-          <option value="">Choose an interviewer / HR account</option>
+          <option value="">Choose an interviewer or HR team member</option>
           {staff.map((s) => (
             <option key={s.userId} value={s.userId}>
               {s.name} · {s.role.replaceAll("_", " ")}
@@ -158,7 +158,7 @@ export function RecruitmentAccess() {
       {profile && (
         <form onSubmit={save} className="space-y-4">
           <label className="block text-sm">Portal name<Input aria-label="Portal name" placeholder="Frontend Developer" maxLength={80} value={profile.portalName || ''} onChange={e=>setProfile({...profile,portalName:e.target.value})}/></label>
-          {staff.find(person=>person.userId===selected)?.role==='technical_interviewer'&&<fieldset className="space-y-3"><legend className="font-semibold">Jobs for assessment review</legend><p className="text-sm text-muted-foreground">Selected jobs require developer shortlisting before the first technical interview.</p>
+          {staff.find(person=>person.userId===selected)?.role==='technical_interviewer'&&<fieldset className="space-y-3"><legend className="font-semibold">Jobs to review assessments for</legend><p className="text-sm text-muted-foreground">For these jobs, a reviewer must shortlist candidates before the first technical interview.</p>
             {jobs.map(job=><label key={job.jobId} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={(profile.reviewJobIds||[]).includes(job.jobId)} onChange={e=>setProfile({...profile,reviewJobIds:e.target.checked?[...(profile.reviewJobIds||[]),job.jobId]:(profile.reviewJobIds||[]).filter((id:string)=>id!==job.jobId)})}/>{job.title}</label>)}
             <div className="flex gap-2"><Button type="button" variant="outline" disabled={!jobSkip} onClick={()=>setJobSkip(n=>n-50)}>Previous jobs</Button><Button type="button" variant="outline" disabled={jobSkip+50>=jobTotal} onClick={()=>setJobSkip(n=>n+50)}>Next jobs</Button></div>
           </fieldset>}
@@ -188,7 +188,7 @@ export function RecruitmentAccess() {
           <label className="block text-sm">
             Reason for permission change
             <Textarea
-              aria-label="Access change reason"
+              aria-label="Reason for the change"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               required

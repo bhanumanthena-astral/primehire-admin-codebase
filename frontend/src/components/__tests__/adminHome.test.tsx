@@ -16,7 +16,7 @@ it('searches the executive overview for candidates and preserves access to recru
   const {rerender} = render(<AdminHome searchQuery=" alex+test@example.test " onNavigate={navigate}/>);
   expect(await screen.findByText('Alex Example · Platform Engineer')).toBeVisible();
   expect(recruitmentRequest).toHaveBeenCalledWith(expect.stringContaining('search=alex%2Btest%40example.test'), undefined, 'GET', expect.any(AbortSignal));
-  fireEvent.click(screen.getByRole('button',{name:'View in recruitment'}));
+  fireEvent.click(screen.getByRole('button',{name:'View in Recruitment'}));
   expect(navigate).toHaveBeenCalledWith('recruitment');
   rerender(<AdminHome searchQuery="" onNavigate={navigate}/>);
   expect(screen.queryByRole('region',{name:'Candidate search results'})).toBeNull();
@@ -26,6 +26,6 @@ it('searches the executive overview for candidates and preserves access to recru
   expect(screen.getByRole('button',{name:/Schedule Interviews/})).toBeVisible();
   fireEvent.click(screen.getByLabelText('About Active jobs'));
   expect(screen.getByText('Jobs currently open for hiring.')).toBeVisible();
-  fireEvent.click(screen.getByLabelText('About Interviews in overview'));
-  expect(screen.getByText('Interview records shown in the Recruitment overview.')).toBeVisible();
+  fireEvent.click(screen.getByLabelText('About Interviews'));
+  expect(screen.getByText('Interviews shown in the Recruitment page.')).toBeVisible();
 });

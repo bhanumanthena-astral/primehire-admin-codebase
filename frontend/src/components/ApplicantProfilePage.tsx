@@ -1,4 +1,5 @@
 import {ApplicationEmailStatus} from './ApplicationEmailStatus';
+import {friendlyStatus} from '../lib/friendlyLabels';
 import {RejectionPreview} from './RejectionPreview';
 import {Button} from '@/components/ui/button';
 import {AppSelect} from '@/src/components/ui/AppSelect';
@@ -51,7 +52,7 @@ export default function ApplicantProfilePage({
       setApplications(p.applications);
       setTimeline(p.timeline);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load profile.');
+      setError(e instanceof Error ? e.message : 'We could not load this profile. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -71,15 +72,15 @@ export default function ApplicantProfilePage({
   async function onTransition(appId: string) {
     const stage = toStage[appId];
     const why = (reason[appId] || '').trim();
-    if (!stage) { setError('Select a target stage first.'); return; }
-    if (!why) { setError('A reason is required for every stage change.'); return; }
+    if (!stage) { setError('Please choose which stage to move this candidate to.'); return; }
+    if (!why) { setError('Please give a reason for moving this candidate.'); return; }
     setActing(true);
     setError(null);
     try {
       await transitionApplication(appId, stage, why);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Stage change failed.');
+      setError(e instanceof Error ? e.message : 'We could not move this candidate. Please try again.');
     } finally {
       setActing(false);
     }
@@ -87,7 +88,7 @@ export default function ApplicantProfilePage({
 
   if (loading) return <LoadingState label="Loading applicant profile…"/>;
   if (error && !applicant) return <p role="alert" className="text-sm text-destructive">{error}</p>;
-  if (!applicant) return <EmptyNote>Candidate not found.</EmptyNote>;
+  if (!applicant) return <EmptyNote>We could not find this candidate.</EmptyNote>;
 
   const parsed = applicant.resume?.parsedJson || {};
   const breakdownOf = (a: Application) => a.scoreBreakdown || {};
@@ -108,10 +109,10 @@ export default function ApplicantProfilePage({
           <span className="font-mono text-xs">{revealed.phone || applicant.phone || '—'}</span>
           {Object.keys(revealed).length === 0 ? (
             <Button variant="ghost" onClick={() => void onReveal()} className="text-xs text-accent hover:underline">
-              Reveal contact (logged)
+              Show contact details (logged)
             </Button>
           ) : (
-            <span className="text-xs opacity-60">Revealed — this view was logged.</span>
+            <span className="text-xs opacity-60">Contact details are showing. This view has been recorded.</span>
           )}
           {applicant.possibleDuplicate && <Pill tone="warning">Possible duplicate</Pill>}
         </div>
@@ -128,16 +129,15 @@ export default function ApplicantProfilePage({
         </p>
       </div>
 
-      {applications.length === 0 && <EmptyNote>No applications yet for this candidate.</EmptyNote>}
+      {applications.length === 0 && <EmptyNote>This candidate has not applied for any job yet.</EmptyNote>}
       {applications.map((a) => {
         const b = breakdownOf(a);
         const entries = timeline.filter((t) => t.applicationId === a.applicationId);
         return (
           <div key={a.applicationId} className="rounded-xl border p-4 space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <strong>Application</strong>
-              <span className="font-mono text-xs opacity-60">{a.applicationId.slice(0, 8)}</span>
-              <Pill tone="info">{a.currentStage}</Pill>
+              <strong>Job application</strong>
+              <Pill tone="info">{friendlyStatus(a.currentStage)}</Pill>
               <ScoreBadge
                 score={a.matchScore}
                 threshold={b.threshold ?? 60}
@@ -155,12 +155,12 @@ export default function ApplicantProfilePage({
 
             <div className="grid gap-3 text-sm md:grid-cols-2">
               <div className="space-y-1.5">
-                <h4 className="text-xs font-semibold uppercase opacity-60">Skills vs job</h4>
+                <h4 className="text-xs font-semibold uppercase opacity-60">Skills compared with the job</h4>
                 <div className="flex flex-wrap gap-1">
                   {(b.matched || []).map((s: string) => <span key={`m-${s}`}><Pill tone="success">{s}</Pill></span>)}
                   {(b.missing || []).map((s: string) => <span key={`x-${s}`}><Pill tone="danger">missing: {s}</Pill></span>)}
                   {(b.matched || []).length === 0 && (b.missing || []).length === 0 && (
-                    <span className="text-xs opacity-60">No requirements compared yet.</span>
+                    <span className="text-xs opacity-60">Nothing to compare yet.</span>
                   )}
                 </div>
                 {b.expNote && <p className="text-xs opacity-70">Experience: {b.expNote}</p>}
@@ -242,9 +242,9 @@ export default function ApplicantProfilePage({
                 <Input
                   value={reason[a.applicationId] || ''}
                   onChange={(e) => setReason((p) => ({ ...p, [a.applicationId]: e.target.value }))}
-                  placeholder="Why is this candidate moving?"
+                  placeholder="Why are you moving this candidate?"
                   className="rounded-md border px-2 py-1.5 bg-transparent"
-                  aria-label="Stage change reason"
+                  aria-label="Reason for moving"
                 />
               </label>
               {toStage[a.applicationId]==='REJECTED'&&<RejectionPreview applicationId={a.applicationId} onReady={ready=>setRejectionReady(previous=>({...previous,[a.applicationId]:ready}))}/>}

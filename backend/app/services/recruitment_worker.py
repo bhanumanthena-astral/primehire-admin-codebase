@@ -69,6 +69,15 @@ def invitation_html(row, name, purpose, sender_name=None):
     return f'<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;padding:28px"><h1>{heading}</h1><p>Dear {escape(name)},</p><p>{intro}</p><h2>{escape(row.get("jobTitle","Job"))}</h2><p><strong>{escape(row["round"].title())} interview</strong><br>{stamp} – {end}</p>{link}<p>{escape(row.get("location", ""))}</p>{closing}<p>Regards,<br>{escape(sender_name or settings.email_from_name or "Recruitment team")}</p></div>'
 
 
+# Template snapshot taken at scheduling time, per email purpose.
+TEMPLATE_SNAPSHOTS = {
+    "candidate": "candidateInviteTemplate",
+    "assignment": "companyInviteTemplate",
+    "candidate_reminder": "candidateReminderTemplate",
+    "reminder": "companyReminderTemplate",
+}
+
+
 async def enqueue_email(db, row, purpose):
     is_candidate = purpose in {"candidate", "candidate_reminder"}
     recipient = (
@@ -87,20 +96,20 @@ async def enqueue_email(db, row, purpose):
     email = recipient.get("email", "")
     if "@" not in email or email.endswith("@placeholder.local"):
         raise ValueError("A valid recipient email is required")
-    event = "Interview reminder" if purpose in {"reminder", "candidate_reminder"} else (
-        "Interview rescheduled" if row.get("scheduleRevision", 1) > 1 else "Interview invitation"
-    )
-    subject = f'{event} — {row["round"].title()} — {row.get("jobTitle", "Job")}'
-    rendered = invitation_html(row, recipient.get("name", "Candidate"), purpose,
-                               sender_name=await company_sender_name(db, row["orgId"]))
-    if not is_candidate:
-        candidate = await db["applicants"].find_one({"orgId": row["orgId"], "applicantId": row["applicantId"]}, {"name": 1}) or {}
-        rendered = rendered.replace("<h2>", f'<p><strong>Candidate:</strong> {escape(candidate.get("name", "Candidate"))}</p><h2>', 1)
-    template=row.get('candidateReminderTemplate' if is_candidate else 'companyReminderTemplate') if purpose in {'reminder','candidate_reminder'} else None
+    template = row.get(TEMPLATE_SNAPSHOTS[purpose])
     if template:
-        from .hiring_workflow import render
-        subject,rendered=render(template,{'candidate_name':recipient.get('name','Candidate') if is_candidate else candidate.get('name','Candidate'),'job_title':row.get('jobTitle','Job'),
-         'round_type':row['round'],'start_time':aware(row['startsAt']).isoformat(),'meeting_link':row.get('meetingLink','')})
+        from .interview_templates import interview_variables, render
+        subject, rendered = render(template, await interview_variables(db, row, purpose))
+    else:
+        event = "Interview reminder" if purpose in {"reminder", "candidate_reminder"} else (
+            "Interview rescheduled" if row.get("scheduleRevision", 1) > 1 else "Interview invitation"
+        )
+        subject = f'{event} — {row["round"].title()} — {row.get("jobTitle", "Job")}'
+        rendered = invitation_html(row, recipient.get("name", "Candidate"), purpose,
+                                   sender_name=await company_sender_name(db, row["orgId"]))
+        if not is_candidate:
+            candidate = await db["applicants"].find_one({"orgId": row["orgId"], "applicantId": row["applicantId"]}, {"name": 1}) or {}
+            rendered = rendered.replace("<h2>", f'<p><strong>Candidate:</strong> {escape(candidate.get("name", "Candidate"))}</p><h2>', 1)
     body = json.dumps(
         {
             "to": email,

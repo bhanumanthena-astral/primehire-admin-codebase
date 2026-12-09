@@ -29,7 +29,7 @@ export function useGoogleRedirect(onError:(message:string)=>void){
       const url=await load(controller.signal);
       if(current.current===attempt&&!controller.signal.aborted)followGoogle(url);
       // Remain busy until navigation succeeds, a back restore occurs, or the deadline expires.
-    }catch(error){if(current.current===attempt)stop(error instanceof Error?error.message:'Google connection failed. Please try again.');}
+    }catch(error){if(current.current===attempt)stop(error instanceof Error?error.message:'We could not connect to Google. Please try again.');}
   },[stop]);
   return {busy,start};
 }

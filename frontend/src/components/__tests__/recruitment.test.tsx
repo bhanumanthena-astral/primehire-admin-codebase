@@ -56,7 +56,7 @@ describe("Recruitment workspace", () => {
       return fallback(path, ...args);
     });
     render(<RecruitmentWorkspace standalone />);
-    expect(screen.queryByRole("button", {name: "Reports & previous round summaries"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Reports and earlier round summaries"})).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", {name: "Select all in range"}));
     fireEvent.click(await screen.findByRole("button", {name: "Shortlist selected (1)"}));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/applications/shortlist-bulk", {applicationIds: ["a"]}, "POST", expect.any(AbortSignal)));
@@ -113,7 +113,7 @@ describe("Recruitment workspace", () => {
       "No interviews in this view. Scheduled candidates will appear here.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Shared calendar" }));
-    await screen.findByRole("region", { name: "Shared interview calendar" });
+    await screen.findByRole("region", { name: "Interview calendar" });
     await waitFor(() =>
       expect(
         vi
@@ -154,7 +154,7 @@ it("calendar month navigation preserves year boundaries", () => {
 
 it('shows the required out-of-sequence scheduling reason before submitting',async()=>{
   render(<ScheduleDialog application={{applicationId:'app',currentStage:'PARSED',candidate:{name:'Test candidate'}} as any} onClose={vi.fn()} onSaved={vi.fn()}/>);
-  const reason=screen.getByLabelText('Manual exception reason');
+  const reason=screen.getByLabelText('Reason for skipping the usual order');
   expect(reason).toBeVisible();
   expect(reason).toBeRequired();
   expect(screen.getByText(/Current stage: PARSED/)).toBeInTheDocument();
@@ -217,7 +217,7 @@ it('keeps the job shortlist and original candidate card when returning from a pr
     ? {items:[app],total:1} as any : fallback(path,...args));
   render(<RecruitmentWorkspace scopedJobId="job" initialRound="technical"/>);
   fireEvent.click(await screen.findByRole('button',{name:'Candidates'}));
-  await chooseSelect(await screen.findByRole('combobox',{name:'Pipeline stage filter'}),'developer_shortlisted');
+  await chooseSelect(await screen.findByRole('combobox',{name:'Stage'}),'developer_shortlisted');
   const open=await screen.findByRole('button',{name:'Candidate roadmap'});
   request.mockClear();
   fireEvent.click(open);
@@ -225,7 +225,7 @@ it('keeps the job shortlist and original candidate card when returning from a pr
   expect(open).not.toBeVisible();
   fireEvent.click(screen.getByRole('button',{name:'Back to candidates'}));
   expect(screen.getByRole('button',{name:'Candidate roadmap'})).toBe(open);
-  expect(screen.getByRole('combobox',{name:'Pipeline stage filter'})).toHaveTextContent('Developer shortlisted');
+  expect(screen.getByRole('combobox',{name:'Stage'})).toHaveTextContent('Developer shortlisted');
   expect(request.mock.calls.filter(([path])=>path.startsWith('/applications?'))).toEqual([]);
 });
 
@@ -249,7 +249,7 @@ it('opens HR candidate details and interview review as full pages and returns to
   expect(await screen.findByRole('region',{name:'Candidate roadmap'})).toBeVisible();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.queryByRole('heading',{name:'HR Interview Portal'})).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button',{name:'View interview & review'}));
+  fireEvent.click(screen.getByRole('button',{name:'View interview and review'}));
   const page=await screen.findByRole('region',{name:'HR Candidate interview workspace'});
   expect(screen.queryByRole('region',{name:'Candidate roadmap'})).not.toBeInTheDocument();
   fireEvent.click(within(page).getByRole('tab',{name:'Reviews & decision'}));
@@ -257,7 +257,7 @@ it('opens HR candidate details and interview review as full pages and returns to
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   fireEvent.click(within(page).getByRole('button',{name:'Back to interviews'}));
   expect(await screen.findByRole('heading',{name:'HR Interview Portal'})).toBeVisible();
-  expect(screen.getByRole('button',{name:'View candidate & review'})).toHaveFocus();
+  expect(screen.getByRole('button',{name:'View candidate and review'})).toHaveFocus();
 });
 
 it('requires human review and a reason before reusing a talent profile',async()=>{
@@ -277,7 +277,7 @@ it('requires human review and a reason before reusing a talent profile',async()=
   const reuse=screen.getByRole('button',{name:'Add to this job for review'});
   expect(reuse).toBeDisabled();
   expect(vi.mocked(recruitmentRequest).mock.calls.some(([path])=>path.endsWith('/reuse'))).toBe(false);
-  fireEvent.change(screen.getByLabelText('Talent reuse reason'),{target:{value:'Recruiter approved reconsideration'}});
+  fireEvent.change(screen.getByLabelText('Reason for considering this candidate again'),{target:{value:'Recruiter approved reconsideration'}});
   fireEvent.click(reuse);
   await waitFor(()=>expect(saved).toHaveBeenCalledOnce());
   expect(recruitmentRequest).toHaveBeenCalledWith('/talent/matches/match/reuse',{reason:'Recruiter approved reconsideration'});

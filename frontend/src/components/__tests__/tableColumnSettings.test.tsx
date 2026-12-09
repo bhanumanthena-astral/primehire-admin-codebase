@@ -10,7 +10,7 @@ const props={items:[item],caps:{canUpload:true,canAdmin:true,canAssign:false} as
 const key='columns:tenant-a:user-a';
 beforeEach(()=>localStorage.clear());afterEach(()=>vi.restoreAllMocks());
 async function open(){fireEvent.click(screen.getByRole('button',{name:'Columns'}));await screen.findByRole('dialog',{name:'Table columns'});}
-function headers(){return within(screen.getByRole('table',{name:'Resume and ATS review'})).getAllByRole('columnheader').map(cell=>cell.textContent);}
+function headers(){return within(screen.getByRole('table',{name:'Resume and score review'})).getAllByRole('columnheader').map(cell=>cell.textContent);}
 it('hides a column while keeping the name, controls and expanded-row span correct',async()=>{
  render(<ResumeReviewTable {...props} preferenceKey={key}/>);await open();
  expect(screen.getByRole('checkbox',{name:'Show Name'})).toHaveAttribute('aria-disabled','true');
@@ -25,7 +25,7 @@ it('reorders headers and matching data cells and preserves sorting',async()=>{
  render(<ResumeReviewTable {...props} preferenceKey={key}/>);await open();
  fireEvent.click(screen.getByRole('button',{name:'Move ATS Score left'}));
  expect(headers().slice(0,4)).toEqual(['Details','Name','ATS Score','Current designation']);
- const row=within(screen.getByRole('table',{name:'Resume and ATS review'})).getAllByRole('row')[1];
+ const row=within(screen.getByRole('table',{name:'Resume and score review'})).getAllByRole('row')[1];
  expect(within(row).getAllByRole('cell')[2]).toHaveTextContent('66 / 100');expect(within(row).getAllByRole('cell')[3]).toHaveTextContent('Backend Engineer');
  fireEvent.click(screen.getByRole('button',{name:'Close column settings'}));fireEvent.click(screen.getByRole('button',{name:'ATS Score'}));
  expect(screen.getByRole('columnheader',{name:'ATS Score'})).toHaveAttribute('aria-sort','descending');

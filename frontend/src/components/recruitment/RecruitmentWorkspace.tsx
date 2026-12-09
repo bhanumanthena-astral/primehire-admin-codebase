@@ -51,9 +51,9 @@ import { InterviewCandidateCard } from "./InterviewCandidateCard";
 import {ReviewSubmissionSuccess,ReviewCompletion} from './ReviewSubmissionSuccess';
 
 const schedulingFilters: Record<string, {round: "technical" | "managerial" | "hr"; label: string}> = {
-  technical_scheduling_pending: {round: "technical", label: "Technical interview scheduling pending"},
-  managerial_scheduling_pending: {round: "managerial", label: "Managerial interview scheduling pending"},
-  hr_scheduling_pending: {round: "hr", label: "HR interview scheduling pending"},
+  technical_scheduling_pending: {round: "technical", label: "Technical interview not scheduled yet"},
+  managerial_scheduling_pending: {round: "managerial", label: "Managerial interview not scheduled yet"},
+  hr_scheduling_pending: {round: "hr", label: "HR interview not scheduled yet"},
 };
 const pendingRound = (app: Application) => app.activeInterview ? null
   : ["ASSESSMENT_COMPLETED", "ROUND1_PENDING_ASSIGNMENT"].includes(app.currentStage) ? "Technical"
@@ -186,7 +186,7 @@ export function RecruitmentWorkspace({
       return;
     }
     if (['HIRED','REJECTED','WITHDRAWN'].includes(application.currentStage)) {
-      setError('This candidate is no longer eligible for interview scheduling.');
+      setError('This candidate can no longer be scheduled for an interview.');
       onInitialScheduleHandled?.();
       return;
     }
@@ -332,7 +332,7 @@ export function RecruitmentWorkspace({
     setBulkBusy(true);setError('');
     try{
       const interview=await recruitmentRequest<Interview>(`/interviews/${application.activeInterview.interviewId}`);
-      if(interview.status!=='scheduled')throw new Error('This interview has changed. Refresh the candidate card.');
+      if(interview.status!=='scheduled')throw new Error('This interview has changed. Please refresh the page.');
       setQueue([{...interview.application,candidate:interview.candidate,jobTitle:interview.jobTitle}]);
       setReschedule(interview);
     }catch(e:any){setError(e.message);}finally{setBulkBusy(false);}
@@ -343,7 +343,7 @@ export function RecruitmentWorkspace({
     try {
       if (apps.total > 1000)
         throw new Error(
-          "Narrow the filters to select up to 1,000 candidates at a time.",
+          "Use filters to narrow the list. You can select up to 1,000 candidates at a time.",
         );
       const rows: Application[] = [];
       for (let skip = 0; skip < apps.total; skip += 100) {
@@ -365,7 +365,7 @@ export function RecruitmentWorkspace({
     ["interviews", reviewer ? "My interviews" : "Interviews", Users],
     ["candidates", "Candidates", Users],
     ["calendar", "Shared calendar", CalendarDays],
-    ...(caps?.canManage ? [["talent", "Intelligent talent pool", Users] as [string,string,LucideIcon]] : []),
+    ...(caps?.canManage ? [["talent", "Talent Pool", Users] as [string,string,LucideIcon]] : []),
     [
       "notifications",
       `Notifications${notifications.unread ? ` (${notifications.unread})` : ""}`,
@@ -379,10 +379,10 @@ export function RecruitmentWorkspace({
               <section className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-lg font-bold">{scheduling?.label || "Candidate pipeline"}</h2>
+                    <h2 className="text-lg font-bold">{scheduling?.label || "Candidates"}</h2>
                     <p className="text-sm text-muted-foreground">
-                      {apps.total} matching applications · select a candidate to
-                      inspect their roadmap
+                      {apps.total} matching application{apps.total===1?'':'s'} · select a candidate to
+                      see their progress
                     </p>
                   </div>
                   {caps?.canManage && (
@@ -403,14 +403,14 @@ export function RecruitmentWorkspace({
                     <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                     <Input
                       className="pl-9"
-                      aria-label="Search recruitment candidates"
+                      aria-label="Search candidates"
                       placeholder="Search candidate names"
                       value={search}
                       onChange={(e) => {setSearch(e.target.value);onSearchChange?.(e.target.value);}}
                     />
                   </div>
                   {(view === "tracker" || view === "candidates") && <AppSelect
-                    aria-label="Pipeline stage filter"
+                    aria-label="Stage"
                     value={stage}
                     onValueChange={setStage}
                   >
@@ -427,17 +427,17 @@ export function RecruitmentWorkspace({
                 {(search || stage || job && !scopedJobId) && <Button variant="outline" size="sm" onClick={()=>{
                   setSearch("");setQuery("");onSearchChange?.("");setStage("");setPage(0);setSelected([]);
                   if(!scopedJobId)setJob("");
-                }}>Clear candidate filters</Button>}
+                }}>Clear filters</Button>}
                 {view === "candidates" && <p className="text-sm text-muted-foreground">
-                  {caps?.canManage ? "Search all application stages, including candidates waiting for their next interview. Use the scheduling action on the candidate card."
-                    : "Only candidates from your assigned review jobs or interviews are visible."}
+                  {caps?.canManage ? "Search candidates at every stage, including those waiting for their next interview. Use the schedule button on a candidate to book an interview."
+                    : "You can only see candidates for the jobs and interviews assigned to you."}
                 </p>}
                 {caps?.canManage && apps.items.length > 0 && (
                   <div className="flex flex-wrap items-center gap-4 text-sm">
                     <label className="flex items-center gap-2">
                       <input
                         type="checkbox"
-                        aria-label="Select current page"
+                        aria-label="Select this page"
                         disabled={!eligibleOnPage.length}
                         checked={eligibleOnPage.length>0 && eligibleOnPage.every((a) =>
                           selected.some(
@@ -470,7 +470,7 @@ export function RecruitmentWorkspace({
                   </div>
                 )}
                 {!apps.items.length ? (
-                  <Empty text="No candidates match this scope. Existing job applications will appear here when available." />
+                  <Empty text="No candidates match. Job applications will appear here once there are some." />
                 ) : (
                   <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {apps.items.map((a) => (
@@ -517,7 +517,7 @@ export function RecruitmentWorkspace({
                           )}
                         </div>
                         <p className="mt-3 text-xs text-muted-foreground">
-                          {a.developerReviewPending ? 'Awaiting developer assessment review · ' : a.developerShortlist && !a.activeInterview && a.currentStage==='ROUND1_PENDING_ASSIGNMENT' ? 'Ready for admin to schedule the developer round · ' : ''}
+                          {a.developerReviewPending ? 'Waiting for the technical assessment review · ' : a.developerShortlist && !a.activeInterview && a.currentStage==='ROUND1_PENDING_ASSIGNMENT' ? 'Ready for an admin to schedule the technical interview · ' : ''}
                           {a.candidate.currentDesignation ||
                             "Candidate profile"}
                           {a.candidate.experienceYears != null
@@ -539,7 +539,7 @@ export function RecruitmentWorkspace({
                           <p className="font-semibold capitalize">{a.activeInterview.round} interview</p>
                           <p className="text-xs text-muted-foreground">Interviewer: <span className="font-medium text-foreground">{a.activeInterview.interviewerName}</span></p>
                           <p className="flex items-start gap-2 text-xs"><CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0"/><span>{formatTime(a.activeInterview.startsAt)}<br/>to {formatTime(a.activeInterview.endsAt)} · IST</span></p>
-                          {a.activeInterview.rescheduleReason&&<p className="break-words text-xs text-muted-foreground"><strong>Last reschedule reason: </strong>{a.activeInterview.rescheduleReason}</p>}
+                          {a.activeInterview.rescheduleReason&&<p className="break-words text-xs text-muted-foreground"><strong>Reason for the last change: </strong>{a.activeInterview.rescheduleReason}</p>}
                           {a.activeInterview.meetingLink&&<a href={a.activeInterview.meetingLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-primary"><Video className="h-3.5 w-3.5"/>Meeting link</a>}
                         </section>}
                         <div className="mt-5 flex flex-wrap gap-2">
@@ -551,7 +551,7 @@ export function RecruitmentWorkspace({
                           >
                             Candidate roadmap
                           </Button>
-                          {!a.activeInterview && a.latestInterview && <Button data-interview-open={a.latestInterview.interviewId} variant="outline" size="sm" onClick={()=>void open(a.latestInterview!)}>View candidate & reviews</Button>}
+                          {!a.activeInterview && a.latestInterview && <Button data-interview-open={a.latestInterview.interviewId} variant="outline" size="sm" onClick={()=>void open(a.latestInterview!)}>View candidate and reviews</Button>}
                           {a.activeInterview&&<Button data-interview-open={a.activeInterview.interviewId} variant="outline" size="sm" onClick={()=>void open(a.activeInterview!)}>View interview</Button>}
                           {caps?.canManage && a.activeInterview && <Button size="sm" disabled={bulkBusy} onClick={()=>void rescheduleBooking(a)}>Reschedule interview</Button>}
                           {caps?.canManage && canSchedule(a) && (
@@ -562,7 +562,7 @@ export function RecruitmentWorkspace({
                                   setReschedule(null);
                                 }}
                               >
-                                {pendingRound(a) === "HR" ? "Schedule HR interview" : a.developerShortlist && pendingRound(a)==='Technical' ? 'Schedule developer interview' : "Schedule interview"}
+                                {pendingRound(a) === "HR" ? "Schedule HR interview" : a.developerShortlist && pendingRound(a)==='Technical' ? 'Schedule technical interview' : "Schedule interview"}
                               </Button>
                             )}
                         </div>
@@ -585,16 +585,16 @@ export function RecruitmentWorkspace({
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Hiring ·{" "}
             {reviewer
-              ? "Your assigned workspace"
-              : "People, progress and next steps"}
+              ? "Your workspace"
+              : "People, progress and what to do next"}
           </p>
           <h1 data-recruitment-heading tabIndex={-1} className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl outline-none">
             {caps?.portalName || title}
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             {reviewer
-              ? "Know the candidate, join the conversation and share a clear recommendation."
-              : "Follow each candidate from first application to joining, with one shared calendar and a complete decision history."}
+              ? "Get to know the candidate, take part in the interview and share a clear recommendation."
+              : "Follow each candidate from their first application to joining, with one shared calendar and a full record of decisions."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -654,33 +654,31 @@ export function RecruitmentWorkspace({
           </Button>
         </div>
       )}
-      {role !== "technical_interviewer" && <div className="flex justify-end"><Button variant="outline" onClick={()=>window.location.assign("/reports")}>Reports & previous round summaries</Button></div>}
+      {role !== "technical_interviewer" && <div className="flex justify-end"><Button variant="outline" onClick={()=>window.location.assign("/reports")}>Reports and earlier round summaries</Button></div>}
       {caps && !caps.workerReady && (
         <p
           role="status"
           className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground"
         >
-          Interview data is available. Reminder and email delivery is waiting
-          for the recruitment worker.
+          Interview details are available. Reminders and emails will go out once the background service is running.
         </p>
       )}
       {caps?.emailDryRun && caps.canManage && (
         <p className="text-xs text-muted-foreground">
-          Email is currently in dry-run mode. Messages are recorded and
-          labelled; they are not delivered.
+          Email is in test mode. Messages are recorded but not actually sent.
         </p>
       )}
-      {caps && !caps.emailDryRun && caps.emailTestRestricted && caps.canManage && <p className="text-xs text-muted-foreground">Live recruitment email is restricted to configured test recipients. Other recipients require an update to the delivery allowlist.</p>}
+      {caps && !caps.emailDryRun && caps.emailTestRestricted && caps.canManage && <p className="text-xs text-muted-foreground">Emails can currently only be sent to approved test addresses. To email anyone else, ask your administrator to add them to the approved list.</p>}
       {!scopedJobId && view !== "access" && view !== "notifications" && (
         <div className="flex flex-wrap items-center gap-3">
           <label className="min-w-56 flex-1 text-xs font-semibold text-muted-foreground">
-            Job scope
+            Job
             <AppSelect
-              aria-label="Recruitment job scope"
+              aria-label="Job"
               value={view === "assessments" ? assessmentJob?.jobId || "" : job}
               onValueChange={setJob}
             >
-              {view === "assessments" ? <option value="" disabled>Choose an assigned job</option> : <option value="">All accessible jobs</option>}
+              {view === "assessments" ? <option value="" disabled>Choose a job</option> : <option value="">All jobs</option>}
               {jobs.map((j) => (
                 <option key={j.jobId} value={j.jobId}>
                   {j.title}
@@ -709,7 +707,7 @@ export function RecruitmentWorkspace({
             </div>
           )}
           <span className="text-xs text-muted-foreground">
-            {reviewer ? "Your assigned interviews" : job ? "Job recruitment tracker" : "Global recruitment tracker"} ·
+            {reviewer ? "Your assigned interviews" : job ? "Hiring tracker for this job" : "Hiring tracker for all jobs"} ·
             IST
           </span>
         </div>
@@ -717,7 +715,7 @@ export function RecruitmentWorkspace({
       {loading && !caps ? (
         <div
           className="grid gap-4 sm:grid-cols-3"
-          aria-label="Loading recruitment workspace"
+          aria-label="Loading"
         >
           {[1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-32 rounded-2xl" />
@@ -727,7 +725,7 @@ export function RecruitmentWorkspace({
         <>
           {view === "talent" && caps?.canManage && <TalentPool jobId={job} onReused={refresh}/>}
           {view === 'assessments' && role === 'technical_interviewer' && <DeveloperAssessments job={assessmentJob} canShortlist={!!assessmentJob && !!caps?.reviewJobIds?.includes(assessmentJob.jobId)} readOnly={!!impersonatingUser} onChanged={refresh}/>}
-          {view === "candidates" && (loading ? <Skeleton aria-label="Loading recruitment candidates" className="h-64"/> : candidatePipeline)}
+          {view === "candidates" && (loading ? <Skeleton aria-label="Loading candidates" className="h-64"/> : candidatePipeline)}
           {view === "tracker" && reviewer && (
             <ReviewerDashboard
               round={role === "managerial_interviewer" ? "managerial" : role === "hr" ? "hr" : "technical"}
@@ -740,7 +738,7 @@ export function RecruitmentWorkspace({
             <>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Stat
-                  label="Open positions remaining"
+                  label="Open positions left"
                   value={Math.max(
                     0,
                     tracker.positions.total - tracker.positions.filled,
@@ -748,9 +746,9 @@ export function RecruitmentWorkspace({
                   hint={`${tracker.positions.filled} filled of ${tracker.positions.total}`}
                 />
                 <Stat
-                  label="Candidates in scope"
+                  label="Candidates"
                   value={tracker.total}
-                  hint="Unique job applications"
+                  hint="Job applications"
                 />
                 <Stat
                   label="Assessments completed"
@@ -759,19 +757,19 @@ export function RecruitmentWorkspace({
                     tracker.stages.ASSESSMENT_COMPLETED ||
                     0
                   }
-                  hint="Recorded completion milestone"
+                  hint="Completed steps"
                 />
                 <Stat
                   label="Joined / hired"
                   value={tracker.stages.HIRED || 0}
-                  hint="Confirmed human decisions"
+                  hint="Decisions made by your team"
                 />
               </div>
               <section className="rounded-2xl border border-border bg-card p-5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-bold">Recruitment roadmap</h2>
+                  <h2 className="text-lg font-bold">Hiring steps</h2>
                   <span className="text-xs text-muted-foreground">
-                    Assessment totals · other tiles show current stages
+                    Assessment boxes show running totals; the others show who is at each step now
                   </span>
                 </div>
                 <div className="mt-5 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -793,7 +791,7 @@ export function RecruitmentWorkspace({
                       key={key}
                       type="button"
                       disabled={key === 'ASSESSMENT_SENT' || key === 'ASSESSMENT_COMPLETED'}
-                      title={key === 'ASSESSMENT_SENT' || key === 'ASSESSMENT_COMPLETED' ? 'Cumulative total, including candidates now in later rounds' : 'Filter by current stage'}
+                      title={key === 'ASSESSMENT_SENT' || key === 'ASSESSMENT_COMPLETED' ? 'Running total, including candidates who have moved on to later rounds' : 'Filter by stage'}
                       onClick={() => setStage(stage === key ? "" : key)}
                       aria-pressed={stage === key}
                       className={`rounded-xl border p-4 text-left transition hover:border-primary/50 ${stage === key ? "border-primary bg-primary/10" : "border-border bg-muted/10"}`}
@@ -808,12 +806,10 @@ export function RecruitmentWorkspace({
                   ))}
                 </div>
                 <p className="mt-4 text-xs text-muted-foreground">
-                  Assessment sent and completed are cumulative totals, including
-                  candidates who have moved to interviews. All other tiles show
-                  current stages. A completed assessment is also counted as sent.
+                  The Assessment sent and Assessment completed boxes are running totals that include candidates who have moved on to interviews. All other boxes show who is at that step right now. A completed assessment also counts as sent.
                 </p>
               </section>
-              {caps?.canManage && <section aria-label="Pending interview scheduling" className="grid gap-3 sm:grid-cols-3">
+              {caps?.canManage && <section aria-label="Waiting to be scheduled" className="grid gap-3 sm:grid-cols-3">
                 {Object.entries(schedulingFilters).map(([key, value]) => <button key={key} type="button"
                   onClick={()=>{setStage(key);setSearch("");setQuery("");setPage(0);}}
                   aria-label={`${tracker.schedulingPending?.[value.round] || 0} ${value.label}`}
@@ -824,7 +820,7 @@ export function RecruitmentWorkspace({
               </section>}
               <section
                 className="grid gap-4 sm:grid-cols-3"
-                aria-label="Interview round outcomes"
+                aria-label="Interview results by round"
               >
                 {(["technical", "managerial", "hr"] as const).map(
                   (roundName) => {
@@ -917,7 +913,7 @@ export function RecruitmentWorkspace({
                 <label className="text-xs font-semibold text-muted-foreground">
                   Show
                   <AppSelect
-                    aria-label="Interview view filter"
+                    aria-label="Show"
                     value={bucket}
                     onValueChange={(v) => {
                       setBucket(v);
@@ -950,15 +946,15 @@ export function RecruitmentWorkspace({
                   </AppSelect>
                 </label>}
               </div>
-              {scheduling ? (loading ? <Skeleton aria-label="Loading scheduling queue" className="h-64"/> : candidatePipeline) : <>{!interviews.items.length ? (
+              {scheduling ? (loading ? <Skeleton aria-label="Loading" className="h-64"/> : candidatePipeline) : <>{!interviews.items.length ? (
                 <Empty
                   text={
                     bucket === "pending_review"
-                      ? "You have no outstanding interview reviews."
-                      : bucket === "completed" ? "No submitted reviews in this view."
-                      : bucket === "today" ? "No interviews scheduled for today."
-                      : bucket === "held" ? "No interviews on hold in this view."
-                      : "No upcoming interviews. Candidates awaiting a booking are in the scheduling-pending filters; submitted reviews are in Completed reviews."
+                      ? "You have no reviews waiting."
+                      : bucket === "completed" ? "No submitted reviews here."
+                      : bucket === "today" ? "No interviews today."
+                      : bucket === "held" ? "No interviews on hold."
+                      : "No upcoming interviews. Candidates who still need an interview time are under ‘Not scheduled’. Reviews you have submitted are under ‘Completed reviews’."
                   }
                 />
               ) : (
@@ -1030,7 +1026,7 @@ export function RecruitmentWorkspace({
                   </article>
                 ))
               ) : (
-                <Empty text="You’re up to date. Interview assignments and review updates will appear here." />
+                <Empty text="You are all caught up. New interviews and review updates will show here." />
               )}
               <Pagination
                 page={notificationPage}

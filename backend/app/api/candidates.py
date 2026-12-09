@@ -39,7 +39,7 @@ _READ = require_permission("applications.view_all")
 
 def _db() -> Any:
     if not settings.has_mongo:
-        raise HTTPException(status_code=503, detail="MongoDB is not configured")
+        raise HTTPException(status_code=503, detail="The database is not set up yet. Please contact support.")
     return get_database(settings.mongodb_uri, settings.mongodb_database)
 
 
@@ -74,7 +74,7 @@ async def get_candidate(
             "message": "No candidate was found for this key."}) from None
     except Exception:  # noqa: BLE001
         logger.exception("Candidate lookup failed for key %s", candidate_key)
-        raise HTTPException(status_code=500, detail="Candidate lookup failed.") from None
+        raise HTTPException(status_code=500, detail="We could not find this candidate. Please try again.") from None
 
 
 @router.post("/candidates", status_code=status.HTTP_201_CREATED,

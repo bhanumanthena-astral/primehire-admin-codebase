@@ -85,14 +85,14 @@ export default function ShareModal({
   const handleShareGmail = () => {
     const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
     window.open(gmailUrl, '_blank', 'noopener,noreferrer');
-    toast.success('Opened Gmail compose window!');
+    toast.success('Gmail has opened with your message.');
   };
 
   // 2. Share via Default Email Client
   const handleShareEmail = () => {
     const mailto = `mailto:?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
     window.location.href = mailto;
-    toast.success('Opened email client!');
+    toast.success('Your email app has opened.');
   };
 
   // 3. Share via LinkedIn
@@ -105,7 +105,7 @@ export default function ShareModal({
     }
     const liUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(reportUrl || window.location.href)}`;
     window.open(liUrl, '_blank', 'noopener,noreferrer');
-    toast.success('Summary copied! Opening LinkedIn sharing dialog...');
+    toast.success('Summary copied. Opening LinkedIn...');
   };
 
   // 4. Share via WhatsApp
@@ -120,10 +120,10 @@ export default function ShareModal({
     try {
       await navigator.clipboard.writeText(summaryText);
       setCopiedSummary(true);
-      toast.success('Evaluation summary copied to clipboard!');
+      toast.success('Summary copied.');
       setTimeout(() => setCopiedSummary(false), 2000);
     } catch {
-      toast.error('Unable to copy to clipboard.');
+      toast.error('We could not copy this. Please try again.');
     }
   };
 
@@ -132,10 +132,10 @@ export default function ShareModal({
     try {
       await navigator.clipboard.writeText(reportUrl || window.location.href);
       setCopiedLink(true);
-      toast.success('Report link copied to clipboard!');
+      toast.success('Report link copied.');
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {
-      toast.error('Unable to copy link.');
+      toast.error('We could not copy the link. Please try again.');
     }
   };
 
@@ -149,7 +149,7 @@ export default function ShareModal({
         text: summaryText,
         url: reportUrl || window.location.href,
       });
-      toast.success('Shared successfully!');
+      toast.success('Shared.');
       onClose();
     } catch (err) {
       // User cancelled share
@@ -215,7 +215,7 @@ export default function ShareModal({
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-foreground dark:text-white">LinkedIn</p>
-                  <p className="truncate text-[0.6875rem] text-muted-foreground dark:text-muted-foreground">Share or message</p>
+                  <p className="truncate text-[0.6875rem] text-muted-foreground dark:text-muted-foreground">Share or send a message</p>
                 </div>
               </Button>
 
@@ -230,7 +230,7 @@ export default function ShareModal({
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-foreground dark:text-white">WhatsApp</p>
-                  <p className="truncate text-[0.6875rem] text-muted-foreground dark:text-muted-foreground">Send to chat/group</p>
+                  <p className="truncate text-[0.6875rem] text-muted-foreground dark:text-muted-foreground">Send to a chat or group</p>
                 </div>
               </Button>
 
@@ -271,7 +271,7 @@ export default function ShareModal({
                   className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-card py-2 text-xs font-semibold text-foreground hover:bg-background dark:border-border dark:bg-card dark:text-foreground dark:hover:bg-muted"
                 >
                   {copiedSummary ? <Check size={14} className="text-success" /> : <Sparkles size={14} className="text-accent" />}
-                  {copiedSummary ? 'Summary Copied!' : 'Copy Formatted Summary'}
+                  {copiedSummary ? 'Summary copied' : 'Copy Formatted Summary'}
                 </Button>
 
                 <Button variant="ghost"

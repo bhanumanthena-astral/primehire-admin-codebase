@@ -149,11 +149,11 @@ async def _resolve_assignee(db: Any, org_id: str, user_id: str) -> dict[str, Any
     user = await UserRepository(db).get_by_id(key, org_id)
     if user is None:
         raise HTTPException(
-            status_code=422, detail="Assignee is not a valid user of this organization"
+            status_code=422, detail="That person is not a member of your company."
         )
     if user.get("isActive", True) is False:
         raise HTTPException(
-            status_code=422, detail="Assignee is deactivated; choose an active user"
+            status_code=422, detail="That person’s account is switched off. Please choose an active team member."
         )
     return user
 
@@ -206,7 +206,7 @@ async def create_job(
     db: Any = Depends(get_db),
 ) -> JobPublic:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     await require_job_access(db, current_user, 'create')
     if owner_scope(current_user) and payload.lifecycleStatus != 'DRAFT':
@@ -236,7 +236,7 @@ async def create_job(
         previous = await db["jobs"].find_one(repo.scope({"orgId": current_user.org_id, "requestKey": request_hash}))
         if previous:
             if previous.get("requestPayloadHash") != request_payload_hash:
-                raise HTTPException(status_code=409, detail="This submission was already saved with different values. Reload before creating a new job.")
+                raise HTTPException(status_code=409, detail="This job was already saved with different details. Please refresh the page before creating a new job.")
             previous.pop("_id", None)
             previous.pop("requestKey", None)
             return JobPublic(**previous)
@@ -266,7 +266,7 @@ async def create_job(
     doc["openedAt"] = local_to_utc(doc["openedAt"], zone)
     doc["closesAt"] = local_to_utc(doc["closesAt"], zone)
     if _as_utc(doc["closesAt"]) <= _as_utc(doc["openedAt"]):
-        raise HTTPException(status_code=422, detail="closesAt must be greater than openedAt")
+        raise HTTPException(status_code=422, detail="The closing date must be after the opening date.")
     from ..services.jd_validate import sanitize_jd_html
     doc["jdHtml"] = sanitize_jd_html(payload.jdHtml)
     doc["positionsFilled"] = 0
@@ -284,7 +284,7 @@ async def create_job(
         if not previous:
             raise HTTPException(status_code=409, detail="Job reference already exists") from None
         if previous.get("requestPayloadHash") != request_payload_hash:
-            raise HTTPException(status_code=409, detail="This submission was already saved with different values. Reload before creating a new job.")
+            raise HTTPException(status_code=409, detail="This job was already saved with different details. Please refresh the page before creating a new job.")
         previous.pop("_id", None)
         previous.pop("requestKey", None)
         return JobPublic(**previous)
@@ -336,7 +336,7 @@ async def list_jobs(
     X-Total-Count header so the response model stays a bare list.
     """
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     if sort not in JobRepository.SORT_FIELDS:
         raise HTTPException(status_code=422, detail=f"sort must be one of {sorted(JobRepository.SORT_FIELDS)}")
     if order not in ("asc", "desc"):
@@ -369,7 +369,7 @@ async def job_application_counts(
 ) -> dict[str, dict[str, int]]:
     """Application counts per job for the listing's Applications column."""
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     if jobIds:
         cursor = db["jobs"].find(job_repository(db,current_user).scope({"orgId":current_user.org_id, "jobId":{"$in":jobIds}}), {"jobId":1}).limit(100)
         job_ids = [d["jobId"] async for d in cursor]
@@ -431,7 +431,7 @@ async def add_job_department(
     db: Any = Depends(get_db),
 ) -> dict[str, str]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     try:
         name = validate_department(department)
     except ValueError as exc:
@@ -473,7 +473,7 @@ async def parse_jd_upload(
     byte-identical to the approved Slice 3 behavior.
     """
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     normalized_mode = (mode or "template").strip().lower()
     if normalized_mode not in ("template", "document"):
         raise HTTPException(status_code=422, detail={
@@ -499,13 +499,13 @@ async def parse_jd_upload(
         raise HTTPException(status_code=503, detail=clamav.UNAVAILABLE_MESSAGE)
     if scan_verdict == clamav.QUARANTINED:
         raise HTTPException(
-            status_code=422, detail="The uploaded file failed the security scan and cannot be processed."
+            status_code=422, detail="This file did not pass the virus check, so it cannot be used."
         )
     try:
         parsed = parse_bytes_isolated(data, validated.kind)
     except (ParseTimeout, ParseFailed):
         raise HTTPException(
-            status_code=422, detail="Could not extract text from the uploaded file."
+            status_code=422, detail="We could not read any text from this file."
         ) from None
     text = str(parsed.get("rawText") or "")
     if not text.strip():
@@ -561,7 +561,7 @@ async def _parse_jd_document(
     """
     _ = current_user
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     client_name = file.filename or "upload"
     try:
         safe_name = validate_client_filename(client_name)
@@ -579,18 +579,18 @@ async def _parse_jd_document(
         raise HTTPException(status_code=503, detail=clamav.UNAVAILABLE_MESSAGE)
     if scan_verdict == clamav.QUARANTINED:
         raise HTTPException(
-            status_code=422, detail="The uploaded file failed the security scan and cannot be processed."
+            status_code=422, detail="This file did not pass the virus check, so it cannot be used."
         )
     try:
         parsed = parse_bytes_isolated(data, validated.kind)
     except (ParseTimeout, ParseFailed):
         raise HTTPException(
-            status_code=422, detail="Could not extract text from the uploaded file."
+            status_code=422, detail="We could not read any text from this file."
         ) from None
     text = normalize_jd_text(str(parsed.get("rawText") or ""))
     if not is_extractable(text):
         raise HTTPException(status_code=422, detail={
-            "message": "Could not extract text from the uploaded file.",
+            "message": "We could not read any text from this file.",
             "errors": [{"field": "file", "message": "No readable text found"}],
         })
     from ..services.jd_local import extract_local_fields
@@ -611,7 +611,7 @@ async def get_job(
     db: Any = Depends(get_db),
 ) -> JobPublic:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     repo = job_repository(db, current_user)
     doc = await repo.get_by_id(job_id, current_user.org_id)
@@ -631,7 +631,7 @@ async def update_job(
     db: Any = Depends(get_db),
 ) -> JobPublic:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     repo = job_repository(db, current_user)
     existing = await repo.get_by_id(job_id, current_user.org_id)
@@ -655,7 +655,7 @@ async def update_job(
         upd["closesAt"] = local_to_utc(upd["closesAt"], await org_timezone(db, current_user.org_id))
     expected = upd.pop("expectedUpdatedAt", None)
     if expected is not None and int(_as_utc(expected).timestamp() * 1000) != int(_as_utc(existing.get("updatedAt")).timestamp() * 1000):
-        raise HTTPException(status_code=409, detail="This job was changed by another user. Reload before saving; your entered values are preserved.")
+        raise HTTPException(status_code=409, detail="Someone else changed this job. Please refresh the page before saving. What you typed is still here.")
     if "niceToHaveSkills" in upd and upd["niceToHaveSkills"] is not None:
         upd["niceToHaveSkills"] = [
             s.model_dump() if hasattr(s, "model_dump") else s for s in upd["niceToHaveSkills"]
@@ -706,7 +706,7 @@ async def update_job(
         close_utc = _as_utc(new_close)
         if open_utc is not None and close_utc is not None and close_utc <= open_utc:
             raise HTTPException(
-                status_code=422, detail="closesAt must be greater than openedAt"
+                status_code=422, detail="The closing date must be after the opening date."
             )
 
     if upd.get("positionsTotal") is not None:
@@ -719,7 +719,7 @@ async def update_job(
 
     updated = await repo.update(job_id, upd, current_user.org_id, expected_updated_at=existing.get("updatedAt"))
     if updated is None:
-        raise HTTPException(status_code=409, detail="This job was changed by another user. Reload before saving; your entered values are preserved.")
+        raise HTTPException(status_code=409, detail="Someone else changed this job. Please refresh the page before saving. What you typed is still here.")
 
     # PRD §20: the audit trail records old AND new values per changed field.
     # Slice 10: idempotent writes (nothing actually changed) log no event —
@@ -766,7 +766,7 @@ async def set_job_lifecycle(
     current_user: CurrentUser = Depends(_JOB_ADMIN), db: Any = Depends(get_db),
 ) -> JobPublic:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = job_repository(db, current_user)
     existing = await repo.get_by_id(job_id, current_user.org_id)
     if not existing:
@@ -780,7 +780,7 @@ async def set_job_lifecycle(
     updated = await repo.update(job_id, {"lifecycleStatus": target}, current_user.org_id,
                                 expected_updated_at=existing.get("updatedAt"))
     if updated is None:
-        raise HTTPException(status_code=409, detail="Job changed; reload and try again")
+        raise HTTPException(status_code=409, detail="This job was changed by someone else. Please refresh the page and try again.")
     await AuditLogRepository(db).log(
         org_id=current_user.org_id, actor_user_id=current_user.user_id,
         action="job.publish" if before == "DRAFT" else "job.hold" if target == "ON_HOLD" else "job.resume",
@@ -797,7 +797,7 @@ async def job_applications(
     current_user: CurrentUser = Depends(_JOB_READ), db: Any = Depends(get_db),
 ):
     if db is None:
-        raise HTTPException(503, "Database unavailable")
+        raise HTTPException(503, "We are having trouble reaching the database. Please try again in a moment.")
     job = await job_repository(db, current_user).get_by_id(job_id, current_user.org_id)
     if not job:
         raise HTTPException(404, "Job not found")
@@ -829,7 +829,7 @@ async def job_ats_range_counts(
     current_user: CurrentUser = Depends(_JOB_READ), db: Any = Depends(get_db),
 ):
     if db is None:
-        raise HTTPException(503, "Database unavailable")
+        raise HTTPException(503, "We are having trouble reaching the database. Please try again in a moment.")
     if minimum > maximum:
         raise HTTPException(422, "Invalid ATS range")
     if current_user.role == "viewer" or "candidates.view" not in current_user.permissions:
@@ -853,7 +853,7 @@ async def job_pipeline_details(
     current_user: CurrentUser = Depends(_JOB_READ), db: Any = Depends(get_db),
 ):
     if db is None:
-        raise HTTPException(503, 'Database unavailable')
+        raise HTTPException(503, 'We are having trouble reaching the database. Please try again in a moment.')
     job = await job_repository(db, current_user).get_by_id(job_id, current_user.org_id)
     if not job:
         raise HTTPException(404, 'Job not found')
@@ -873,7 +873,7 @@ async def get_job_detail(
 ) -> JobDetailPublic:
     """PRD §18: job + its applications + counts for the details page."""
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = job_repository(db, current_user)
     doc = await repo.get_by_id(job_id, current_user.org_id)
     if not doc:
@@ -915,7 +915,7 @@ async def close_job(
 ) -> JobPublic:
     """PRD §24: manual closure. New applications stop; job leaves active lists."""
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = job_repository(db, current_user)
     existing = await repo.get_by_id(job_id, current_user.org_id)
     if not existing:
@@ -953,7 +953,7 @@ async def reopen_job(
 ) -> JobPublic:
     """Reopen CLOSED jobs; Super Admin may also restore ARCHIVED jobs."""
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     closes_at = payload.closesAt
     from ..services.job_timezone import org_timezone, local_to_utc
     closes_at = local_to_utc(closes_at, await org_timezone(db, current_user.org_id))
@@ -982,7 +982,7 @@ async def reopen_job(
         expected_updated_at=existing.get("updatedAt"),
     )
     if updated is None:
-        raise HTTPException(status_code=409, detail="Job changed; reload and try again")
+        raise HTTPException(status_code=409, detail="This job was changed by someone else. Please refresh the page and try again.")
     await AuditLogRepository(db).log(
         org_id=current_user.org_id,
         actor_user_id=current_user.user_id,
@@ -1006,7 +1006,7 @@ async def archive_job(
 ) -> JobPublic:
     """PRD §27: archiving preserves history (preferred over delete)."""
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = job_repository(db, current_user)
     existing = await repo.get_by_id(job_id, current_user.org_id)
     if not existing:
@@ -1042,7 +1042,7 @@ async def assign_job(
     """PRD §21: (re)assign by email. Mirrors the PUT assignee path without
     touching it (Slice 2 flow stays byte-identical)."""
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = job_repository(db, current_user)
     existing = await repo.get_by_id(job_id, current_user.org_id)
     if not existing:
@@ -1055,11 +1055,11 @@ async def assign_job(
     target = await UserRepository(db).get_by_email(email, current_user.org_id)
     if target is None:
         raise HTTPException(
-            status_code=422, detail="Assignee is not a valid user of this organization"
+            status_code=422, detail="That person is not a member of your company."
         )
     if target.get("isActive", True) is False:
         raise HTTPException(
-            status_code=422, detail="Assignee is deactivated; choose an active user"
+            status_code=422, detail="That person’s account is switched off. Please choose an active team member."
         )
     if owner_scope(current_user) and target.get("userId") != current_user.user_id:
         raise HTTPException(status_code=403, detail="Only an administrator can reassign jobs")
@@ -1094,7 +1094,7 @@ async def assign_job_developer(
     db: Any = Depends(get_db),
 ) -> JobPublic:
     if db is None:
-        raise HTTPException(503, "Database unavailable")
+        raise HTTPException(503, "We are having trouble reaching the database. Please try again in a moment.")
     repo = job_repository(db, current_user)
     existing = await repo.get_by_id(job_id, current_user.org_id)
     if not existing:
@@ -1151,7 +1151,7 @@ async def job_activity(
     stays behind audit.view. Newest first.
     """
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = job_repository(db, current_user)
     existing = await repo.get_by_id(job_id, current_user.org_id)
     if not existing:
@@ -1178,7 +1178,7 @@ async def job_notifications(
     The audit trail (job.assign entries) remains authoritative.
     """
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = job_repository(db, current_user)
     existing = await repo.get_by_id(job_id, current_user.org_id)
     if not existing:
@@ -1204,7 +1204,7 @@ async def delete_job(
 ) -> dict[str, Any]:
     """PRD §27: hard-delete is refused when applications exist (archive instead)."""
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = job_repository(db, current_user)
     existing = await repo.get_by_id(job_id, current_user.org_id)
     if not existing:
@@ -1239,7 +1239,7 @@ async def check_job_duplicate(
     """PRD §12: advisory duplicate probe. NEVER blocks — the caller decides
     whether to show "A similar job already exists. Do you want to continue?"."""
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     query: dict[str, Any] = job_repository(db,current_user).scope({"orgId": current_user.org_id, "lifecycleStatus": {"$ne": "ARCHIVED"}})
     for field in ("companyName", "jobRole", "department", "location"):
         value = getattr(payload, field)
@@ -1270,7 +1270,7 @@ async def auto_close_jobs(
     previously interim behavior; stored timestamps remain UTC instants.
     """
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     # Shared with the background worker sweep (same org-tz logic, audit,
     # atomic claim, and assignee outbox notification).
     from ..services.auto_close import auto_close_due_jobs
@@ -1287,7 +1287,7 @@ async def create_applicant(
     db: Any = Depends(get_db),
 ) -> ApplicantPublic:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     repo = ApplicantRepository(db)
     existing = await repo.get_by_email(payload.email, current_user.org_id)
@@ -1311,7 +1311,7 @@ async def get_applicant(
     db: Any = Depends(get_db),
 ) -> ApplicantPublic:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     repo = ApplicantRepository(db)
     doc = await repo.get_by_id(applicant_id, current_user.org_id)
@@ -1329,7 +1329,7 @@ async def list_applicants(
     db: Any = Depends(get_db),
 ) -> list[ApplicantPublic]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     repo = ApplicantRepository(db)
     if q:
         docs = await repo.search_by_org(current_user.org_id, q, skip=skip, limit=limit)
@@ -1367,7 +1367,7 @@ async def get_applicant_profile(
 ) -> dict[str, Any]:
     """Full candidate view: masked profile + applications + stage timeline."""
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     app_repo = ApplicantRepository(db)
     doc = await app_repo.get_by_id(applicant_id, current_user.org_id)
     if not doc:
@@ -1399,7 +1399,7 @@ async def reveal_applicant_pii(
 ) -> dict[str, Any]:
     """Explicit audited reveal of masked contact fields (email/phone only)."""
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
     wanted = list(payload.fields or [])
     if not wanted or any(f not in ALLOWED_REVEAL_FIELDS for f in wanted):
         raise HTTPException(status_code=400, detail="Only 'email' and 'phone' can be revealed.")
@@ -1431,7 +1431,7 @@ async def create_application(
     db: Any = Depends(get_db),
 ) -> ApplicationPublic:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     job_repo = job_repository(db, current_user)
     job = await job_repo.get_by_id(payload.jobId, current_user.org_id)
@@ -1505,7 +1505,7 @@ async def list_applications(
     db: Any = Depends(get_db),
 ) -> list[ApplicationPublic]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     query = {'orgId':current_user.org_id}
     if job_id:
@@ -1528,7 +1528,7 @@ async def get_application(
     db: Any = Depends(get_db),
 ) -> ApplicationPublic:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     repo = ApplicationRepository(db)
     doc = await repo.get_by_id(application_id, current_user.org_id)
@@ -1546,7 +1546,7 @@ async def transition_application_stage(
     db: Any = Depends(get_db),
 ) -> ApplicationPublic:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     # Permission check: override vs regular transition (reason mandatory for both).
     if payload.isOverride:
@@ -1589,7 +1589,7 @@ async def get_application_history(
     db: Any = Depends(get_db),
 ) -> list[StageHistoryPublic]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     repo = ApplicationRepository(db)
     app_doc = await repo.get_by_id(application_id, current_user.org_id)
@@ -1613,7 +1613,7 @@ async def list_audit_log(
     db: Any = Depends(get_db),
 ) -> list[AuditLogPublic]:
     if db is None:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="We are having trouble reaching the database. Please try again in a moment.")
 
     audit = AuditLogRepository(db)
     docs = await audit.list_by_org(

@@ -49,7 +49,7 @@ const LONG_JD = '<p>' + 'Backend work with Python and SQL. '.repeat(8) + '</p>';
 
 async function fillValid(except: Record<string, string> = {}) {
   const v: Record<string, string> = {
-    'Job Key': 'ACME-BE-1',
+    'Job reference': 'ACME-BE-1',
     'Company Name': 'Acme',
     'Job Role': 'Backend Engineer',
     'Job Title': 'Senior Backend Engineer',
@@ -93,7 +93,7 @@ async function fillJdViaUpload(mapped: Record<string, unknown> = {}) {
     },
     warnings: [],
   });
-  fireEvent.change(screen.getByLabelText('Upload JD file'), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText('Upload job description file'), { target: { files: [file] } });
   await waitFor(() => expect(screen.getByText(/Review them below before saving/)).toBeInTheDocument());
 }
 
@@ -107,8 +107,8 @@ describe('Create Job UI (Slice 5)', () => {
 
   it('renders all 14 PRD fields with Job ID read-only', async () => {
     const { container } = render(<CreateJobForm onCreated={() => {}} onExit={() => {}} />);
-    expect(await screen.findByText(/Auto-generated on save/)).toBeInTheDocument();
-    for (const label of ['Job Key', 'Company Name', 'Job Role', 'Job Title',
+    expect(await screen.findByText(/Created automatically when you save/)).toBeInTheDocument();
+    for (const label of ['Job reference', 'Company Name', 'Job Role', 'Job Title',
       'Minimum Experience', 'Maximum Experience', 'Number of Positions',
       'Department', 'Opened At', 'Closes At', 'Assignee', 'Assignee Email']) {
       expect(screen.getByLabelText(label, { exact: true })).toBeInTheDocument();
@@ -123,7 +123,7 @@ describe('Create Job UI (Slice 5)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create job' }));
     expect(await screen.findByText('Company Name is required.')).toBeInTheDocument();
     expect(screen.getByText('Job Title is required.')).toBeInTheDocument();
-    expect(screen.queryByText('Job created successfully.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Your job has been created.')).not.toBeInTheDocument();
     expect(vi.mocked(createJob)).not.toHaveBeenCalled();
   });
 
@@ -182,7 +182,7 @@ describe('Create Job UI (Slice 5)', () => {
     ));
     render(<CreateJobForm onCreated={() => {}} onExit={() => {}} />);
     const file = new File(['x'], 'jd.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
-    fireEvent.change(screen.getByLabelText('Upload JD file'), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText('Upload job description file'), { target: { files: [file] } });
     expect(await screen.findByText(
       'Invalid JD template. Please download the latest template and upload the completed template.'
     )).toBeInTheDocument();
@@ -202,7 +202,7 @@ describe('Create Job UI (Slice 5)', () => {
     expect(vi.mocked(createJob)).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Continue anyway' }));
     await waitFor(() => expect(vi.mocked(createJob)).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText('Job created successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Your job has been created.')).toBeInTheDocument();
     expect(onCreated).toHaveBeenCalled();
   });
 

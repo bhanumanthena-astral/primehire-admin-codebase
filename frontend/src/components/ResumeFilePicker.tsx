@@ -34,7 +34,7 @@ export function ResumeFilePicker({files, onChange, disabled = false, uploading =
   function addFiles(incoming: File[]) {
     if (locked) return;
     if (maxFiles === 1 && incoming.length > 1) {
-      setErrors(['This mode accepts one file at a time. Choose one file or switch upload mode.']);
+      setErrors(['This option accepts one file at a time. Choose one file, or pick a different upload option.']);
       return;
     }
     const next = [...files];
@@ -83,7 +83,7 @@ export function ResumeFilePicker({files, onChange, disabled = false, uploading =
         {uploading ? `Uploading your ${noun}…` : dragging ? `Drop your ${noun} here` : `Drag & drop ${noun} here`}
       </h3>
       <p id={hintId} className="mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground">
-        {disabled ? 'Choose an open job with upload access to add resumes.' : `${formatLabel} · ${maxMb} MB per file · up to ${maxFiles} file${maxFiles === 1 ? '' : 's'}.`}
+        {disabled ? 'Choose a job that is open for applications to add resumes.' : `${formatLabel} · ${maxMb} MB per file · up to ${maxFiles} file${maxFiles === 1 ? '' : 's'}.`}
       </p>
       <input ref={input} type="file" multiple={maxFiles > 1} accept={accept} disabled={locked}
         tabIndex={-1} className="sr-only" aria-label={inputLabel}

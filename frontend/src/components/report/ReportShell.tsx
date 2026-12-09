@@ -94,7 +94,7 @@ export default function ReportShell({
         insights,
       });
     } catch (err) {
-      console.error('Failed to export PDF:', err);
+      console.error('We could not create the PDF. ', err);
     } finally {
       setExporting(false);
     }

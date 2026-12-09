@@ -1,10 +1,10 @@
 import {useEffect, useRef, useState} from 'react';
 import {useLocation, useNavigate, useSearchParams} from 'react-router-dom';
-import {ArrowDown, ArrowUp, ArrowUpDown, CheckCheck, Loader2} from 'lucide-react';
+import {ArrowDown, ArrowUp, ArrowUpDown, CheckCheck, FileText, Loader2, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {ElasticRangeSlider} from '../ElasticRangeSlider';
-import {Application, Job, Page, recruitmentRequest, stageLabel} from '../../lib/recruitmentApi';
+import {Application, Job, Page, recruitmentBlob, recruitmentRequest, stageLabel} from '../../lib/recruitmentApi';
 
 type Props={job?:Job; canShortlist:boolean; readOnly:boolean; onChanged:()=>void};
 type Sort='name'|'ats'|'stage'|'status'|'score';
@@ -25,7 +25,7 @@ function DeveloperAssessmentTable({job,canShortlist,readOnly,onChanged}:Props){
   const [sort,setSort]=useState<Sort>(columns.some(([key])=>key===saved.get('assessmentSort'))?saved.get('assessmentSort') as Sort:'name'),[descending,setDescending]=useState(saved.get('assessmentDescending')==='true');
   const [scoreField,setScoreField]=useState<'assessment'|'ats'>(savedRange.get('scoreField')==='assessment'?'assessment':'ats'),[range,setRange]=useState([Math.max(0,Math.min(100,Number(savedRange.get('minimum'))||0)),Math.max(0,Math.min(100,Number(savedRange.get('maximum')??100)||0))]);
   const [filter,setFilter]=useState(saved.get('assessmentRange')||''),[selected,setSelected]=useState<Map<string,string>>(new Map());
-  const [message,setMessage]=useState('');
+  const [message,setMessage]=useState(''),[resume,setResume]=useState<{name:string;url:string|null;note?:string}|null>(null),[resumeBusy,setResumeBusy]=useState<string|null>(null);
   useEffect(()=>{
     if(!job||location.pathname.startsWith('/reports/'))return;
     const next=new URLSearchParams(location.search);
@@ -36,16 +36,16 @@ function DeveloperAssessmentTable({job,canShortlist,readOnly,onChanged}:Props){
     next.set('assessmentPage',String(page));
     if(next.toString()!==location.search.slice(1))setParams(next,{replace:true});
   },[job?.jobId,filter,sort,descending,page,location.pathname,location.search,setParams]);
-  const action=useRef<AbortController|null>(null);
+  const action=useRef<AbortController|null>(null),loaded=useRef(false);
+  useEffect(()=>{if(!loading)loaded.current=true;},[loading]);
   useEffect(()=>()=>action.current?.abort(),[]);
   const rangeQuery=`scoreField=${scoreField}&minimum=${range[0]}&maximum=${range[1]}`;
   const selectionAllowed=canShortlist&&!readOnly;
   useEffect(()=>{
-    setResult({items:[],total:0});
     if(!job)return;
     const controller=new AbortController();setLoading(true);
     void recruitmentRequest<Page<Application>>(`/applications?jobId=${encodeURIComponent(job.jobId)}&skip=${page*50}&limit=50&sortBy=${sort}&descending=${descending}${filter?`&${filter}`:''}`,undefined,'GET',controller.signal)
-      .then(value=>{if(!controller.signal.aborted)setResult(value);})
+      .then(value=>{if(!controller.signal.aborted){setResult(value);}})
       .catch(cause=>{if(!controller.signal.aborted)setError(cause.message);})
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return()=>controller.abort();
@@ -66,7 +66,7 @@ function DeveloperAssessmentTable({job,canShortlist,readOnly,onChanged}:Props){
       }
       setFilter(rangeQuery);setPage(0);setSelected(matches);
       setMessage(`${matches.size} eligible candidates selected across all pages. Review your selection, then shortlist.`);
-    }catch(cause){if(!controller.signal.aborted)setError(cause instanceof Error?cause.message:'Could not select candidates in range.');}
+    }catch(cause){if(!controller.signal.aborted)setError(cause instanceof Error?cause.message:'We could not select the candidates in this range. Please try again.');}
     finally{if(!controller.signal.aborted)setBusy(false);}
   }
   async function shortlist(ids:string[]){
@@ -82,7 +82,7 @@ function DeveloperAssessmentTable({job,canShortlist,readOnly,onChanged}:Props){
         if(controller.signal.aborted)return;
       }
       if(failures.length)setError(`${failures.length} candidates were not shortlisted. ${failures.slice(0,3).join(' ')}${failures.length>3?' Review the remaining selection and retry.':''}`);
-    }catch(cause){if(!controller.signal.aborted)setError(cause instanceof Error?cause.message:'Shortlisting failed. Refresh before retrying.');}
+    }catch(cause){if(!controller.signal.aborted)setError(cause instanceof Error?cause.message:'We could not shortlist these candidates. Please refresh the page and try again.');}
     finally{
       if(!controller.signal.aborted){
         setSelected(previous=>{const next=new Map(previous);completed.forEach(id=>next.delete(id));return next;});
@@ -91,21 +91,32 @@ function DeveloperAssessmentTable({job,canShortlist,readOnly,onChanged}:Props){
       }
     }
   }
-  if(!job)return <p className="rounded-xl border p-6">Choose an assigned job above to review its details and assessments. Ask an administrator to assign a developer in Job Details if none appear.</p>;
+  async function openResume(row:Application){
+    setResumeBusy(row.applicationId);setError('');
+    try{
+      const blob=await recruitmentBlob(`/applications/${encodeURIComponent(row.applicationId)}/resume`);
+      const head=new TextDecoder().decode(await blob.slice(0,5).arrayBuffer());
+      if(head.startsWith('%PDF'))setResume({name:row.candidate.name,url:URL.createObjectURL(new Blob([blob],{type:'application/pdf'}))});
+      else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`${row.candidate.name||'candidate'}-resume`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setResume({name:row.candidate.name,url:null,note:'This resume is not a PDF, so it was downloaded instead.'});}
+    }catch(cause){setError(cause instanceof Error?cause.message:'We could not open this resume. Please try again.');}
+    finally{setResumeBusy(null);}
+  }
+  function closeResume(){if(resume?.url)URL.revokeObjectURL(resume.url);setResume(null);}
+  if(!job)return <p className="rounded-xl border p-6">Choose a job above to see its details and assessments. If none appear, ask an administrator to assign you in the job details.</p>;
   const pageEligible=result.items.filter(eligible);
   const allPageSelected=pageEligible.length>0&&pageEligible.every(row=>selected.has(row.applicationId));
-  return <section aria-label="Developer assessment review" className="space-y-5">
+  return <section aria-label="Technical assessment review" className="space-y-5">
     <article className="space-y-4 rounded-2xl border bg-card p-6"><h2 className="text-xl font-bold">{job.title}</h2>
-      <p className="text-sm text-muted-foreground">{job.companyName||'Company not specified'} · {job.lifecycleStatus||'Status unavailable'} · {job.positionsFilled??0} of {job.positionsTotal??'—'} positions filled</p>
+      <p className="text-sm text-muted-foreground">{job.companyName||'Company not given'} · {job.lifecycleStatus||'Status unavailable'} · {job.positionsFilled??0} of {job.positionsTotal??'—'} positions filled</p>
       <dl className="grid gap-3 text-sm sm:grid-cols-3">{[['Role',job.jobRole],['Department',job.department],['Location',job.location],['Work mode',job.workMode],['Experience',`${job.minExperienceYears??'—'}–${job.maxExperienceYears??'—'} years`],['Assessment',job.assessmentJobId],['Round',job.assessmentRoundType]].map(([label,value])=><div key={label}><dt className="text-muted-foreground">{label}</dt><dd>{value||'Not specified'}</dd></div>)}</dl>
       <p className="text-sm">Skills: {job.keywords?.join(', ')||'Not specified'}</p>
-      <details><summary className="cursor-pointer font-semibold">Job description</summary><p className="mt-3 max-h-80 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed">{job.jdText||'No job description available.'}</p></details>
+      <details><summary className="cursor-pointer font-semibold">Job description</summary><p className="mt-3 max-h-80 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed">{job.jdText||'No job description yet.'}</p></details>
     </article>
-    <header><h2 className="text-xl font-bold">Candidate assessments</h2><p className="text-sm text-muted-foreground">Compare scores, review reports, and shortlist candidates for an administrator to schedule your developer round.</p></header>
-    {!canShortlist&&<p className="text-sm">To shortlist candidates for this job, ask an administrator to assign you to review its assessments.</p>}
-    {canShortlist&&readOnly&&<p className="text-sm">This view-as session is read-only. Sign in as the assigned developer to shortlist candidates.</p>}
+    <header><h2 className="text-xl font-bold">Candidate assessments</h2><p className="text-sm text-muted-foreground">Compare scores, read reports and shortlist candidates. An administrator will then schedule the technical interview.</p></header>
+    {!canShortlist&&<p className="text-sm">To shortlist candidates for this job, ask an administrator to assign you as a reviewer.</p>}
+    {canShortlist&&readOnly&&<p className="text-sm">You are viewing as another person, so you can only look. Sign in as the assigned reviewer to shortlist candidates.</p>}
     <section aria-label="Candidate score range" className="space-y-4 rounded-2xl border bg-card p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3"><label className="text-sm font-medium">Score to filter <select aria-label="Score to filter" className="ml-2 rounded-md border bg-background px-3 py-2" value={scoreField} disabled={busy} onChange={event=>setScoreField(event.target.value as 'ats'|'assessment')}><option value="assessment">Assessment score</option><option value="ats">ATS score</option></select></label><output className="text-xl font-semibold tabular-nums">{range[0]}–{range[1]}%</output></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><label className="text-sm font-medium">Score to filter by <select aria-label="Score to filter by" className="ml-2 rounded-md border bg-background px-3 py-2" value={scoreField} disabled={busy} onChange={event=>setScoreField(event.target.value as 'ats'|'assessment')}><option value="assessment">Assessment score</option><option value="ats">Match score</option></select></label><output className="text-xl font-semibold tabular-nums">{range[0]}–{range[1]}%</output></div>
       <ElasticRangeSlider value={range} onChange={setRange} disabled={busy} label={`${scoreField==='ats'?'ATS':'assessment'} score`}/>
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-xs font-medium">Minimum (%)<Input aria-label="Minimum score percentage" className="mt-1 w-24" type="number" min={0} max={range[1]} value={range[0]} disabled={busy} onChange={e=>{if(e.target.value!=='')setRange([Math.max(0,Math.min(range[1],Math.round(Number(e.target.value)))),range[1]]);}}/></label>
@@ -114,7 +125,7 @@ function DeveloperAssessmentTable({job,canShortlist,readOnly,onChanged}:Props){
         {canShortlist&&<Button variant="outline" disabled={busy||readOnly} onClick={()=>void selectRange()}>Select all in range</Button>}
         {filter&&<Button variant="ghost" disabled={busy} onClick={()=>applyRange('')}>Clear range filter</Button>}
       </div>
-      <p className="text-xs text-muted-foreground">Both endpoints are included. Candidates without a score are excluded from range results. You can select parsed candidates and candidates who have completed their assessment.</p>
+      <p className="text-xs text-muted-foreground">Both numbers are included. Candidates without a score are left out. You can select candidates whose resumes have been read and those who have completed their assessment.</p>
       {filter&&<p className="text-xs font-medium">Applied: {new URLSearchParams(filter).get('scoreField')==='ats'?'ATS':'Assessment'} score {new URLSearchParams(filter).get('minimum')}–{new URLSearchParams(filter).get('maximum')}%</p>}
     </section>
     {canShortlist&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4"><p className="text-sm font-medium">{selected.size} selected across all pages</p><div className="flex gap-2"><Button variant="ghost" disabled={!selected.size||busy} onClick={()=>setSelected(new Map())}>Clear selection</Button><Button disabled={!selected.size||busy||readOnly} onClick={()=>void shortlist([...selected.keys()])}>{busy?<Loader2 className="size-4 animate-spin"/>:<CheckCheck className="size-4"/>}Shortlist selected{selected.size?` (${selected.size})`:''}</Button></div></div>}
@@ -123,21 +134,27 @@ function DeveloperAssessmentTable({job,canShortlist,readOnly,onChanged}:Props){
     <div className="overflow-x-auto rounded-2xl border bg-card">
       <table className="w-full min-w-[850px] text-left text-sm" aria-label="Candidate assessments" aria-busy={loading}>
         <thead className="border-b bg-muted/60"><tr>
-          <th scope="col" className="w-12 p-4"><input type="checkbox" aria-label="Select eligible candidates on this page" disabled={!selectionAllowed||busy||loading||!pageEligible.length} checked={allPageSelected} ref={node=>{if(node)node.indeterminate=!allPageSelected&&pageEligible.some(row=>selected.has(row.applicationId));}} onChange={e=>{const checked=e.target.checked;setSelected(previous=>{const next=new Map(previous);pageEligible.forEach(row=>{if(checked)next.set(row.applicationId,row.candidate.name);else next.delete(row.applicationId);});return next;});}}/></th>
-          {columns.map(([key,label])=><th scope="col" key={key} aria-sort={sort===key?(descending?'descending':'ascending'):'none'} className="px-4 py-3"><button type="button" disabled={busy||loading} className="inline-flex items-center gap-1 whitespace-nowrap rounded py-1 font-semibold focus-visible:outline-2 focus-visible:outline-ring" onClick={()=>{setSort(key);setDescending(sort===key?!descending:false);setPage(0);}}>{label}{sort===key?(descending?<ArrowDown className="size-3.5"/>:<ArrowUp className="size-3.5"/>):<ArrowUpDown className="size-3.5 text-muted-foreground"/>}</button></th>)}
+          <th scope="col" className="w-12 p-4"><input type="checkbox" aria-label="Select candidates on this page" disabled={!selectionAllowed||busy||loading||!pageEligible.length} checked={allPageSelected} ref={node=>{if(node)node.indeterminate=!allPageSelected&&pageEligible.some(row=>selected.has(row.applicationId));}} onChange={e=>{const checked=e.target.checked;setSelected(previous=>{const next=new Map(previous);pageEligible.forEach(row=>{if(checked)next.set(row.applicationId,row.candidate.name);else next.delete(row.applicationId);});return next;});}}/></th>
+          {columns.map(([key,label])=><th scope="col" key={key} aria-sort={sort===key?(descending?'descending':'ascending'):'none'} className="px-4 py-3"><button type="button" disabled={busy} className="inline-flex items-center gap-1 whitespace-nowrap rounded py-1 font-semibold focus-visible:outline-2 focus-visible:outline-ring" onClick={()=>{setSort(key);setDescending(sort===key?!descending:false);setPage(0);}}>{label}{sort===key?(descending?<ArrowDown className="size-3.5"/>:<ArrowUp className="size-3.5"/>):<ArrowUpDown className="size-3.5 text-muted-foreground"/>}</button></th>)}
           <th scope="col" className="px-4 py-3">Actions</th>
         </tr></thead>
-        <tbody className="divide-y">{loading?<tr><td colSpan={7} className="p-8 text-center" role="status">Loading assessments…</td></tr>:result.items.map(row=><tr key={row.applicationId} className={selected.has(row.applicationId)?'bg-primary/5':'hover:bg-muted/25'}>
+        <tbody className={`divide-y transition-opacity duration-150 ${loading&&result.items.length?'opacity-60':''}`}>{loading&&!result.items.length&&!loaded.current?<tr><td colSpan={7} className="p-8 text-center" role="status">Loading assessments…</td></tr>:result.items.map(row=><tr key={row.applicationId} className={selected.has(row.applicationId)?'bg-primary/5':'hover:bg-muted/25'}>
           <td className="p-4"><input type="checkbox" aria-label={`Select ${row.candidate.name}`} checked={selected.has(row.applicationId)} disabled={!selectionAllowed||busy||!eligible(row)} onChange={e=>toggle(row,e.target.checked)}/></td>
           <th scope="row" className="px-4 py-4 font-medium">{row.candidate.name}{row.developerShortlist&&<span className="mt-1 block text-xs font-normal text-primary">Developer shortlisted</span>}</th>
           <td className="px-4 py-4 tabular-nums">{row.atsScore!=null?`${row.atsScore}%`:'Pending'}</td>
           <td className="px-4 py-4">{stageLabel(row.currentStage)}</td>
           <td className="px-4 py-4 capitalize">{(row.assessment?.status||'Not invited').replaceAll('_',' ')}</td>
           <td className="px-4 py-4 font-medium tabular-nums">{row.assessment?.score!=null?`${row.assessment.score}%`:'Pending'}</td>
-          <td className="px-4 py-4"><div className="flex flex-col items-start gap-2"><Button size="sm" variant="outline" disabled={!row.assessment} onClick={()=>navigate(`/reports/applications/${encodeURIComponent(row.applicationId)}`,{state:{returnTo:location.pathname+location.search}})}>View assessment reports</Button>{canShortlist&&eligible(row)&&<Button size="sm" variant="ghost" disabled={busy||readOnly} onClick={()=>void shortlist([row.applicationId])}>Shortlist for interview</Button>}</div></td>
-        </tr>)}{!loading&&!result.items.length&&<tr><td colSpan={7} className="p-8 text-center text-muted-foreground">{error?'Candidates could not be loaded.':'No candidates match this view.'}</td></tr>}</tbody>
+          <td className="px-4 py-4"><div className="flex flex-col items-start gap-2"><Button size="sm" variant="outline" disabled={!row.candidate.hasResume||resumeBusy===row.applicationId} onClick={()=>void openResume(row)}>{resumeBusy===row.applicationId?<Loader2 className="size-4 animate-spin"/>:<FileText className="size-4"/>}View resume</Button><Button size="sm" variant="outline" disabled={!row.assessment} onClick={()=>navigate(`/reports/applications/${encodeURIComponent(row.applicationId)}`,{state:{returnTo:location.pathname+location.search}})}>View assessment reports</Button>{canShortlist&&eligible(row)&&<Button size="sm" variant="ghost" disabled={busy||readOnly} onClick={()=>void shortlist([row.applicationId])}>Shortlist for interview</Button>}</div></td>
+        </tr>)}{!loading&&!result.items.length&&<tr><td colSpan={7} className="p-8 text-center text-muted-foreground">{error?'We could not load the candidates. Please try again.':'No candidates match your filters.'}</td></tr>}</tbody>
       </table>
     </div>
     <footer className="flex flex-wrap items-center justify-between gap-3"><span className="text-sm text-muted-foreground">{result.total?`${page*50+1}–${Math.min((page+1)*50,result.total)} of ${result.total}`:'0'} candidates</span><div className="flex gap-2"><Button variant="outline" disabled={!page||loading||busy} onClick={()=>setPage(n=>n-1)}>Previous assessments</Button><Button variant="outline" disabled={(page+1)*50>=result.total||loading||busy} onClick={()=>setPage(n=>n+1)}>Next assessments</Button></div></footer>
+    {resume&&<div role="dialog" aria-modal="true" aria-label={`Resume of ${resume.name}`} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onKeyDown={e=>{if(e.key==='Escape')closeResume();}}>
+      <div className="flex h-[90vh] w-full max-w-4xl flex-col rounded-2xl border bg-card p-4 shadow-xl">
+        <div className="mb-3 flex items-center justify-between gap-3"><h3 className="font-semibold">Original resume · {resume.name}</h3><Button size="sm" variant="outline" autoFocus onClick={closeResume}><X className="size-4"/>Close</Button></div>
+        {resume.url?<iframe title="Original resume" sandbox="" src={resume.url} className="min-h-0 flex-1 rounded-xl border"/>:<p className="text-sm">{resume.note}</p>}
+      </div>
+    </div>}
   </section>;
 }

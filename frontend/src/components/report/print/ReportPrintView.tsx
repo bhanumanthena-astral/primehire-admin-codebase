@@ -61,11 +61,11 @@ export default function ReportPrintView({
         <div>
           <h1 style={{ fontSize: 20, margin: 0 }}>Interview Performance Report</h1>
           <p style={{ fontSize: 11, color: '#64748b', margin: '4px 0 0' }}>
-            Candidate #{shortId(meta.candidateId, 10)} · {meta.roundType} Round
+            Candidate report · {meta.roundType} Round
           </p>
         </div>
         <div style={{ textAlign: 'right', fontSize: 10, color: '#64748b' }}>
-          <p style={{ margin: 0 }}>Job ID: {shortId(meta.jobId, 14)}</p>
+          <p style={{ margin: 0 }}>Job reference: {shortId(meta.jobId, 14)}</p>
           <p style={{ margin: 0 }}>Submitted: {formatDate(meta.submittedAt)}</p>
         </div>
       </div>
@@ -98,7 +98,7 @@ export default function ReportPrintView({
           </RadarChart>
         </div>
         <div style={{ flex: 1, border: '1px solid #e2e8f0', borderRadius: 10, padding: 14 }}>
-          <p style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Score Distribution</p>
+          <p style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Score breakdown</p>
           <BarChart width={340} height={200} data={distData}>
             <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
             <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 9 }} />
@@ -167,7 +167,7 @@ export default function ReportPrintView({
       {questions.filter(q=>!q.mcq).map(q=><section key={q.key} style={{marginBottom:20}}><h3>{q.question}</h3><p>{q.message}</p><p>{q.transcript}</p><AnswerAnalysis analysis={q.interviewAnalysis}/></section>)}
       <div style={{ display: 'flex', gap: 12, breakInside: 'avoid' }}>
         <InsightCol title="Strength Signals" items={insights.strengths} color="#16a34a" />
-        <InsightCol title="Risk Signals & Flags" items={insights.improvements} color="#dc2626" />
+        <InsightCol title="Warning signs" items={insights.improvements} color="#dc2626" />
         <InsightCol title="Recruiter Verification Prompts" items={insights.recommendations} color="#0284c7" />
       </div>
 

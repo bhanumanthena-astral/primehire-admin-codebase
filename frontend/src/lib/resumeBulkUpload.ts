@@ -8,7 +8,7 @@ export async function uploadResumeSelection(options: {
 }) {
   const {files, mode, signal} = options;
   if (!files.length || files.length > (mode === 'files' ? 1000 : 1)) {
-    throw new Error('Select up to 1,000 resumes, or one archive or spreadsheet.');
+    throw new Error('Choose up to 1,000 resumes, or one ZIP file or Excel sheet.');
   }
   const chunkSize = mode === 'files' ? Math.max(1, Math.min(10, options.chunkSize)) : 1;
   let last: IntakeBatch | undefined;

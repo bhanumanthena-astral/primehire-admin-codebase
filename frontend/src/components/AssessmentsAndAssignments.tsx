@@ -348,7 +348,7 @@ export default function AssessmentsAndAssignments({
     setFilterLayer3(null);
     setFilterLayer4(null);
     setFilterScoreValue(null);
-    toast.success('All pipeline filters have been reset.');
+    toast.success('All filters have been cleared.');
   };
 
   // ==========================================
@@ -379,28 +379,28 @@ export default function AssessmentsAndAssignments({
 
       // 1. Name is mandatory. Allows standard chars and dot "."
       if (!name || name.trim() === '') {
-        errors.push({ row: rowNum, col: 'Name', type: 'red', message: 'Name is mandatory.' });
+        errors.push({ row: rowNum, col: 'Name', type: 'red', message: 'Please enter a name.' });
       } else {
         const nameRegex = /^[a-zA-Z\s.\-]+$/;
         if (!nameRegex.test(name)) {
-          errors.push({ row: rowNum, col: 'Name', type: 'red', message: 'Name can only contain letters, spaces, hyphens, and dots.' });
+          errors.push({ row: rowNum, col: 'Name', type: 'red', message: 'Names can only have letters, spaces, hyphens and dots.' });
         }
       }
 
       // 2. Email format validation - must contain "@" and dot in domain
       if (!email || email.trim() === '') {
-        errors.push({ row: rowNum, col: 'Email', type: 'red', message: 'Email is required.' });
+        errors.push({ row: rowNum, col: 'Email', type: 'red', message: 'Please enter an email address.' });
       } else {
         if (!email.includes('@')) {
-          errors.push({ row: rowNum, col: 'Email', type: 'red', message: 'Email must contain "@" symbol.' });
+          errors.push({ row: rowNum, col: 'Email', type: 'red', message: 'The email address needs an "@" symbol.' });
         } else {
           const parts = email.split('@');
           if (parts.length !== 2 || !parts[0] || !parts[1]) {
-            errors.push({ row: rowNum, col: 'Email', type: 'red', message: 'Invalid email structure around "@".' });
+            errors.push({ row: rowNum, col: 'Email', type: 'red', message: 'Please check the email address. Something is missing before or after the "@".' });
           } else {
             const domain = parts[1];
             if (!domain.includes('.')) {
-              errors.push({ row: rowNum, col: 'Email', type: 'red', message: 'Email domain must contain a dot (e.g. ".com").' });
+              errors.push({ row: rowNum, col: 'Email', type: 'red', message: 'The email address must end with something like ".com".' });
             } else {
               const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
               if (!emailRegex.test(email)) {
@@ -422,7 +422,7 @@ export default function AssessmentsAndAssignments({
       if (phone) {
         const digitsOnly = phone.replace(/\D/g, '');
         if (digitsOnly.length !== 10) {
-          errors.push({ row: rowNum, col: 'Phone', type: 'red', message: 'Phone number must contain exactly 10 digits.' });
+          errors.push({ row: rowNum, col: 'Phone', type: 'red', message: 'The phone number must have exactly 10 digits.' });
         }
       }
 
@@ -450,7 +450,7 @@ export default function AssessmentsAndAssignments({
 
       if (isStartValid && isEndValid) {
         if (new Date(endTime).getTime() <= new Date(startTime).getTime()) {
-          errors.push({ row: rowNum, col: 'Times', type: 'red', message: 'End Time must be after Start Time.' });
+          errors.push({ row: rowNum, col: 'Times', type: 'red', message: 'The end time must be after the start time.' });
         }
       }
     });
@@ -552,7 +552,7 @@ export default function AssessmentsAndAssignments({
 
   const handleRemoveQuestion = (idx: number) => {
     if (formQuestions.length <= 1) {
-      toast.error('At least one question is required.');
+      toast.error('Please add at least one question.');
       return;
     }
     setFormQuestions(prev => prev.filter((_, i) => i !== idx));
@@ -587,49 +587,49 @@ export default function AssessmentsAndAssignments({
 
   const handleCreateAssessmentSubmit = async () => {
     setFormErrors([]);
-    if(managed&&!managementCaps?.canManage){toast.error('You do not have permission to change assessments.');return;}
+    if(managed&&!managementCaps?.canManage){toast.error('You do not have permission to change assessments. Please contact your administrator.');return;}
     // 1. Check required headers
     if (!formJobId.trim() || !formJobTitle.trim() || !formJobDescription.trim()) {
-      toast.error('Job ID, Job Title, and Job Description are mandatory fields.');
+      toast.error('Please fill in the job reference, job title and job description.');
       return;
     }
 
     // 2. Validate Start and End Dates
     if (!formStartDate) {
-      toast.error('Start Date is required.');
+      toast.error('Please choose a start date.');
       return;
     }
     if (!formEndDate) {
-      toast.error('End Date is required.');
+      toast.error('Please choose an end date.');
       return;
     }
     if (new Date(formEndDate) <= new Date(formStartDate)) {
-      toast.error('End Date must be after the Start Date.');
+      toast.error('The end date must be after the start date.');
       return;
     }
 
     // 3. Validate Questions text
     for (let i = 0; i < formQuestions.length; i++) {
       if (!formQuestions[i].text.trim()) {
-        toast.error(`Question #${i + 1} text is required.`);
+        toast.error(`Please write the text for question ${i + 1}.`);
         return;
       }
       // MCQ Validation
       if (formQuestions[i].type === 'MCQ') {
         const opts = formQuestions[i].options || [];
         if (opts.length === 0 || opts.some(o => !o.trim())) {
-          toast.error(`Question #${i + 1} (MCQ) needs options with non-empty content.`);
+          toast.error(`Question ${i + 1} (multiple choice) needs every answer option filled in.`);
           return;
         }
         if (!formQuestions[i].correctOption || !opts.includes(formQuestions[i].correctOption!)) {
-          toast.error(`Question #${i + 1} Correct Option must match one of its options.`);
+          toast.error(`Question ${i + 1}: please pick the correct answer from its options.`);
           return;
         }
       }
       // Speak Validation
       if (formQuestions[i].type === 'SPEAK_TO_ANSWER') {
         if ((formRoundType === 'TECHNICAL'||managed&&formRoundType==='HR') && !formQuestions[i].referenceAnswer?.trim()) {
-          toast.error(`Question #${i + 1} (TECHNICAL) requires a Reference Answer.`);
+          toast.error(`Question ${i + 1} (technical) needs a model answer.`);
           return;
         }
         if (formRoundType === 'BASIC' && !formQuestions[i].criteria?.trim()) {
@@ -642,13 +642,13 @@ export default function AssessmentsAndAssignments({
 
     // 4. Technical/Basic weightage validation
     if (formRoundType !== 'HR' && totalWeightageSum !== 100) {
-      toast.error(`Validation Failed: Sum of question weightages must be exactly 100%. Currently it is ${totalWeightageSum}%.`);
+      toast.error(`The question weightings must add up to exactly 100%. They currently add up to ${totalWeightageSum}%.`);
       return;
     }
 
     // Simulate failure flag check
     if (simulateCreateFailure) {
-      toast.error('API Error: Simulated POST /assessment server failure. Your entered form data was preserved.');
+      toast.error('We could not save the assessment. Everything you entered is still here, so you can try again.');
       return;
     }
 
@@ -685,7 +685,7 @@ export default function AssessmentsAndAssignments({
           return a;
         });
         onSetAssessments(updatedList);
-        toast.success(`Assessment "${formJobTitle}" updated successfully!`);
+        toast.success(`Assessment "${formJobTitle}" has been updated.`);
 
         // Reset Creation Fields
         setEditingAssessmentId(null);
@@ -697,7 +697,7 @@ export default function AssessmentsAndAssignments({
         setFormEndDate('');
         setCurrentView('LIST');
       } catch (err: any) {
-        toast.error('Failed to update assessment: ' + err.message);
+        toast.error('We could not update the assessment. ' + err.message);
       } finally {
         setIsSavingAssessment(false);
       }
@@ -722,7 +722,7 @@ export default function AssessmentsAndAssignments({
       const newAsm = await mockCreateAssessment(payload);
       onSetAssessments([newAsm, ...assessments]);
 
-      toast.success(`Assessment "${newAsm.jobTitle}" created successfully!`);
+      toast.success(`Assessment "${newAsm.jobTitle}" has been created.`);
 
       // Reset Creation Fields and generate a new Job ID
       setFormJobId('JOB-' + generate32BitId());
@@ -746,7 +746,7 @@ export default function AssessmentsAndAssignments({
   };
 
   const handleStartEditAssessment = (asm: AssessmentProfile) => {
-    if(managed&&!(asm as ManagedAssessment).canEdit){toast.error('Published questions are locked.');return;}
+    if(managed&&!(asm as ManagedAssessment).canEdit){toast.error('Questions cannot be changed after the assessment is published.');return;}
     setDraftRevision((asm as ManagedAssessment).revision||null);setFormErrors([]);setFormPreview(null);
     setEditingAssessmentId(asm.id);
     setFormJobId(asm.jobId);
@@ -786,7 +786,7 @@ export default function AssessmentsAndAssignments({
     try{
       await assessmentRequest<ManagedAssessment>(editingAssessmentId?'/'+encodeURIComponent(editingAssessmentId):'',
         {config:formPreview,...(editingAssessmentId?{expectedRevision:draftRevision}:{})},editingAssessmentId?'PUT':'POST');
-      setFormPreview(null);setEditingAssessmentId(null);setCurrentView('LIST');toast.success(editingAssessmentId?'Assessment saved successfully.':'Assessment draft saved. Review its details before publishing.');
+      setFormPreview(null);setEditingAssessmentId(null);setCurrentView('LIST');toast.success(editingAssessmentId?'Assessment saved.':'Draft saved. Review the details before you publish it.');
     }catch(error:any){setFormErrors(error.fields?.length?error.fields:[{field:'Assessment',reason:error.message}]);}
     finally{setIsSavingAssessment(false);}
   };
@@ -799,9 +799,9 @@ export default function AssessmentsAndAssignments({
       const updatedList = await mockToggleAssessmentActive(assessments, id);
       onSetAssessments(updatedList);
       const target = updatedList.find(a => a.id === id);
-      toast.success(`Assessment Profile is now ${target?.isActive ? 'ACTIVE' : 'INACTIVE'}`);
+      toast.success(`Assessment is now ${target?.isActive ? 'active' : 'inactive'}`);
     } catch (err: any) {
-      toast.error('Failed to toggle state: ' + err.message);
+      toast.error('We could not change the assessment status. ' + err.message);
     }
   };
 
@@ -818,7 +818,7 @@ export default function AssessmentsAndAssignments({
     );
     const failed = results.filter(r => r.status === 'rejected').length;
     if (failed > 0) {
-      toast.warning(`Server sync failed for ${failed} candidate(s) — showing local change only.`);
+      toast.warning(`We could not save the change for ${failed} candidate${failed===1?'':'s'}. It is only visible on this device for now.`);
     }
   };
 
@@ -833,7 +833,7 @@ export default function AssessmentsAndAssignments({
     if (!activeAssessment) return;
     const cand = candidates.find(c => c.id === candId);
     if (cand && cand.status !== 'ACTIVE') {
-      toast.error('Cannot generate link for an Inactive candidate.');
+      toast.error('This candidate is inactive. Activate them before creating an assessment link.');
       return;
     }
 
@@ -843,15 +843,15 @@ export default function AssessmentsAndAssignments({
     try {
       const updated = await mockGenerateLink([candId], candidates, activeAssessment.roundType, activeAssessment.jobId);
       onSetCandidates(updated);
-      toast.success('Evaluation link and password generated successfully.');
+      toast.success('Assessment link and password created.');
       const failed = await pushCandidatesToServer(updated.filter(c => c.id === candId));
       if (failed > 0) {
-        toast.warning('Link created, but server sync failed — the link may not appear in other browsers.');
+        toast.warning('The link was created, but we could not save it to the server. Other people may not see it yet.');
       }
     } catch (err: any) {
       // Revert loading state
       onSetCandidates(prev => prev.map(c => c.id === candId ? { ...c, rowLoading: false } : c));
-      toast.error('Link generation failed: ' + err.message);
+      toast.error('We could not create the assessment link. ' + err.message);
     }
   };
 
@@ -859,11 +859,11 @@ export default function AssessmentsAndAssignments({
     if (!activeAssessment) return;
     const cand = candidates.find(c => c.id === candId);
     if (cand && cand.status !== 'ACTIVE') {
-      toast.error('Cannot reschedule for an Inactive candidate.');
+      toast.error('This candidate is inactive. Activate them before changing their schedule.');
       return;
     }
     if (!cand?.interviewId) {
-      toast.error('No interview found for this candidate. Generate a link first.');
+      toast.error('This candidate does not have an assessment yet. Create an assessment link first.');
       return;
     }
     // Pre-fill with current schedule or empty
@@ -887,15 +887,15 @@ export default function AssessmentsAndAssignments({
     if (!rescheduleCandId) return;
 
     if (!rescheduleStartTime) {
-      toast.error('New Start Time is required.');
+      toast.error('Please choose a new start time.');
       return;
     }
     if (!rescheduleEndTime) {
-      toast.error('New End Time is required.');
+      toast.error('Please choose a new end time.');
       return;
     }
     if (new Date(rescheduleEndTime) <= new Date(rescheduleStartTime)) {
-      toast.error('End Time must be after Start Time.');
+      toast.error('The end time must be after the start time.');
       return;
     }
 
@@ -906,15 +906,15 @@ export default function AssessmentsAndAssignments({
 
       const updated = await mockRescheduleInterview(rescheduleCandId, candidates, startIso, endIso);
       onSetCandidates(updated);
-      toast.success('Interview rescheduled successfully! New schedule window applied.');
+      toast.success('The schedule has been updated.');
       if (await pushCandidatesToServer(updated.filter(c => c.id === rescheduleCandId)) > 0) {
-        toast.warning('Rescheduled, but server sync failed — the change may not appear in other browsers.');
+        toast.warning('The schedule was changed, but we could not save it to the server. Other people may not see it yet.');
       }
       setRescheduleCandId(null);
       setRescheduleStartTime('');
       setRescheduleEndTime('');
     } catch (err: any) {
-      toast.error('Reschedule failed: ' + err.message);
+      toast.error('We could not change the schedule. ' + err.message);
     } finally {
       setIsRescheduling(false);
     }
@@ -923,7 +923,7 @@ export default function AssessmentsAndAssignments({
   const handleUpdatePasswordSubmit = async () => {
     if (!passwordEditCandId) return;
     if (!newCandPassword.trim()) {
-      toast.error('New Password cannot be empty.');
+      toast.error('Please enter a new password.');
       return;
     }
 
@@ -931,11 +931,11 @@ export default function AssessmentsAndAssignments({
     try {
       const updated = await mockResetCandidatePassword(passwordEditCandId, candidates, newCandPassword.trim());
       onSetCandidates(updated);
-      toast.success('Candidate password updated successfully on PrimeHire API!');
+      toast.success('The candidate\'s password has been updated.');
       setPasswordEditCandId(null);
       setNewCandPassword('');
     } catch (err: any) {
-      toast.error('Failed to update password: ' + err.message);
+      toast.error('We could not update the password. ' + err.message);
     } finally {
       setIsSavingPassword(false);
     }
@@ -945,12 +945,12 @@ export default function AssessmentsAndAssignments({
     try {
       const updated = await mockRegenerateReport(candId, candidates);
       onSetCandidates(updated);
-      toast.success('Report regeneration requested successfully! Status is now Analyzing.');
+      toast.success('We are preparing a new report. The status will change to Analyzing until it is ready.');
       if (await pushCandidatesToServer(updated.filter(c => c.id === candId)) > 0) {
-        toast.warning('Regeneration requested, but server sync failed — status may not appear in other browsers.');
+        toast.warning('A new report was requested, but we could not save the status to the server. Other people may not see it yet.');
       }
     } catch (err: any) {
-      toast.error('Failed to regenerate report: ' + err.message);
+      toast.error('We could not prepare a new report. ' + err.message);
     }
   };
 
@@ -959,18 +959,18 @@ export default function AssessmentsAndAssignments({
     if (!activeAssessment) return;
     const cand = candidates.find(c => c.id === candId);
     if (cand && cand.status !== 'ACTIVE') {
-      toast.error('Cannot regenerate link for an Inactive candidate.');
+      toast.error('This candidate is inactive. Activate them before creating a new link.');
       return;
     }
     try {
       const updated = await mockRegenerateLink(candId, candidates, activeAssessment.roundType, activeAssessment.jobId);
       onSetCandidates(updated);
-      toast.success('Previous link invalidated. Issued fresh credentials.');
+      toast.success('The old link no longer works. A new link and password were created.');
       if (await pushCandidatesToServer(updated.filter(c => c.id === candId)) > 0) {
-        toast.warning('Link reissued, but server sync failed — the new link may not appear in other browsers.');
+        toast.warning('A new link was created, but we could not save it to the server. Other people may not see it yet.');
       }
     } catch (err: any) {
-      toast.error('Regeneration failed: ' + err.message);
+      toast.error('We could not create a new link. ' + err.message);
     }
   };
 
@@ -983,14 +983,14 @@ export default function AssessmentsAndAssignments({
       onSetCandidates(updated);
       const target = updated.find(c => c.id === candId);
       if (await pushCandidatesToServer(updated.filter(c => c.id === candId)) > 0) {
-        toast.warning('Status synced from PrimeHire, but saving it to the server failed.');
+        toast.warning('We found the latest status, but could not save it. Please try again.');
       } else if (target?.submittedDate) {
-        toast.success(`Synced successfully! Assessment completed: ${target.submittedDate}`);
+        toast.success(`Status updated. The assessment was completed on ${target.submittedDate}.`);
       } else {
-        toast.info('Interview not completed yet.');
+        toast.info('The candidate has not completed the assessment yet.');
       }
     } catch (err: any) {
-      toast.error('Failed to sync status: ' + err.message);
+      toast.error('We could not check the latest status. ' + err.message);
     } finally {
       setSyncingCandidateId(null);
     }
@@ -1036,15 +1036,15 @@ export default function AssessmentsAndAssignments({
     if (!target) return;
 
     if (!target.link) {
-      toast.error('Cannot send invitation before a valid credentials link is generated.');
+      toast.error('Create an assessment link before sending the invitation.');
       return;
     }
     if (target.submittedDate) {
-      toast.error('Cannot send invitation to a student who has completed the assessment.');
+      toast.error('This candidate has already completed the assessment, so no invitation is needed.');
       return;
     }
     if (target.status === 'INACTIVE') {
-      toast.error('Cannot send email to an inactive candidate.');
+      toast.error('This candidate is inactive. Activate them before sending an email.');
       return;
     }
 
@@ -1070,7 +1070,7 @@ export default function AssessmentsAndAssignments({
         }
         return c;
       }));
-      toast.success(`Invitation email transmitted successfully to ${target.name}.`);
+      toast.success(`Invitation email sent to ${target.name}.`);
       const inviteSynced: Candidate = {
         ...target,
         rowLoading: false,
@@ -1080,11 +1080,11 @@ export default function AssessmentsAndAssignments({
         mailStatus: 'Invite Sent' as const,
       };
       if (await syncCandidateToServer(inviteSynced) === 'failed') {
-        toast.warning('Invite sent, but server sync failed — invite state may not appear in other browsers.');
+        toast.warning('The invitation was sent, but we could not save that to the server. Other people may not see it yet.');
       }
     } catch (err: any) {
       onSetCandidates(prev => prev.map(c => c.id === candId ? { ...c, rowLoading: false, mailStatus: 'Failed' } : c));
-      toast.error(`Failed to send invite: ${err.message}`);
+      toast.error(`We could not send the invitation. ${err.message}`);
     }
   };
 
@@ -1093,20 +1093,20 @@ export default function AssessmentsAndAssignments({
     if (!target) return;
 
     if (!target.lastInviteSentAt && !target.inviteSent) {
-      toast.error('Cannot send reminder before an invitation has been sent.');
+      toast.error('Send the invitation first, then you can send a reminder.');
       return;
     }
     if (target.submittedDate) {
-      toast.error('Cannot send reminder for a completed assessment.');
+      toast.error('This candidate has already completed the assessment, so no reminder is needed.');
       return;
     }
     if (target.status === 'INACTIVE') {
-      toast.error('Cannot send reminder to an inactive candidate.');
+      toast.error('This candidate is inactive. Activate them before sending a reminder.');
       return;
     }
     const isExpired = new Date() > new Date(target.endTime);
     if (isExpired || target.interviewExpired) {
-      toast.error('Cannot send reminder for an expired assessment.');
+      toast.error('This assessment has expired. Change the schedule before sending a reminder.');
       return;
     }
 
@@ -1136,7 +1136,7 @@ export default function AssessmentsAndAssignments({
         }
         return c;
       }));
-      toast.success(`Reminder email transmitted successfully to ${target.name}.`);
+      toast.success(`Reminder email sent to ${target.name}.`);
       const reminderSynced: Candidate = {
         ...target,
         rowLoading: false,
@@ -1145,17 +1145,17 @@ export default function AssessmentsAndAssignments({
         mailStatus: 'Reminder Sent' as const,
       };
       if (await syncCandidateToServer(reminderSynced) === 'failed') {
-        toast.warning('Reminder sent, but server sync failed — reminder state may not appear in other browsers.');
+        toast.warning('The reminder was sent, but we could not save that to the server. Other people may not see it yet.');
       }
     } catch (err: any) {
       onSetCandidates(prev => prev.map(c => c.id === candId ? { ...c, rowLoading: false, mailStatus: 'Failed' } : c));
-      toast.error(`Failed to send reminder: ${err.message}`);
+      toast.error(`We could not send the reminder. ${err.message}`);
     }
   };
 
   const handleBulkGenerateLinks = async () => {
     if (selectedCandidateIds.length === 0 || !activeAssessment) {
-      toast.error('Select at least one candidate first.');
+      toast.error('Please select at least one candidate first.');
       return;
     }
     const activeSelectedIds = selectedCandidateIds.filter(id => {
@@ -1163,7 +1163,7 @@ export default function AssessmentsAndAssignments({
       return cand && cand.status === 'ACTIVE';
     });
     if (activeSelectedIds.length === 0) {
-      toast.error('None of the selected candidates are Active. Cannot generate links.');
+      toast.error('None of the selected candidates are active, so no links were created.');
       return;
     }
 
@@ -1174,18 +1174,18 @@ export default function AssessmentsAndAssignments({
       const updated = await mockGenerateLink(activeSelectedIds, candidates, activeAssessment.roundType, activeAssessment.jobId);
       onSetCandidates(updated);
       if (activeSelectedIds.length < selectedCandidateIds.length) {
-        toast.success(`Generated links for ${activeSelectedIds.length} Active candidate(s). Inactive candidates were skipped.`);
+        toast.success(`Created links for ${activeSelectedIds.length} active candidate${activeSelectedIds.length===1?'':'s'}. Inactive candidates were skipped.`);
       } else {
-        toast.success('All of the links generated.');
+        toast.success('Links created for all selected candidates.');
       }
       if (await pushCandidatesToServer(updated.filter(c => activeSelectedIds.includes(c.id))) > 0) {
-        toast.warning('Links created, but server sync failed for some candidates.');
+        toast.warning('Links were created, but we could not save some of them to the server.');
       }
       setSelectedCandidateIds([]);
     } catch (err: any) {
       // Revert loading states on error
       onSetCandidates(prev => prev.map(c => activeSelectedIds.includes(c.id) ? { ...c, rowLoading: false } : c));
-      toast.error('Bulk generation failed: ' + err.message);
+      toast.error('We could not create the links. ' + err.message);
     }
   };
 
@@ -1195,7 +1195,7 @@ export default function AssessmentsAndAssignments({
     const targetCands = selectedActiveCands.filter(c => (c.link !== null && c.link !== '') && c.status === 'ACTIVE' && !c.submittedDate);
 
     if (targetCands.length === 0) {
-      toast.error('No selected active candidates meet invitation criteria (must have generated links, not be completed, and be active).');
+      toast.error('None of the selected candidates can be invited right now. They need to be active, have an assessment link, and not have completed the assessment.');
       return;
     }
 
@@ -1258,13 +1258,13 @@ export default function AssessmentsAndAssignments({
     await Promise.all(promises);
 
     if (successCount > 0) {
-      toast.success(`Bulk dispatched invitations for ${successCount} candidate(s).`);
+      toast.success(`Invitations sent to ${successCount} candidate${successCount===1?'':'s'}.`);
     }
     if (failCount > 0) {
-      toast.error(`Failed to dispatch invitations for ${failCount} candidate(s).`);
+      toast.error(`We could not send invitations to ${failCount} candidate${failCount===1?'':'s'}.`);
     }
     if (inviteSyncFailCount > 0) {
-      toast.warning(`Server sync failed for ${inviteSyncFailCount} invited candidate(s).`);
+      toast.warning(`We could not save the invitation status for ${inviteSyncFailCount} candidate${inviteSyncFailCount===1?'':'s'}.`);
     }
     setSelectedCandidateIds([]);
   };
@@ -1280,7 +1280,7 @@ export default function AssessmentsAndAssignments({
     );
 
     if (targetCands.length === 0) {
-      toast.error('No selected active candidates meet the criteria for a reminder (must be invited, not completed, active, and not expired).');
+      toast.error('None of the selected candidates can get a reminder right now. They need to be active, already invited, not finished, and not expired.');
       return;
     }
 
@@ -1293,7 +1293,7 @@ export default function AssessmentsAndAssignments({
 
     const template = templates.find(t => t.type === 'REMINDER') || templates.find(t => t.id === 'tpl-reminder') || templates[0];
     if (!template) {
-      toast.error('No reminder template found.');
+      toast.error('We could not find a reminder email template. Please add one under Mail Templates.');
       onSetCandidates(prev => prev.map(c =>
         targetCands.some(tc => tc.id === c.id) ? { ...c, rowLoading: false } : c
       ));
@@ -1350,13 +1350,13 @@ export default function AssessmentsAndAssignments({
     await Promise.all(promises);
 
     if (successCount > 0) {
-      toast.success(`Bulk dispatched reminders for ${successCount} candidate(s).`);
+      toast.success(`Reminders sent to ${successCount} candidate${successCount===1?'':'s'}.`);
     }
     if (failCount > 0) {
-      toast.error(`Failed to dispatch reminders for ${failCount} candidate(s).`);
+      toast.error(`We could not send reminders to ${failCount} candidate${failCount===1?'':'s'}.`);
     }
     if (reminderSyncFailCount > 0) {
-      toast.warning(`Server sync failed for ${reminderSyncFailCount} reminded candidate(s).`);
+      toast.warning(`We could not save the reminder status for ${reminderSyncFailCount} candidate${reminderSyncFailCount===1?'':'s'}.`);
     }
     setSelectedCandidateIds([]);
   };
@@ -1385,7 +1385,7 @@ export default function AssessmentsAndAssignments({
       }
       return c;
     }));
-    toast.success(`Simulated candidate ${target.name} completing their assessment. Review AI Scorecard now!`);
+    toast.success(`Test mode: ${target.name} was marked as having completed the assessment. You can now review the AI scorecard.`);
   };
 
   const handleToggleExpiry = (candId: string) => {
@@ -1407,7 +1407,7 @@ export default function AssessmentsAndAssignments({
       }
       return c;
     }));
-    toast.success(`Schedules updated for ${target.name}: evaluation is now ${!isCurrentlyExpired ? 'EXPIRED' : 'ACTIVE'}.`);
+    toast.success(`Schedule updated for ${target.name}. The assessment is now ${!isCurrentlyExpired ? 'expired' : 'active'}.`);
   };
 
   // Two step delete confirmation handlers
@@ -1429,7 +1429,7 @@ export default function AssessmentsAndAssignments({
       try {
         await deleteCandidate(id);
       } catch (err: any) {
-        toast.error(`Delete failed on server (${err?.message || err}) — candidate kept.`);
+        toast.error(`We could not delete this candidate (${err?.message || err}). They have been kept.`);
         return;
       }
     }
@@ -1445,7 +1445,7 @@ export default function AssessmentsAndAssignments({
 
   const handleBulkDeleteCandidates = async () => {
     if (selectedCandidateIds.length === 0) {
-      toast.error('Select candidates to delete.');
+      toast.error('Please select the candidates you want to delete.');
       return;
     }
     const targets = candidates.filter(c => selectedCandidateIds.includes(c.id));
@@ -1457,10 +1457,10 @@ export default function AssessmentsAndAssignments({
     const removed = targets.filter(c => !failedIds.has(c.id)).length;
     onSetCandidates(prev => prev.filter(c => !selectedCandidateIds.includes(c.id) || failedIds.has(c.id)));
     if (failedIds.size > 0) {
-      toast.error(`Server delete failed for ${failedIds.size} candidate(s) — kept locally.`);
+      toast.error(`We could not delete ${failedIds.size} candidate${failedIds.size===1?'':'s'}. They have been kept.`);
       setSelectedCandidateIds(prev => prev.filter(id => failedIds.has(id)));
     } else {
-      toast.success(`Deleted ${removed} candidates (server).`);
+      toast.success(`Deleted ${removed} candidate${removed===1?'':'s'}.`);
       setSelectedCandidateIds([]);
     }
   };
@@ -1486,7 +1486,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
     if (!file) return;
 
     if (file.size > 10 * 1024 * 1024) {
-      toast.error('Maximum upload size is 10MB.');
+      toast.error('The file is too large. The maximum size is 10 MB.');
       return;
     }
 
@@ -1502,7 +1502,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
   const parseCSVContent = (text: string) => {
     const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
     if (lines.length <= 1) {
-      toast.error('Uploaded CSV is empty or only contains headers.');
+      toast.error('This CSV file is empty or has only the heading row.');
       return;
     }
 
@@ -1513,7 +1513,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
     const headersMatch = expected.every(exp => headers.includes(exp));
 
     if (!headersMatch) {
-      toast.error('CSV headers mismatch. Required: Name, Email, Phone, Start Time, End Time');
+      toast.error('The column headings do not match. The first row must be: Name, Email, Phone, Start Time, End Time.');
       return;
     }
 
@@ -1550,13 +1550,13 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
     }
 
     setParsedRows(parsedData);
-    toast.success(`Successfully read ${parsedData.length} records. Please review validations.`);
+    toast.success(`We read ${parsedData.length} row${parsedData.length===1?'':'s'}. Please check them below.`);
   };
 
   const handleUpdateImportRow = (rowId: string, field: string, value: string) => {
     setParsedRows(prev => prev.map(r => r.rowId === rowId ? { ...r, [field]: value } : r));
     // Trigger re-validation simple mock
-    toast.info('Recalculating inline edit validation checks...');
+    toast.info('Checking your changes…');
   };
 
   const handleRemoveImportRow = (rowId: string) => {
@@ -1565,14 +1565,14 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
 
   const handleConfirmCandidateImport = async () => {
     if (parsedRows.length === 0) {
-      toast.error('No candidate data rows found.');
+      toast.error('No candidate rows were found.');
       return;
     }
 
     // Block if there are red validations
     const hasRedErrors = validationErrors.some(e => e.type === 'red');
     if (hasRedErrors) {
-      toast.error('Import Blocked: Resolve all red/blocking errors before submitting.');
+      toast.error('Please fix all the rows marked in red before you continue.');
       return;
     }
 
@@ -1619,7 +1619,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
         onSetCandidates(prev => [...prev, ...items]);
       }
       if (errors.length === 0) {
-        toast.success(`Dispatched ${items.length} candidates into assignment pipeline (saved to server).`);
+        toast.success(`${items.length} candidate${items.length===1?'':'s'} added to this assessment.`);
         // Cleanup Upload view
         setParsedRows([]);
         setValidationErrors([]);
@@ -1628,17 +1628,17 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
       } else if (items.length > 0) {
         const failedIdx = new Set(errors.map(e => e.index));
         const failedMsgs = errors.slice(0, 3).map(e => `row ${e.index + 1} [${e.code}]: ${e.message}`).join('; ');
-        toast.warning(`Saved ${items.length} to server, ${errors.length} failed (${failedMsgs}). Failed rows kept in review.`);
+        toast.warning(`${items.length} saved, ${errors.length} could not be saved (${failedMsgs}). The rows that failed are still in the list so you can fix them.`);
         // Keep only failed rows in the review list for correction.
         setParsedRows(prev => prev.filter((_, i) => failedIdx.has(i)));
         setValidationErrors([]);
         setUploadedFileName('');
       } else {
         const failedMsgs = errors.slice(0, 3).map(e => `row ${e.index + 1} [${e.code}]: ${e.message}`).join('; ');
-        toast.error(`Save failed — nothing was stored (${failedMsgs}). Review list kept.`);
+        toast.error(`Nothing was saved (${failedMsgs}). Your list is still here, so you can try again.`);
       }
     } catch (err: any) {
-      toast.error('Save failed: ' + (err?.message || err) + ' — nothing was stored. Review list kept.');
+      toast.error('We could not save. ' + (err?.message || err) + ' Nothing was saved. Your list is still here, so you can try again.');
     }
   };
 
@@ -1646,38 +1646,38 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
     e.preventDefault();
 
     if (!manualName.trim()) {
-      toast.error('Name is mandatory.');
+      toast.error('Please enter a name.');
       return;
     }
     const nameRegex = /^[a-zA-Z\s.\-]+$/;
     if (!nameRegex.test(manualName)) {
-      toast.error('Name can only contain letters, spaces, hyphens, and dots.');
+      toast.error('Names can only have letters, spaces, hyphens and dots.');
       return;
     }
 
     if (!manualEmail.trim()) {
-      toast.error('Email is required.');
+      toast.error('Please enter an email address.');
       return;
     }
     if (!manualEmail.includes('@')) {
-      toast.error('Email must contain "@" symbol.');
+      toast.error('The email address needs an "@" symbol.');
       return;
     }
     const parts = manualEmail.split('@');
     if (parts.length !== 2 || !parts[0] || !parts[1]) {
-      toast.error('Invalid email structure around "@".');
+      toast.error('Please check the email address. Something is missing before or after the "@".');
       return;
     }
     const domain = parts[1];
     if (!domain.includes('.')) {
-      toast.error('Email domain must contain a dot (e.g. ".com").');
+      toast.error('The email address must end with something like ".com".');
       return;
     }
 
     if (manualPhone.trim()) {
       const digitsOnly = manualPhone.replace(/\D/g, '');
       if (digitsOnly.length !== 10) {
-        toast.error('Phone number must contain exactly 10 digits.');
+        toast.error('The phone number must have exactly 10 digits.');
         return;
       }
     }
@@ -1686,7 +1686,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
     const isStartEmpty = !manualStartTime.trim();
     const isEndEmpty = !manualEndTime.trim();
     if ((isStartEmpty || isEndEmpty) && !timeConsent) {
-      toast.error('Start Time or End Time is empty. Please check the consent box below to proceed with default scheduling.');
+      toast.error('The start or end time is empty. Tick the box below to use the default schedule.');
       return;
     }
 
@@ -1711,7 +1711,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
     };
 
     setParsedRows(prev => [...prev, ...[newRowObj]]);
-    toast.success(`Successfully registered ${manualName.trim()} in the review list!`);
+    toast.success(`${manualName.trim()} was added to the review list.`);
 
     // Reset fields
     setManualName('');
@@ -1727,10 +1727,10 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
       {/* =========================================================================
           VIEW 1: ASSESSMENT CARD LIST
           ========================================================================= */}
-      {currentView==='LIST'&&managementState==='loading'&&<p role="status" className="rounded-2xl border border-border p-8 text-sm text-muted-foreground">Loading assessment management…</p>}
-      {currentView==='LIST'&&managementState==='error'&&<div role="alert" className="rounded-2xl border border-destructive/30 p-5">{managementError}<Button className="ml-3" variant="outline" onClick={()=>setManagementAttempt(value=>value+1)}>Retry assessment management</Button></div>}
+      {currentView==='LIST'&&managementState==='loading'&&<p role="status" className="rounded-2xl border border-border p-8 text-sm text-muted-foreground">Loading assessments…</p>}
+      {currentView==='LIST'&&managementState==='error'&&<div role="alert" className="rounded-2xl border border-destructive/30 p-5">{managementError}<Button className="ml-3" variant="outline" onClick={()=>setManagementAttempt(value=>value+1)}>Try loading again</Button></div>}
       {currentView==='LIST'&&managed&&<AssessmentLibrary onViewTable={onViewTable} scopedAssessmentId={jobScope?.assessmentJobId||jobScope?.jobKey} canManage={!!managementCaps?.canManage} onNew={startManagedAssessment} onEdit={handleStartEditAssessment}
-        onPublished={row=>{onSetAssessments([row,...assessments.filter(item=>item.id!==row.id)]);if(jobScope)void updateJob(jobScope.jobId,{assessmentJobId:row.id,assessmentRoundType:row.roundType}).catch(error=>toast.error('Assessment published, but linking to this job failed: '+error.message));}}
+        onPublished={row=>{onSetAssessments([row,...assessments.filter(item=>item.id!==row.id)]);if(jobScope)void updateJob(jobScope.jobId,{assessmentJobId:row.id,assessmentRoundType:row.roundType}).catch(error=>toast.error('The assessment was published, but we could not connect it to this job. '+error.message));}}
         onAssignments={row=>{onSetAssessments([row,...assessments.filter(item=>item.id!==row.id)]);setSelectedAssessmentId(row.id);setCurrentView('DETAIL');}}/>}
       {currentView === 'LIST' && managementState==='legacy' && (
         <div className="space-y-6">
@@ -1738,7 +1738,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
             <div className="flex items-start gap-3">
               <IconSquare><Cpu className="w-5 h-5" /></IconSquare>
               <div>
-                <span className="eyebrow block">Profiles & scheduling</span>
+                <span className="eyebrow block">Assessments</span>
                 <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
                   Assessments & Candidate Assignments
                 </h2>
@@ -1772,13 +1772,13 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
           <div className="bg-accent/10 border border-accent/15 rounded-2xl p-4 flex items-start gap-3">
             <Info className="w-5 h-5 text-accent shrink-0 mt-0.5" />
             <div className="text-xs text-foreground space-y-1">
-              <p className="font-bold">Looking for Candidate Evaluation Filters?</p>
+              <p className="font-bold">Looking for candidate filters?</p>
               <p className="text-muted-foreground font-medium">
-                We've integrated the <strong className="text-accent font-bold">LinkedIn-style cascading pipeline filters</strong> in two prominent places:
+                You can filter candidates in two places:
               </p>
               <ul className="list-disc list-inside mt-1 space-y-0.5 font-medium text-muted-foreground">
-                <li>Globally under the <strong className="text-accent font-bold">Candidate Directory</strong> tab (to filter candidates from all assessments at once).</li>
-                <li>Individually by clicking <strong className="text-accent font-bold">"View Detail"</strong> on any assessment card below (to focus on candidates for that specific profile).</li>
+                <li>On the <strong className="text-accent font-bold">Candidates</strong> page, to filter people across all assessments at once.</li>
+                <li>Individually by clicking <strong className="text-accent font-bold">"View Details"</strong> on any assessment below, to see only the candidates for that assessment.</li>
               </ul>
             </div>
           </div>
@@ -1973,12 +1973,12 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-foreground">
-                    Job ID <span className="text-destructive">*</span> <span className="text-[0.6875rem] text-muted-foreground font-normal">(32-bit System Generated)</span>
+                    Job ID <span className="text-destructive">*</span> <span className="text-[0.6875rem] text-muted-foreground font-normal">(created automatically)</span>
                   </label>
                   <div className="flex gap-2">
                     <Input
                       readOnly
-                      aria-label="Assessment ID" placeholder="e.g. JOB-705"
+                      aria-label="Job reference" placeholder="e.g. JOB-705"
                       value={formJobId}
                       className="text-xs bg-muted/40 text-muted-foreground select-all flex-1"
                     />
@@ -1988,10 +1988,10 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                       size="sm"
                       onClick={() => {
                         navigator.clipboard.writeText(formJobId);
-                        toast.success('Job ID copied to clipboard');
+                        toast.success('Job reference copied');
                       }}
                       className="px-2.5 cursor-pointer shrink-0"
-                      title="Copy Job ID"
+                      title="Copy job reference"
                     >
                       <Copy className="w-3.5 h-3.5" />
                     </Button>
@@ -2015,7 +2015,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                   Job Description <span className="text-destructive">*</span>
                 </label>
                 <Textarea
-                  aria-label="Assessment job description" placeholder="Outline responsibilities, daily operations, and technical stack parameters..."
+                  aria-label="Assessment job description" placeholder="Describe the main responsibilities, daily work and skills needed for this job..."
                   rows={3}
                   value={formJobDescription}
                   onChange={(e) => setFormJobDescription(e.target.value)}
@@ -2037,7 +2037,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                     <option value="ENGLISH">English</option>
                     <option value="DUTCH">Dutch</option>
                   </AppSelect>
-                  <p className="text-[0.6875rem] text-muted-foreground italic">Supported by PrimeHire API: English, Dutch</p>
+                  <p className="text-[0.6875rem] text-muted-foreground italic">Available languages: English, Dutch</p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -2066,9 +2066,9 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                       currentView === 'EDIT' && !managementCaps?.publishedEditingSupported ? 'bg-muted text-muted-foreground cursor-not-allowed' : ''
                     }`}
                   >
-                    <option value="TECHNICAL">TECHNICAL (Coding & Technical Speech)</option>
-                    <option value="BASIC">BASIC (Behavioral & Criteria Speech)</option>
-                    <option value="HR">HR (General Screening - No Scoring)</option>
+                    <option value="TECHNICAL">Technical (coding and technical questions)</option>
+                    <option value="BASIC">Basic (behaviour and general questions)</option>
+                    <option value="HR">HR (general screening, no scoring)</option>
                   </AppSelect>
                 </div>
               </div>
@@ -2125,20 +2125,20 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                       {/* Header block within card */}
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div className="space-y-1">
-                          <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">Question Type</label>
+                          <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">Question type</label>
                           <AppSelect
                             value={q.type}
                             aria-label={`Question ${idx+1} type`}
                             onValueChange={(e) => handleUpdateQuestion(idx, { type: e as QuestionType })}
                             className="w-full text-xs rounded-lg border border-border/70 bg-card p-2 focus:outline-hidden"
                           >
-                            <option value="SPEAK_TO_ANSWER">SPEAK_TO_ANSWER</option>
+                            <option value="SPEAK_TO_ANSWER">Spoken answer</option>
                             <option value="MCQ">MCQ</option>
                           </AppSelect>
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">Max Duration (Seconds)</label>
+                          <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">Time allowed (seconds)</label>
                           <Input
                             type="number"
                             aria-label={`Question ${idx+1} max duration`} aria-invalid={formErrors.some(error=>error.field===`questions.${idx}.maxDuration`)}
@@ -2151,7 +2151,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                         {formRoundType !== 'HR' && (
                           <div className="grid grid-cols-2 gap-2">
                             <div className="space-y-1">
-                              <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">Max Score</label>
+                              <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">Maximum score</label>
                               <Input
                                 type="number"
                                 aria-label={`Question ${idx+1} max score`} aria-invalid={formErrors.some(error=>error.field===`questions.${idx}.maxScore`)}
@@ -2161,7 +2161,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                               />
                             </div>
                             <div className="space-y-1">
-                              <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">Weightage %</label>
+                              <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">Weightage (%)</label>
                               <Input
                                 type="number"
                                 aria-label={`Question ${idx+1} weightage`} aria-invalid={formErrors.some(error=>error.field===`questions.${idx}.weightage`)}
@@ -2176,9 +2176,9 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
 
                       {/* Question Content Input */}
                       <div className="space-y-1.5">
-                        <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">Question Prompt / Text</label>
+                        <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">Question</label>
                         <Textarea
-                          placeholder="e.g. Write a React hook to manage debounce input schedules..."
+                          placeholder="e.g. Explain how you would build a search box that waits for the user to stop typing..."
                           rows={2}
                           aria-label={`Question ${idx+1} prompt`} aria-invalid={formErrors.some(error=>error.field===`questions.${idx}.text`)}
                           value={q.text}
@@ -2192,10 +2192,10 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                       {(formRoundType === 'TECHNICAL'||managed&&formRoundType==='HR') && q.type === 'SPEAK_TO_ANSWER' && (
                         <div className="space-y-1.5 border-t border-border pt-3.5">
                           <label className="text-[0.6875rem] font-bold text-warning dark:text-warning uppercase flex items-center gap-1">
-                            <Sparkles className="w-3 h-3" /> Expected Reference Answer <span className="text-destructive">*</span>
+                            <Sparkles className="w-3 h-3" /> Model answer <span className="text-destructive">*</span>
                           </label>
                           <Textarea
-                            placeholder="Provide details on correct concepts, structures, or terminology the candidate speech must address..."
+                            placeholder="Describe the key points, ideas or terms a good answer should cover..."
                             rows={2}
                             aria-label={`Question ${idx+1} reference answer`} aria-invalid={formErrors.some(error=>error.field===`questions.${idx}.referenceAnswer`)}
                             value={q.referenceAnswer || ''}
@@ -2212,7 +2212,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                             Grading Rubric Criteria <span className="text-destructive">*</span>
                           </label>
                           <Textarea
-                            placeholder="Detail parameters such as Empathy, Problem Identification, Tone control, and Resolution cadence..."
+                            placeholder="List what a good answer looks like, for example empathy, finding the real problem, tone of voice and how the issue is resolved..."
                             rows={2}
                             aria-label={`Question ${idx+1} grading criteria`}
                             aria-invalid={formErrors.some(error=>error.field===`questions.${idx}.criteria`)}
@@ -2228,7 +2228,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                       {q.type === 'MCQ' && (
                         <div className="space-y-3.5 border-t border-border pt-3.5">
                           <div className="flex justify-between items-center">
-                            <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">MCQ Options Configuration</label>
+                            <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">Answer options</label>
                             <Button variant="ghost"
                               onClick={() => {
                                 const currentOpts = q.options || [];
@@ -2272,7 +2272,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                           </div>
 
                           <div className="space-y-1.5 mt-2">
-                            <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">Correct MCQ Option</label>
+                            <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase">Correct answer</label>
                             <AppSelect
                               value={q.correctOption || ''}
                               onValueChange={(e) => handleUpdateQuestion(idx, { correctOption: e })}
@@ -2310,18 +2310,18 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
 
                 <div className="space-y-3.5 text-xs">
                   <div className="flex justify-between font-bold">
-                    <span className="text-muted-foreground">Round Type:</span>
+                    <span className="text-muted-foreground">Round type:</span>
                     <span className="font-bold text-foreground">{formRoundType}</span>
                   </div>
                   <div className="flex justify-between font-bold font-semibold">
-                    <span className="text-muted-foreground">Total Questions:</span>
+                    <span className="text-muted-foreground">Total questions:</span>
                     <span className="font-bold text-foreground">{formQuestions.length}</span>
                   </div>
 
                   {formRoundType !== 'HR' && (
                     <div className="border-t border-gray-100 pt-3 space-y-2">
                       <div className="flex justify-between items-baseline font-bold">
-                        <span className="text-muted-foreground">Cumulative Weightage:</span>
+                        <span className="text-muted-foreground">Total weightage:</span>
                         <span className={`text-sm font-bold ${totalWeightageSum === 100 ? 'text-foreground' : 'text-warning'}`}>
                           {totalWeightageSum} / 100%
                         </span>
@@ -2358,7 +2358,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                     className="rounded border-input text-info focus:ring-ring"
                   />
                   <label htmlFor="sim-fail" className="text-[0.6875rem] font-semibold text-muted-foreground cursor-pointer select-none">
-                    Simulate API POST Failure
+                    Test a save failure
                   </label>
                 </div>}
 
@@ -2389,8 +2389,8 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
           <Button variant="outline" onClick={()=>setCurrentView('LIST')}><ArrowLeft className="mr-2 h-4 w-4"/>Back to assessments</Button>
           <h2 className="mt-5 text-xl font-bold">Candidate assignments</h2>
           <p className="mt-2 text-muted-foreground">{activeAssessment.jobTitle}</p>
-          <p className="mt-3 text-sm text-muted-foreground">Manage candidate assessment dates and share access links from Candidates.</p>
-          {onOpenCandidates&&<Button className="mt-4" onClick={onOpenCandidates}>Manage assignments in Candidates</Button>}
+          <p className="mt-3 text-sm text-muted-foreground">Set assessment dates and share links with candidates from the Candidates page.</p>
+          {onOpenCandidates&&<Button className="mt-4" onClick={onOpenCandidates}>Go to Candidates</Button>}
           <AssessmentAssignmentStatuses key={activeAssessment.id} assessmentId={activeAssessment.id}/>
         </section>
       )}
@@ -2409,7 +2409,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                 {activeAssessment.jobTitle}
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Assessment ID: <span className="font-mono font-bold text-muted-foreground">{activeAssessment.jobId}</span> • Profile Language: {activeAssessment.language}
+                Job reference: <span className="font-mono font-bold text-muted-foreground">{activeAssessment.jobId}</span> • Language: {activeAssessment.language}
               </p>
             </div>
           </div>
@@ -2422,14 +2422,14 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                 onClick={() => setExpandedDetails(!expandedDetails)}
                 className="w-full flex items-center justify-between p-4 font-bold text-xs text-muted-foreground dark:text-muted-foreground uppercase tracking-wider bg-muted/50 dark:bg-background/20"
               >
-                <span>Assessment Profile Details</span>
+                <span>Assessment Details</span>
                 {expandedDetails ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </Button>
 
               {expandedDetails && (
                 <div className="p-5 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 text-xs">
                   <div className="p-3 bg-muted/60 border border-border/70 rounded-lg space-y-1 shadow-2xs">
-                    <span className="text-muted-foreground font-bold block uppercase tracking-wider text-[0.6875rem]">Title of Assessment</span>
+                    <span className="text-muted-foreground font-bold block uppercase tracking-wider text-[0.6875rem]">Assessment title</span>
                     <span className="font-bold text-foreground text-xs truncate block" title={activeAssessment.jobTitle}>{activeAssessment.jobTitle}</span>
                   </div>
                   <div className="p-3 bg-muted/60 border border-border/70 rounded-lg space-y-1 shadow-2xs">
@@ -2437,13 +2437,13 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                     <span className="font-bold text-foreground text-xs block">{activeAssessment.roundType}</span>
                   </div>
                   <div className="p-3 bg-muted/60 border border-border/70 rounded-lg space-y-1 shadow-2xs">
-                    <span className="text-muted-foreground font-bold block uppercase tracking-wider text-[0.6875rem]">Date of Creation</span>
+                    <span className="text-muted-foreground font-bold block uppercase tracking-wider text-[0.6875rem]">Created on</span>
                     <span className="font-bold text-foreground text-xs block">
                       {new Date(activeAssessment.createdAt).toLocaleDateString()}
                     </span>
                   </div>
                   <div className="p-3 bg-muted/60 border border-border/70 rounded-lg space-y-1 shadow-2xs">
-                    <span className="text-muted-foreground font-bold block uppercase tracking-wider text-[0.6875rem]">Number of Candidates</span>
+                    <span className="text-muted-foreground font-bold block uppercase tracking-wider text-[0.6875rem]">Candidates</span>
                     <span className="font-bold text-foreground text-xs block">
                       {activeAssessmentCandidates.length} Registered
                     </span>
@@ -2455,7 +2455,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                     </span>
                   </div>
                   <div className="p-3 bg-muted/60 border border-border/70 rounded-lg space-y-1 shadow-2xs">
-                    <span className="text-muted-foreground font-bold block uppercase tracking-wider text-[0.6875rem]">Number of Questions</span>
+                    <span className="text-muted-foreground font-bold block uppercase tracking-wider text-[0.6875rem]">Questions</span>
                     <span className="font-bold text-foreground text-xs block">
                       {activeAssessment.questions.length} Questions
                     </span>
@@ -2496,14 +2496,14 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
 
                       {q.type === 'SPEAK_TO_ANSWER' && q.referenceAnswer && (
                         <div className="text-[0.6875rem] bg-card p-2.5 rounded border border-border text-muted-foreground mt-1">
-                          <strong className="text-muted-foreground block">AI Baseline Expected Reference Answer:</strong>
+                          <strong className="text-muted-foreground block">Model answer used by the AI:</strong>
                           {q.referenceAnswer}
                         </div>
                       )}
 
                       {q.type === 'SPEAK_TO_ANSWER' && q.criteria && (
                         <div className="text-[0.6875rem] bg-card p-2.5 rounded border border-border text-muted-foreground mt-1">
-                          <strong className="text-muted-foreground block">Evaluation Criteria / Rubric:</strong>
+                          <strong className="text-muted-foreground block">What a good answer looks like:</strong>
                           {q.criteria}
                         </div>
                       )}
@@ -2522,7 +2522,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                 <div className="flex items-center gap-2">
                   <SlidersHorizontal className="w-4 h-4 text-foreground" />
                   <span className="text-xs font-bold uppercase tracking-wider text-foreground">
-                    LinkedIn-Style Pipeline Filters
+                    Candidate Filters
                   </span>
                   {filterRound !== 'ALL' && (
                     <span className="text-[0.6875rem] bg-[var(--warning-soft)] text-warning px-2 py-0.5 rounded-full font-semibold border border-warning/30">
@@ -2555,17 +2555,17 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                     onValueChange={(e) => handleSetFilterRound(e as any)}
                     className="w-full text-xs rounded-lg border border-border/70 bg-card p-2.5 text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring font-medium"
                   >
-                    <option value="ALL">All Rounds (No Filter)</option>
-                    <option value="TECHNICAL">TECHNICAL Round</option>
-                    <option value="BASIC">BASIC Round</option>
-                    <option value="HR">HR Round</option>
+                    <option value="ALL">All rounds</option>
+                    <option value="TECHNICAL">Technical round</option>
+                    <option value="BASIC">Basic round</option>
+                    <option value="HR">HR round</option>
                   </AppSelect>
                 </div>
 
-                {/* 2. Evaluation Metric (L2) */}
+                {/* 2. Score type (L2) */}
                 <div className={`space-y-1.5 transition-all duration-200 ${filterRound === 'ALL' ? 'opacity-40 pointer-events-none' : ''}`}>
                   <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase tracking-wider">
-                    Evaluation Metric
+                    Score type
                   </label>
                   <AppSelect
                     disabled={filterRound === 'ALL'}
@@ -2573,7 +2573,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                     onValueChange={(e) => handleSetFilterLayer2(e || null)}
                     className="w-full text-xs rounded-lg border border-border/70 bg-card p-2.5 text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring font-medium"
                   >
-                    <option value="">-- All Metrics (No Filter) --</option>
+                    <option value="">All metrics</option>
                     {filterRound !== 'ALL' && LAYER2_OPTIONS[filterRound]?.map((opt) => (
                       <option key={opt} value={opt}>{opt}</option>
                     ))}
@@ -2583,7 +2583,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                 {/* 3. Sub-Metric (L3) */}
                 <div className={`space-y-1.5 transition-all duration-200 ${!shouldShowLayer3 ? 'opacity-40 pointer-events-none' : ''}`}>
                   <label className="text-[0.6875rem] font-bold text-muted-foreground uppercase tracking-wider">
-                    Sub-Metric / Dimension
+                    Score detail
                   </label>
                   <AppSelect
                     disabled={!shouldShowLayer3}
@@ -2591,7 +2591,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                     onValueChange={(e) => handleSetFilterLayer3(e || null)}
                     className="w-full text-xs rounded-lg border border-border/70 bg-card p-2.5 text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring font-medium"
                   >
-                    <option value="">-- All Dimensions --</option>
+                    <option value="">All dimensions</option>
                     {shouldShowLayer3 && layer3Options.map((opt) => (
                       <option key={opt} value={opt}>{opt}</option>
                     ))}
@@ -2609,7 +2609,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                     onValueChange={(e) => handleSetFilterLayer4(e || null)}
                     className="w-full text-xs rounded-lg border border-border/70 bg-card p-2.5 text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring font-medium"
                   >
-                    <option value="">-- All Aspects --</option>
+                    <option value="">All aspects</option>
                     {shouldShowLayer4 && layer4Options.map((opt) => (
                       <option key={opt} value={opt}>{opt}</option>
                     ))}
@@ -2632,21 +2632,21 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                     onValueChange={(e) => handleSetFilterScoreValue(e || null)}
                     className="w-full text-xs rounded-lg border border-border/70 bg-card p-2.5 text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring font-medium"
                   >
-                    <option value="">-- All Scores (No Filter) --</option>
+                    <option value="">All scores</option>
                     {activeScale === 'scale5' && (
                       <>
-                        <option value="A">Grade A: Elite Performance (&gt; 80)</option>
-                        <option value="B">Grade B: Accomplished (61 - 80)</option>
-                        <option value="C">Grade C: Competent (41 - 60)</option>
-                        <option value="D">Grade D: Emerging (21 - 40)</option>
-                        <option value="E">Grade E: Developing (0 - 20)</option>
+                        <option value="A">Grade A: Outstanding (above 80)</option>
+                        <option value="B">Grade B: Very good (61 - 80)</option>
+                        <option value="C">Grade C: Good (41 - 60)</option>
+                        <option value="D">Grade D: Needs improvement (21 - 40)</option>
+                        <option value="E">Grade E: Not yet ready (0 - 20)</option>
                       </>
                     )}
                     {activeScale === 'scale3' && (
                       <>
-                        <option value="60 - 100">Strong / Low Risk (61 - 100)</option>
+                        <option value="60 - 100">Strong (61 - 100)</option>
                         <option value="30 - 60">Moderate (31 - 60)</option>
-                        <option value="0 - 30">Needs Focus / High Risk (0 - 30)</option>
+                        <option value="0 - 30">Needs attention (0 - 30)</option>
                       </>
                     )}
                   </AppSelect>
@@ -2711,7 +2711,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                   {selectedCandidateIds.length > 0 ? (
                     <span className="font-bold" style={{ color: '#0369a1' }}>{selectedCandidateIds.length} candidate(s) selected</span>
                   ) : (
-                    <span>Tick the row checkboxes below to activate bulk actions.</span>
+                    <span>Tick the boxes below to act on several candidates at once.</span>
                   )}
                 </div>
               </div>
@@ -2721,11 +2721,11 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                 <Button variant="ghost"
                   onClick={() => {
                     setSelectedCandidateIds(filteredCandidates.map(c => c.id));
-                    toast.success(`Selected all ${filteredCandidates.length} students.`);
+                    toast.success(`Selected all ${filteredCandidates.length} candidate${filteredCandidates.length===1?'':'s'}.`);
                   }}
                   className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg border transition cursor-pointer"
                   style={{ background: 'rgba(2,132,199,0.06)', border: '1px solid rgba(2,132,199,0.2)', color: '#0369a1' }}
-                  title="Select all students registered under this profile"
+                  title="Select all candidates for this assessment"
                 >
                   <Check className="w-3.5 h-3.5" />
                   Select All
@@ -2734,9 +2734,9 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                 {/* Deactivate Students */}
                 <Button variant="ghost"
                   onClick={() => {
-                    if (selectedCandidateIds.length === 0) { toast.error('Please select at least one student first.'); return; }
+                    if (selectedCandidateIds.length === 0) { toast.error('Please select at least one candidate first.'); return; }
                     onSetCandidates(prev => prev.map(c => selectedCandidateIds.includes(c.id) ? { ...c, status: 'INACTIVE', candidateStatus: 'INACTIVE' } : c));
-                    toast.success(`Successfully deactivated ${selectedCandidateIds.length} selected student(s).`);
+                    toast.success(`Deactivated ${selectedCandidateIds.length} candidate${selectedCandidateIds.length===1?'':'s'}.`);
                     void pushStatusToServer(selectedCandidateIds, 'INACTIVE');
                     setSelectedCandidateIds([]);
                   }}
@@ -2747,7 +2747,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                   } : {
                     background: 'rgba(100,116,139,0.06)', border: '1px solid rgba(100,116,139,0.15)', color: '#94a3b8', cursor: 'not-allowed', opacity: 0.5
                   }}
-                  title="Deactivate all currently selected students"
+                  title="Deactivate the selected candidates"
                 >
                   <X className="w-3.5 h-3.5" /> Deactivate
                 </Button>
@@ -2755,9 +2755,9 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                 {/* Activate Students */}
                 <Button variant="ghost"
                   onClick={() => {
-                    if (selectedCandidateIds.length === 0) { toast.error('Please select at least one student first.'); return; }
+                    if (selectedCandidateIds.length === 0) { toast.error('Please select at least one candidate first.'); return; }
                     onSetCandidates(prev => prev.map(c => selectedCandidateIds.includes(c.id) ? { ...c, status: 'ACTIVE', candidateStatus: 'ACTIVE' } : c));
-                    toast.success(`Successfully activated ${selectedCandidateIds.length} selected student(s).`);
+                    toast.success(`Activated ${selectedCandidateIds.length} candidate${selectedCandidateIds.length===1?'':'s'}.`);
                     void pushStatusToServer(selectedCandidateIds, 'ACTIVE');
                     setSelectedCandidateIds([]);
                   }}
@@ -2768,7 +2768,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                   } : {
                     background: 'rgba(100,116,139,0.06)', border: '1px solid rgba(100,116,139,0.15)', color: '#94a3b8', cursor: 'not-allowed', opacity: 0.5
                   }}
-                  title="Activate all currently selected students"
+                  title="Activate the selected candidates"
                 >
                   <Check className="w-3.5 h-3.5" /> Activate
                 </Button>
@@ -2776,10 +2776,10 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                 {/* Clear Selection */}
                 {selectedCandidateIds.length > 0 && (
                   <Button variant="ghost"
-                    onClick={() => { setSelectedCandidateIds([]); toast.success('Cleared selection.'); }}
+                    onClick={() => { setSelectedCandidateIds([]); toast.success('Selection cleared.'); }}
                     className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg border transition cursor-pointer"
                     style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.2)', color: '#dc2626' }}
-                    title="Clear current candidate selections"
+                    title="Clear selection"
                   >
                     Clear Selection
                   </Button>
@@ -2860,7 +2860,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                   } : {
                     background: 'rgba(100,116,139,0.06)', border: '1px solid rgba(100,116,139,0.15)', color: '#94a3b8', cursor: 'not-allowed', opacity: 0.5,
                   }}
-                  title={selectedCandidateIds.length === 0 ? 'Select candidates to delete.' : 'Remove all selected candidates'}
+                  title={selectedCandidateIds.length === 0 ? 'Please select the candidates you want to delete.' : 'Remove all selected candidates'}
                 >
                   <Trash className="w-3.5 h-3.5" /> Delete Selected
                 </Button>
@@ -2884,17 +2884,17 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                           }
                         }}
                         className="rounded border-border text-foreground focus:ring-slate-900 cursor-pointer"
-                        title="Select All option"
+                        title="Select all"
                       />
                     </TableHead>
-                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3 w-[100px]">Candidate ID</TableHead>
-                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3">Candidate Info</TableHead>
+                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3 w-[100px]">Candidate</TableHead>
+                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3">Contact details</TableHead>
                     <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3 text-center w-[90px]">Status</TableHead>
-                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3 min-w-[180px]">Credentials & Links</TableHead>
-                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3 text-center">Mailing Controls</TableHead>
-                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3 text-center">Simulation Sandbox</TableHead>
-                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3 text-center">Mail Status</TableHead>
-                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3">Mailing Stats & Timestamps</TableHead>
+                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3 min-w-[180px]">Link & password</TableHead>
+                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3 text-center">Send email</TableHead>
+                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3 text-center">Testing tools</TableHead>
+                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3 text-center">Email status</TableHead>
+                    <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3">Email history</TableHead>
                     <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3 text-center">AI Scorecard</TableHead>
                     <TableHead className="font-bold text-foreground text-[0.6875rem] uppercase tracking-wider px-3 py-3 text-center">Actions</TableHead>
                   </TableRow>
@@ -2973,7 +2973,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                                 <Button variant="ghost"
                                   onClick={() => {
                                     navigator.clipboard.writeText(c.link || '');
-                                    toast.success('Link copied to clipboard.');
+                                    toast.success('Link copied.');
                                   }}
                                   className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
                                   title="Copy Link"
@@ -3121,7 +3121,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                                   ? 'bg-[var(--warning-soft)] border-warning/30 text-warning hover:bg-[var(--warning-soft)]'
                                   : 'bg-muted border-border/70 text-muted-foreground hover:bg-muted'
                               }`}
-                              title="Toggle expired status to test reminder disable rules"
+                              title="Mark as expired to test how reminders behave"
                             >
                               {isExpired ? 'Un-expire' : 'Expire'}
                             </Button>
@@ -3180,13 +3180,13 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                             </div>
                             {c.inviteSentAt && (
                               <div className="text-[0.6875rem] leading-tight">
-                                <span className="text-muted-foreground block">Invited At:</span>
+                                <span className="text-muted-foreground block">Invited on:</span>
                                 <span className="text-muted-foreground">{new Date(c.inviteSentAt).toLocaleString()}</span>
                               </div>
                             )}
                             {c.lastReminderSentAt && (
                               <div className="text-[0.6875rem] leading-tight">
-                                <span className="text-muted-foreground block">Last Remind:</span>
+                                <span className="text-muted-foreground block">Last reminder:</span>
                                 <span className="text-muted-foreground">{new Date(c.lastReminderSentAt).toLocaleString()}</span>
                               </div>
                             )}
@@ -3204,7 +3204,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                                 onClick={() => handleCheckCandidateStatus(c.id)}
                                 disabled={syncingCandidateId === c.id}
                                 className="p-1.5 rounded border border-border/70 text-foreground hover:bg-muted/40 transition cursor-pointer"
-                                title="Check status from PrimeHire API"
+                                title="Check the latest status"
                               >
                                 <RefreshCw className={`w-3.5 h-3.5 ${syncingCandidateId === c.id ? 'animate-spin' : ''}`} />
                               </Button>
@@ -3236,7 +3236,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                                     setDoubleConfirmCandId(null);
                                   }}
                                   className="bg-destructive hover:bg-destructive text-destructive-foreground text-[0.6875rem] font-bold px-2 py-1 rounded transition animate-pulse cursor-pointer shadow-3xs"
-                                  title="Final delete"
+                                  title="Delete permanently"
                                 >
                                   Confirm Delete
                                 </Button>
@@ -3244,7 +3244,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                                 <Button variant="ghost"
                                   onClick={() => handleDoubleConfirmDeleteCandidate(c.id)}
                                   className="bg-primary hover:bg-primary-glow text-primary-foreground text-[0.6875rem] font-bold px-2 py-1 rounded transition cursor-pointer shadow-3xs"
-                                  title="Click again to confirm"
+                                  title="Click again to confirm deletion"
                                 >
                                   Sure?
                                 </Button>
@@ -3255,7 +3255,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                                   setDoubleConfirmCandId(null);
                                 }}
                                 className="px-2 py-1 border border-border/70 bg-card hover:bg-muted/40 text-muted-foreground hover:text-foreground rounded transition cursor-pointer text-[0.6875rem] font-bold"
-                                title="Cancel Delete"
+                                title="Cancel"
                               >
                                 Cancel
                               </Button>
@@ -3290,7 +3290,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                                         e.stopPropagation();
                                         setOpenMenuCandId(null);
                                         onSetCandidates(prev => prev.map(cand => cand.id === c.id ? { ...cand, status: 'ACTIVE', candidateStatus: 'ACTIVE' } : cand));
-                                        toast.success(`Candidate ${c.name} is now Activated`);
+                                        toast.success(`${c.name} is now active`);
                                         void pushStatusToServer([c.id], 'ACTIVE');
                                       }}
                                       disabled={isActive}
@@ -3310,7 +3310,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                                         e.stopPropagation();
                                         setOpenMenuCandId(null);
                                         onSetCandidates(prev => prev.map(cand => cand.id === c.id ? { ...cand, status: 'INACTIVE', candidateStatus: 'INACTIVE' } : cand));
-                                        toast.success(`Candidate ${c.name} is now Deactivated`);
+                                        toast.success(`${c.name} is now inactive`);
                                         void pushStatusToServer([c.id], 'INACTIVE');
                                       }}
                                       disabled={!isActive}
@@ -3436,7 +3436,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
             </Button>
             <div>
               <h2 className="text-lg font-bold text-foreground dark:text-foreground">
-                CSV Candidate Importer
+                Import Candidates from a CSV File
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Bulk register assignment schedules for: <span className="font-semibold text-foreground">{activeAssessment.jobTitle}</span>
@@ -3479,7 +3479,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                     </label>
                     <Input
                       type="text"
-                      placeholder="e.g. jane.doe@university.edu"
+                      placeholder="e.g. jane.doe@example.com"
                       value={manualEmail}
                       onChange={(e) => setManualEmail(e.target.value)}
                       className="text-xs h-8.5 bg-muted/20"
@@ -3558,7 +3558,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
 
               {/* Bulk upload option */}
               <div className="border-t border-border my-4 pt-4">
-                <span className="text-[0.6875rem] font-bold text-muted-foreground uppercase tracking-wider block mb-2">Or Bulk Upload Candidate List</span>
+                <span className="text-[0.6875rem] font-bold text-muted-foreground uppercase tracking-wider block mb-2">Or upload a list of candidates</span>
               </div>
 
               <div
@@ -3584,8 +3584,8 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                 <div className="p-3.5 bg-[var(--warning-soft)] dark:bg-[var(--warning-soft)]/40 text-warning dark:text-warning rounded-full mb-3">
                   <Upload className="w-6 h-6" />
                 </div>
-                <span className="text-xs font-semibold text-foreground dark:text-foreground">Drag and drop candidate list here</span>
-                <span className="text-[0.6875rem] text-muted-foreground mt-1 block">Supports .csv file types (10MB max)</span>
+                <span className="text-xs font-semibold text-foreground dark:text-foreground">Drag and drop your candidate list here</span>
+                <span className="text-[0.6875rem] text-muted-foreground mt-1 block">CSV files only (up to 10 MB)</span>
 
                 <div className="mt-4">
                   <label className="bg-muted dark:bg-card hover:bg-muted text-foreground text-xs font-bold px-3 py-1.5 rounded-lg transition cursor-pointer">
@@ -3603,7 +3603,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
               {/* Sample loader card */}
               <div className="bg-gradient-to-br from-[var(--warning-soft)]/30 to-[var(--warning-soft)]/30 p-5 rounded-xl border border-warning/40 dark:border-border space-y-3">
                 <span className="text-xs font-bold text-warning dark:text-warning flex items-center gap-1">
-                  <Sparkles className="w-4 h-4 animate-pulse" /> Sandbox Template Generator
+                  <Sparkles className="w-4 h-4 animate-pulse" /> Sample File
                 </span>
                 <p className="text-[0.6875rem] text-muted-foreground leading-relaxed">
                   Generate mock rows (including red-blocking and yellow-warning scenarios) to test validation features:
@@ -3612,7 +3612,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                   onClick={triggerSampleTemplateCSV}
                   className="w-full text-center bg-primary hover:bg-primary-glow text-primary-foreground text-[0.6875rem] font-bold py-2 rounded-lg transition"
                 >
-                  Load Sample Candidate CSV
+                  Use Sample Candidate List
                 </Button>
               </div>
             </div>
@@ -3764,9 +3764,9 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
         ========================================================================= */}
       {rescheduleCandId && (
         <Modal onClose={() => {setRescheduleCandId(null);setRescheduleStartTime('');setRescheduleEndTime('');}}
-          dismissible={!isRescheduling} label="Reschedule Interview" className="max-w-md p-6 space-y-5">
+          dismissible={!isRescheduling} label="Change Schedule" className="max-w-md p-6 space-y-5">
               <div>
-                <h3 className="text-sm font-bold text-foreground">Reschedule Interview</h3>
+                <h3 className="text-sm font-bold text-foreground">Change Schedule</h3>
                 <p className="text-[0.6875rem] text-muted-foreground mt-1">
                   Set a new scheduling window for this candidate. This calls{' '}
                   <span className="font-mono text-[0.6875rem] bg-muted px-1 py-0.5 rounded border border-border/70">PUT /interview/{'{id}'}/reschedule</span>.
@@ -3783,7 +3783,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                       <span className="font-bold text-foreground">{cand.name}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground font-semibold">Interview ID:</span>
+                      <span className="text-muted-foreground font-semibold">Assessment reference:</span>
                       <span className="font-mono text-[0.6875rem] text-muted-foreground">{cand.interviewId || '—'}</span>
                     </div>
                   </div>
@@ -3852,7 +3852,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                       Rescheduling...
                     </>
                   ) : (
-                    'Reschedule Interview'
+                    'Change Schedule'
                   )}
                 </Button>
               </div>
@@ -3873,10 +3873,10 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
       </Modal>}
       {passwordEditCandId && (
         <Modal onClose={() => {setPasswordEditCandId(null);setNewCandPassword('');}}
-          dismissible={!isSavingPassword} label="Update Candidate Password" className="max-w-md p-6 space-y-4 text-left">
+          dismissible={!isSavingPassword} label="Change Candidate Password" className="max-w-md p-6 space-y-4 text-left">
               <div>
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-muted-foreground" /> Update Candidate Password
+                  <Lock className="w-4 h-4 text-muted-foreground" /> Change Candidate Password
                 </h3>
                 <p className="text-[0.6875rem] text-muted-foreground mt-1">
                   Assign a new evaluation access credential key for this candidate.
@@ -3901,11 +3901,11 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
               })()}
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground">New Password Key <span className="text-destructive">*</span></label>
+                <label className="text-xs font-bold text-foreground">New password <span className="text-destructive">*</span></label>
                 <Input
                   value={newCandPassword}
                   onChange={(e) => setNewCandPassword(e.target.value)}
-                  placeholder="Enter custom login password key..."
+                  placeholder="Enter a new password for this candidate..."
                   className="text-xs font-bold"
                 />
               </div>

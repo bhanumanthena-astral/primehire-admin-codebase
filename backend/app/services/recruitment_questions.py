@@ -307,5 +307,5 @@ async def generate(db, user, row, *, replace_revision=None):
             {"$set": record},
         )
         if not saved.matched_count:
-            raise HTTPException(409, "Question set changed; refresh first")
+            raise HTTPException(409, "The questions were changed by someone else. Please refresh the page and try again.")
     return clean(record)

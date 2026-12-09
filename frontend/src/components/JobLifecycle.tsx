@@ -119,7 +119,7 @@ export function LifecycleStepper({
   const done = visited ?? new Set<LifecycleStatus>();
   return (
     <ol
-      aria-label="Job lifecycle progress"
+      aria-label="Job progress"
       className={cn(
         'flex items-start',
         compact ? 'flex-col gap-1.5' : 'flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-0'

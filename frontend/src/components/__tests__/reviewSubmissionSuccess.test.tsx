@@ -17,7 +17,7 @@ it.each(['technical','managerial','hr'])('confirms a saved %s review exactly onc
  const submitted=vi.fn(),changed=vi.fn();vi.mocked(recruitmentRequest).mockResolvedValue(saved(round));
  render(<InterviewDialog initial={{...row,round}} initialTab="reviews" onClose={vi.fn()} onChanged={changed} onReschedule={vi.fn()} onReviewSubmitted={submitted}/>);
  fill();fireEvent.submit(screen.getByRole('button',{name:'Submit review'}).closest('form')!);
- expect(await screen.findByRole('heading',{name:'Review submitted successfully'})).toBeVisible();
+ expect(await screen.findByRole('heading',{name:'Review submitted'})).toBeVisible();
  expect(submitted).toHaveBeenCalledExactlyOnceWith(saved(round));expect(changed).toHaveBeenCalledOnce();
  expect(recruitmentRequest).toHaveBeenCalledTimes(1);
 });
@@ -27,7 +27,7 @@ it('keeps failed review feedback intact and only shows success after a retry is 
  fill();fireEvent.submit(screen.getByRole('button',{name:'Submit review'}).closest('form')!);
  expect(await screen.findByRole('alert')).toHaveTextContent('Connection interrupted');
  expect(screen.getByLabelText('Review reasons')).toHaveValue('Evidence supports my recommendation');
- expect(submitted).not.toHaveBeenCalled();expect(screen.queryByRole('heading',{name:'Review submitted successfully'})).not.toBeInTheDocument();
+ expect(submitted).not.toHaveBeenCalled();expect(screen.queryByRole('heading',{name:'Review submitted'})).not.toBeInTheDocument();
  fireEvent.submit(screen.getByRole('button',{name:'Submit review'}).closest('form')!);
  await waitFor(()=>expect(submitted).toHaveBeenCalledOnce());
 });
@@ -40,16 +40,16 @@ it('does not post the same review twice while the save is in flight',async()=>{
 });
 it('thanks the interviewer by name, keeps the illustration local, and provides useful next actions',()=>{
  const next=vi.fn(),view=vi.fn();render(<ReviewSubmissionSuccess completion={{interviewId:'interview',candidateName:'Synthetic Candidate',round:'hr'}} interviewerName="Srinivas Manager" onContinue={next} onViewReview={view}/>);
- expect(screen.getByRole('heading',{name:'Review submitted successfully'})).toHaveFocus();
+ expect(screen.getByRole('heading',{name:'Review submitted'})).toHaveFocus();
  expect(screen.getByText(/Congratulations, Srinivas/)).toHaveTextContent('HR interview feedback');
- expect(screen.getByRole('img',{name:'A friendly 3D colleague showing appreciation'})).toHaveAttribute('src','/images/interview-review-thank-you.png');
- expect(screen.getByText(/Thank you for the time, care and expertise/)).toBeVisible();
+ expect(screen.getByRole('img',{name:'A friendly illustration saying thank you'})).toHaveAttribute('src','/images/interview-review-thank-you.png');
+ expect(screen.getByText(/Thank you for your time and care/)).toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:'View submitted review'}));expect(view).toHaveBeenCalledOnce();
  fireEvent.click(screen.getByRole('button',{name:'Continue to interviews'}));expect(next).toHaveBeenCalledOnce();
 });
 it('retains the saved-review confirmation if the illustration cannot load',()=>{
  render(<ReviewSubmissionSuccess completion={{interviewId:'interview',candidateName:'Synthetic Candidate',round:'technical'}} onContinue={vi.fn()} onViewReview={vi.fn()}/>);
- fireEvent.error(screen.getByRole('img',{name:'A friendly 3D colleague showing appreciation'}));
- expect(screen.getByRole('heading',{name:'Review submitted successfully'})).toBeVisible();
+ fireEvent.error(screen.getByRole('img',{name:'A friendly illustration saying thank you'}));
+ expect(screen.getByRole('heading',{name:'Review submitted'})).toBeVisible();
  expect(screen.getByRole('button',{name:'Continue to interviews'})).toBeEnabled();
 });

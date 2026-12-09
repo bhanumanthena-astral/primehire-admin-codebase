@@ -322,10 +322,10 @@ async def map_template_values(
             user = await repo.get_by_email(assignee_raw.strip().lower(), org_id)
         if user is None:
             errors.append({"field": "assigneeUserId",
-                           "message": "Assignee is not a valid user of this organization"})
+                           "message": "That person is not a member of your company."})
         elif user.get("isActive", True) is False:
             errors.append({"field": "assigneeUserId",
-                           "message": "Assignee is deactivated; choose an active user"})
+                           "message": "That person’s account is switched off. Please choose an active team member."})
         else:
             assignee_uid = str(user.get("userId"))
             mapped["assigneeUserId"] = assignee_uid
@@ -370,6 +370,10 @@ def _infer_field(message: str) -> str:
                   "openedAt", "positionsTotal", "keywords", "assigneeUserId"):
         if field.lower() in lowered:
             return field
+    from .jd_validate import field_from_phrase
+    phrase_field = field_from_phrase(lowered)
+    if phrase_field:
+        return phrase_field
     if "job description" in lowered:
         return "jdHtml"
     return "job"

@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {useNavigate, useLocation} from 'react-router-dom';
+import {Link, useNavigate, useLocation} from 'react-router-dom';
 import {Input} from '@/components/ui/input';
 import {Button} from '@/components/ui/button';
 import {useAuth} from '../lib/authContext';
@@ -9,11 +9,11 @@ import {rememberSignInMethod} from '../lib/googleConnection';
 
 function validateIdentity(value: string): string | null {
   const v = value.trim();
-  if (!v) return 'Please enter your email or phone number.';
+  if (!v) return 'Please enter your email address or phone number.';
   const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
   const digits = v.replace(/\D/g, '');
   const isPhone = digits.length >= 7 && digits.length <= 15;
-  if (!isEmail && !isPhone) return 'Enter a valid email address or phone number.';
+  if (!isEmail && !isPhone) return 'Please enter a valid email address or phone number.';
   return null;
 }
 
@@ -40,7 +40,7 @@ export const LoginPage: React.FC = () => {
   const handleCredentialsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const idErr = validateIdentity(identity);
-    const pcErr = passcode ? null : 'Please enter your passcode.';
+    const pcErr = passcode ? null : 'Please enter your password.';
     setIdentityError(idErr);
     setPasscodeError(pcErr);
     setFormError(null);
@@ -56,7 +56,7 @@ export const LoginPage: React.FC = () => {
         navigate(from, { replace: true });
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Login failed. Please check your credentials.';
+      const message = err instanceof Error ? err.message : 'We could not sign you in. Please check your email and password and try again.';
       setFormError(message);
     } finally {
       setLoading(false);
@@ -78,7 +78,7 @@ export const LoginPage: React.FC = () => {
       rememberSignInMethod(mfaMethod);
       navigate(from, { replace: true });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Invalid verification code. Please try again.';
+      const message = err instanceof Error ? err.message : 'That verification code is not correct. Please try again.';
       setMfaError(message);
     } finally {
       setLoading(false);
@@ -92,7 +92,7 @@ export const LoginPage: React.FC = () => {
           <span className="flex size-9 items-center justify-center rounded-[.625rem] bg-primary text-primary-foreground"><Briefcase className="size-5" aria-hidden="true"/></span>
           <span className="text-lg">Elite HR</span>
         </a>
-        <span className="login-header-note"><ShieldCheck size={15}/> Your secure hiring workspace</span>
+        <span className="login-header-note"><ShieldCheck size={15}/> Your hiring workspace</span>
       </header>
       <main className="login-stage">
         <aside className="login-editorial" aria-hidden="true"><div className="editorial-squiggle"/><div className="editorial-message"><i/><i/></div><div className="editorial-dot"/><div className="editorial-pillar"/><div className="editorial-outline">&#8599;</div></aside>
@@ -102,7 +102,7 @@ export const LoginPage: React.FC = () => {
               {mfaToken?<KeyRound className="size-6" aria-hidden="true"/>:<Briefcase className="size-6" aria-hidden="true"/>}
             </div>
             <h1 id="elite-login-heading" className="text-[1.75rem] font-semibold leading-tight tracking-tight">{mfaToken?'Two-Factor Authentication':'Welcome back.'}</h1>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{mfaToken?'Enter the code from your authenticator app or use a recovery code.':'Enter your details to sign in to your workspace.'}</p>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{mfaToken?'Enter the code from your authenticator app, or use one of your backup codes.':'Enter your details to sign in to your workspace.'}</p>
           </div>
           {formError&&<p role="alert" className="mb-5 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{formError}</p>}
           {!mfaToken?<form onSubmit={handleCredentialsSubmit} noValidate className="space-y-5">
@@ -112,12 +112,15 @@ export const LoginPage: React.FC = () => {
                 onChange={event=>{setIdentity(event.target.value);setIdentityError(null);}} aria-invalid={!!identityError} aria-describedby={identityError?'elite-identity-error':undefined} className="h-11"/>
               {identityError&&<p id="elite-identity-error" role="alert" className="text-xs text-destructive">{identityError}</p>}
             </div>
-            <details><summary className="cursor-pointer text-sm">Sign in to a specific company</summary>
+            <details><summary className="cursor-pointer text-sm">Sign in to a particular company</summary>
               <label htmlFor="company-id">Company ID</label>
               <Input id="company-id" value={companyId} onChange={e=>setCompanyId(e.target.value)}/>
             </details>
             <div className="space-y-2">
-              <label htmlFor="elite-passcode" className="block text-sm font-medium">Passcode</label>
+              <div className="flex items-center justify-between gap-3 text-sm font-medium">
+                <label htmlFor="elite-passcode">Passcode</label>
+                <Link to="/forgot-password" state={{email: identity, companyId}} className="text-primary underline-offset-4 hover:underline">Forgot password?</Link>
+              </div>
               <div className="relative">
                 <Input id="elite-passcode" name="password" type={showPasscode?'text':'password'} autoComplete="current-password" placeholder="Passcode" value={passcode}
                   onChange={event=>{setPasscode(event.target.value);setPasscodeError(null);}} aria-invalid={!!passcodeError} aria-describedby={passcodeError?'elite-passcode-error':undefined} className="h-11 pr-12"/>
@@ -135,13 +138,13 @@ export const LoginPage: React.FC = () => {
               <Input id="elite-mfa" autoFocus autoComplete="one-time-code" value={mfaCode} onChange={event=>setMfaCode(event.target.value)} placeholder="123456 or XXXX-XXXX" aria-invalid={!!mfaError} aria-describedby={mfaError?'elite-mfa-error':undefined} className="h-11 text-center font-mono tracking-widest"/>
               {mfaError&&<p id="elite-mfa-error" role="alert" className="text-xs text-destructive">{mfaError}</p>}
             </div>
-            <Button type="submit" disabled={loading} className="h-11 w-full">{loading?<><Loader2 className="size-4 animate-spin"/>Verifying…</>:'Confirm & Sign In'}</Button>
-            <Button type="button" variant="ghost" disabled={loading} className="w-full" onClick={()=>{setMfaToken(null);setMfaCode('');setMfaError(null);}}>Back to login</Button>
+            <Button type="submit" disabled={loading} className="h-11 w-full">{loading?<><Loader2 className="size-4 animate-spin"/>Verifying…</>:'Confirm and sign in'}</Button>
+            <Button type="button" variant="ghost" disabled={loading} className="w-full" onClick={()=>{setMfaToken(null);setMfaCode('');setMfaError(null);}}>Back to sign in</Button>
           </form>}
         </section>
-        <aside className="login-character" aria-label="Hiring professional illustration"><img className="login-hero-image" src="/images/team/hero-static.png" alt="HR professional seated with a blue laptop" decoding="async"/><div className="editorial-pillar editorial-pillar-right" aria-hidden="true"/></aside>
+        <aside className="login-character" aria-label="Illustration of a hiring professional"><img className="login-hero-image" src="/images/team/hero-static.png" alt="Illustration of an HR professional working on a laptop" decoding="async"/><div className="editorial-pillar editorial-pillar-right" aria-hidden="true"/></aside>
       </main>
-      <footer className="flex items-center justify-center gap-2 px-5 pb-7 text-xs text-muted-foreground"><ShieldCheck className="size-3.5" aria-hidden="true"/>Elite HR · Secure team workspace</footer>
+      <footer className="flex items-center justify-center gap-2 px-5 pb-7 text-xs text-muted-foreground"><ShieldCheck className="size-3.5" aria-hidden="true"/>PrimeHire · Your team’s hiring workspace</footer>
     </div>
   );
 };

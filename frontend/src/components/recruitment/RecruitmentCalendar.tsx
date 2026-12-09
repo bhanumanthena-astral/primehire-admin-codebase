@@ -28,14 +28,14 @@ export function RecruitmentCalendar({
   };
   return (
     <section
-      aria-label="Shared interview calendar"
+      aria-label="Interview calendar"
       className="overflow-hidden rounded-2xl border border-border bg-card"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
         <div className="flex items-center gap-3">
           <CalendarDays className="h-5 w-5 text-primary" />
           <div>
-            <h2 className="font-bold">Shared interview calendar</h2>
+            <h2 className="font-bold">Interview calendar</h2>
             <p className="text-xs text-muted-foreground">
               All times in IST · your authorized interviews
             </p>

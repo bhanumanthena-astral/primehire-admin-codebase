@@ -34,11 +34,11 @@ export function JobAssessmentAssignment({job,onLinked}:{job:Job;onLinked:(assess
   async function link(){if(!selected||busy)return;setBusy(true);setError('');setNotice('');
     try{const base=((import.meta as any).env?.VITE_API_URL||'').replace(/\/$/,'');
       const response=await authFetch(`${base}/api/job-assessments/${encodeURIComponent(job.jobId)}/link`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assessmentId:selected,expectedAssessmentId:job.assessmentJobId||null})});
-      const result=await response.json();if(!response.ok)throw new Error(typeof result.detail==='string'?result.detail:'Could not link this assessment.');
-      onLinked(result.assessmentId,result.roundType);setNotice('Assessment linked. Open View table in its Actions to manage candidate invitations.');
-    }catch(e){setError(e instanceof Error?e.message:'Could not link this assessment.');}finally{setBusy(false);}}
-  return <section aria-label="Job assessment assignment" className="space-y-3 rounded-2xl border bg-card p-5">
-    <h2 className="text-xl font-bold">Use an existing assessment</h2>
+      const result=await response.json();if(!response.ok)throw new Error(typeof result.detail==='string'?result.detail:'We could not connect this assessment to the job. Please try again.');
+      onLinked(result.assessmentId,result.roundType);setNotice('Assessment connected to this job. Use View table under Actions to manage candidate invitations.');
+    }catch(e){setError(e instanceof Error?e.message:'We could not connect this assessment to the job. Please try again.');}finally{setBusy(false);}}
+  return <section aria-label="Assessment for this job" className="space-y-3 rounded-2xl border bg-card p-5">
+    <h2 className="text-xl font-bold">Choose an existing assessment</h2>
     {canManage&&<div className="flex flex-wrap items-end gap-3">
       <label className="min-w-0 flex-1 text-sm">Published assessment
         <AppSelect aria-label="Published assessment" value={selected} disabled={busy||loading} onValueChange={setSelected}>
@@ -50,9 +50,9 @@ export function JobAssessmentAssignment({job,onLinked}:{job:Job;onLinked:(assess
       <Button disabled={busy||loading||!selected||selected===job.assessmentJobId||!choices.some(row=>row.assessmentId===selected)} onClick={()=>void link()}>{busy?'Linking…':'Link assessment'}</Button>
       {choices.length<total&&<Button variant="outline" disabled={busy||loading} onClick={()=>setLoaded(value=>value+50)}>Load more assessments</Button>}
     </div>}
-    {loading&&<p role="status" className="text-sm text-muted-foreground">Loading published assessments…</p>}
+    {loading&&<p role="status" className="text-sm text-muted-foreground">Loading assessments…</p>}
     {error&&<div role="alert" className="text-sm text-destructive">{error}<Button variant="outline" className="ml-3" onClick={()=>setAttempt(value=>value+1)}>Retry assessments</Button></div>}
     {notice&&<p role="status" className="text-sm">{notice}</p>}
-    <p className="text-sm text-muted-foreground">{job.assessmentJobId?<>Linked assessment: <strong>{linked?.jobTitle||job.assessmentJobId}</strong> · {linked?.roundType||job.assessmentRoundType}</>:'No assessment is linked to this job yet.'}</p>
+    <p className="text-sm text-muted-foreground">{job.assessmentJobId?<>Linked assessment: <strong>{linked?.jobTitle||job.assessmentJobId}</strong> · {linked?.roundType||job.assessmentRoundType}</>:'No assessment has been connected to this job yet.'}</p>
   </section>;
 }

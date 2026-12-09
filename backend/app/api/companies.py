@@ -43,14 +43,14 @@ class CompanySettingsUpdate(BaseModel):
 
 def database(db=Depends(get_db)):
     if db is None:
-        raise HTTPException(503, "Database unavailable")
+        raise HTTPException(503, "We are having trouble reaching the database. Please try again in a moment.")
     return db
 
 
 @router.get("")
 async def directory(user=Depends(get_current_user), db=Depends(database)):
     if user.role not in {"super_admin", "admin"}:
-        raise HTTPException(403, "Administrator access required")
+        raise HTTPException(403, "Only an administrator can do this.")
     scope = {} if user.is_super_admin else {"orgId": user.org_id}
     companies = await db.organizations.find(scope, {"_id": 0, "name": 1, "orgId": 1}).sort("name", 1).to_list(None)
     groups = {company["orgId"]: company for company in companies}
@@ -70,7 +70,7 @@ async def directory(user=Depends(get_current_user), db=Depends(database)):
 @router.post("", status_code=201)
 async def create_company(payload: CompanyCreate, user=Depends(require_super_admin), db=Depends(database)):
     if user.impersonating:
-        raise HTTPException(403, "View-as sessions are read-only")
+        raise HTTPException(403, "You are viewing as another person, so you can only look. Stop viewing as them to make changes.")
     name = payload.name.strip()
     if not name:
         raise HTTPException(422, "Enter a company name")
@@ -89,14 +89,14 @@ async def company_settings(org_id: str, user=Depends(require_super_admin), db=De
 async def update_company_settings(org_id: str, payload: CompanySettingsUpdate,
                                   user=Depends(require_super_admin), db=Depends(database)):
     if user.impersonating:
-        raise HTTPException(403, "View-as sessions are read-only")
+        raise HTTPException(403, "You are viewing as another person, so you can only look. Stop viewing as them to make changes.")
     if not await db.organizations.find_one({"orgId": org_id}):
         raise HTTPException(404, "Company not found")
     if set(payload.enabledPermissions) - catalog:
         raise HTTPException(422, "Unknown company permission")
     old = await read_settings(db, org_id)
     if payload.expectedRevision != old.get("revision", 0):
-        raise HTTPException(409, "Company settings changed. Reopen settings and try again.")
+        raise HTTPException(409, "The company settings were changed by someone else. Please reopen them and try again.")
     email = payload.email.model_dump(exclude={"apiKey", "clearApiKey"})
     email["fromAddress"] = email["fromAddress"].strip()
     email["fromName"] = email["fromName"].strip()
@@ -132,12 +132,12 @@ async def update_company_settings(org_id: str, payload: CompanySettingsUpdate,
         result = await db.company_settings.update_one({"_id": org_id, "revision": payload.expectedRevision},
                                                        {"$set": {k: v for k, v in record.items() if k != "_id"}})
         if not result.matched_count:
-            raise HTTPException(409, "Company settings changed. Reopen settings and try again.")
+            raise HTTPException(409, "The company settings were changed by someone else. Please reopen them and try again.")
     else:
         try:
             await db.company_settings.insert_one(record)
         except DuplicateKeyError:
-            raise HTTPException(409, "Company settings changed. Reopen settings and try again.") from None
+            raise HTTPException(409, "The company settings were changed by someone else. Please reopen them and try again.") from None
     await AuditLogRepository(db).log(org_id=org_id, actor_user_id=user.user_id,
         action="company.settings.updated", resource_type="company", resource_id=org_id,
         details={"revision": record["revision"], "emailMode": email["mode"],
@@ -167,7 +167,7 @@ async def decide(org_id: str, user_id: str, permission: str, decision: Decision,
     if permission not in catalog:
         raise HTTPException(422, "Unknown company admin permission")
     if user.impersonating:
-        raise HTTPException(403, "View-as sessions are read-only")
+        raise HTTPException(403, "You are viewing as another person, so you can only look. Stop viewing as them to make changes.")
     account = await db.users.find_one({"userId": user_id, "orgId": org_id, "role": "admin", "isActive": True})
     if not account or permission not in account.get("permissionRequests", []):
         raise HTTPException(409, "Request is no longer pending")

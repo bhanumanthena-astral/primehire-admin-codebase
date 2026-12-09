@@ -39,6 +39,6 @@ describe('Resume upload consent gate', () => {
   it('shows the consent requirement text', async () => {
     render(<ResumeUploadPage />);
     await screen.findByRole('button', { name: 'Upload resumes' });
-    expect(screen.getByText(/consented to processing/)).toBeInTheDocument();
+    expect(screen.getByText(/agreed to us using/)).toBeInTheDocument();
   });
 });

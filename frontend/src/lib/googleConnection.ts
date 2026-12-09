@@ -1,5 +1,5 @@
 export const GOOGLE_CONNECTION_TIMEOUT_MS=30_000;
-export const GOOGLE_CONNECTION_TIMEOUT_MESSAGE='Google connection failed or was cancelled. Please try connecting again.';
+export const GOOGLE_CONNECTION_TIMEOUT_MESSAGE='The Google connection did not finish. Please try connecting again.';
 const METHOD_KEY='elitehr.lastSignInMethod';
 export const SIGN_IN_METHOD_EVENT='elitehr:signin-method';
 
@@ -18,7 +18,7 @@ export async function withGoogleTimeout<T>(operation:(signal:AbortSignal)=>Promi
   let timer:ReturnType<typeof setTimeout>|undefined;
   let cancel=()=>{};
   const failure=new Promise<never>((_,reject)=>{
-    cancel=()=>{controller.abort();reject(new DOMException('Google request cancelled','AbortError'));};
+    cancel=()=>{controller.abort();reject(new DOMException('The Google request was cancelled.','AbortError'));};
     if(external?.aborted){cancel();return;}
     external?.addEventListener('abort',cancel,{once:true});
     timer=setTimeout(()=>{controller.abort();reject(new Error(GOOGLE_CONNECTION_TIMEOUT_MESSAGE));},GOOGLE_CONNECTION_TIMEOUT_MS);

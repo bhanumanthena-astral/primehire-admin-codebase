@@ -6,7 +6,7 @@ from packaging.utils import canonicalize_name
 
 roots = ['fastapi','starlette','uvicorn','motor','pymongo','pydantic','pydantic-settings',
          'httpx','argon2-cffi','PyJWT','pyotp','cryptography','python-multipart','pypdf',
-         'setuptools','python-docx','openpyxl','PyMuPDF','olefile','tzdata',
+         'setuptools','python-docx','openpyxl','PyMuPDF','olefile','nh3','tzdata',
          'psycopg','psycopg-binary','psycopg-pool','aiokafka']
 pins = {}
 pending = list(roots)

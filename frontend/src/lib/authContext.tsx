@@ -148,8 +148,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: 'MFA verification failed' }));
-      throw new Error(err.detail || 'MFA verification failed');
+      const err = await res.json().catch(() => ({ detail: 'That verification code did not work. Please try again.' }));
+      throw new Error(err.detail || 'That verification code did not work. Please try again.');
     }
 
     const data = await res.json();
@@ -189,7 +189,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const viewAs = async (targetUserId: string, reason: string) => {
-    if (originalToken) throw new Error('Exit the current view-as session before switching users.');
+    if (originalToken) throw new Error('Please stop viewing as the current person before switching to someone else.');
     const epoch = authEpoch.current;
     const currentUser = user;
     const res = await authFetch('/api/auth/view-as', {
@@ -199,13 +199,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: 'Failed to switch view' }));
-      throw new Error(err.detail || 'Failed to switch view');
+      const err = await res.json().catch(() => ({ detail: 'We could not switch the view. Please try again.' }));
+      throw new Error(err.detail || 'We could not switch the view. Please try again.');
     }
 
     const data = await res.json();
     const currentTok = getAccessToken();
-    if (epoch !== authEpoch.current || !currentTok) throw new Error('Your session changed. Try again.');
+    if (epoch !== authEpoch.current || !currentTok) throw new Error('Your session has changed. Please try again.');
     authEpoch.current++;
     setOriginalToken(currentTok);
     setOriginalUser(currentUser);

@@ -81,6 +81,10 @@ class Schedule(Strict):
 
     companyReminderTemplateId: str | None = Field(default=None,max_length=80)
 
+    candidateInviteTemplateId: str | None = Field(default=None, max_length=80)
+
+    companyInviteTemplateId: str | None = Field(default=None, max_length=80)
+
     emailTemplate: Literal["standard", "brief"] = "standard"
 
     deferCandidateInvitation: bool = False
@@ -168,6 +172,8 @@ class Action(Strict):
 class InvitationAction(Action):
 
     emailTemplate: Literal["standard", "brief"] | None = None
+
+    candidateInviteTemplateId: str | None = Field(default=None, max_length=80)
 
 
 

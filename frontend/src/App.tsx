@@ -68,6 +68,7 @@ const MailTemplates = lazy(() => import('./components/MailTemplates'));
 const ReportDialog = lazy(() => import('./components/ReportDialog'));
 const RecruitmentWorkspace = lazy(() => import('./components/recruitment/RecruitmentWorkspace').then(module => ({ default: module.RecruitmentWorkspace })));
 const AcceptInvitePage = lazy(() => import('./pages/AcceptInvitePage').then(module => ({ default: module.AcceptInvitePage })));
+const PasswordRecoveryPage = lazy(() => import('./pages/PasswordRecoveryPage'));
 const GoogleCompletePage = lazy(() => import('./pages/GoogleCompletePage').then(module => ({ default: module.GoogleCompletePage })));
 const ProfilePage = lazy(() => import('./pages/ProfilePage').then(module => ({ default: module.ProfilePage })));
 const UsersManagementPage = lazy(() => import('./pages/UsersManagementPage').then(module => ({ default: module.UsersManagementPage })));
@@ -80,7 +81,7 @@ const MODULE_TABS = [
   { id: 'resumes', label: 'Resume Upload', short: 'Resume Upload', icon: Upload },
   { id: 'applicants', label: 'Applicants', short: 'Applicants', icon: UserSearch },
   { id: 'applicant', label: 'Applicant Profile', short: 'Applicant', icon: UserSearch },
-  { id: 'assessments', label: 'Assessments & Profiles', short: 'Assessments', icon: ClipboardList },
+  { id: 'assessments', label: 'Assessments', short: 'Assessments', icon: ClipboardList },
   { id: 'reports', label: 'Reports', short: 'Reports', icon: FileText },
   { id: 'templates', label: 'Mail Templates', short: 'Templates', icon: Mail },
 ];
@@ -146,8 +147,8 @@ function AdminDashboard() {
     ...(['super_admin','admin','recruiter','hr'].includes(user?.role||'')?[{id:'recruitment',label:'Recruitment Tracker',short:'Recruitment',icon:Users}]:[]),
     ...MODULE_TABS.filter(t=>t.id==='resumes'?hasJobAccess(user,'upload')||(resumeV2&&hasJobAccess(user,'view')):t.id==='jobs'?hasJobAccess(user,'view'):true).filter(t => user?.role === 'viewer' ? t.id === 'jobs'||resumeV2&&t.id==='resumes'||assessmentV2&&t.id==='assessments'||candidateV2&&t.id==='candidates' : ['recruiter','hr'].includes(user?.role || '') ? ['jobs', 'resumes','reports',...(assessmentV2?['assessments']:[]),...(candidateV2?['candidates']:[])].includes(t.id) : true),
     ...(canManageUsers
-      ? [{ id: 'users', label: 'Team & Access', short: 'Team', icon: Shield, desc: 'Manage users, roles & invites' },
-         { id: 'diagnostics', label: 'Diagnostics', short: 'Ops', icon: SlidersHorizontal, desc: 'Outbox & worker health' }]
+      ? [{ id: 'users', label: 'Team & Access', short: 'Team', icon: Shield, desc: 'Manage team members, roles and invitations' },
+         { id: 'diagnostics', label: 'System Health', short: 'Health', icon: SlidersHorizontal, desc: 'Email delivery and background task status' }]
       : []),
   ],user?.role);
   useEffect(() => {
@@ -250,7 +251,7 @@ function AdminDashboard() {
           setAccessDenied(false);
           console.warn('[DataSource] assessments: localStorage-fallback (FastAPI unreachable)');
           console.warn('[DataSource] candidates: localStorage-fallback (FastAPI unreachable)', err);
-          toast.error('Server unreachable — showing locally cached data.');
+          toast.error('We could not reach the server. You are seeing information saved on this device, which may be out of date.');
         }
       }
     })();
@@ -272,15 +273,15 @@ function AdminDashboard() {
       handleSetCandidates(prev => prev.map(c =>
         c.id === candidateId ? { ...updated, candidateStatus: updated.status } : c
       ));
-      toast.success(`Candidate ${updated.name} status set to ${updated.status} (saved to server)`);
+      toast.success(`${updated.name} is now ${String(updated.status).toLowerCase()}.`);
     } catch (err: any) {
       if (!target.mongoId) {
         handleSetCandidates(prev => prev.map(c =>
           c.id === candidateId ? { ...c, status: nextStatus, candidateStatus: nextStatus } : c
         ));
-        toast.warning(`Candidate ${target.name} status set to ${nextStatus} locally only — never saved to server.`);
+        toast.warning(`${target.name} is now ${String(nextStatus).toLowerCase()} on this device only. The change was not saved to the server.`);
       } else {
-        toast.error(`Save failed (${err?.message || err}) — status not changed.`);
+        toast.error(`We could not save the change (${err?.message || err}). The status was not changed.`);
       }
     }
   };
@@ -553,7 +554,7 @@ function AdminDashboard() {
         {/* content */}
         <main id="main-content" tabIndex={-1} className="apple-page-content mx-auto max-w-7xl px-4 py-6 outline-none sm:px-6">
           <FreeTierAlert/>
-          <Suspense fallback={<LoadingState label="Opening workspace…"/>}>
+          <Suspense fallback={<LoadingState label="Loading…"/>}>
             {activeTab === 'reports' && <ReportsWorkspace/>}
             {activeTab === 'recruitment' && <RecruitmentWorkspace externalSearch={searchQuery} onSearchChange={setSearchQuery}/>}
             {activeTab === 'dashboard' && (user?.role==='admin'?<AdminHome searchQuery={searchQuery} onNavigate={setActiveTab}/>:<Dashboard
@@ -575,7 +576,7 @@ function AdminDashboard() {
             )}
             {activeTab === 'diagnostics' && <DiagnosticsPage />}
             {activeTab === 'candidates' && (
-              candidateMode==='enabled'?<CandidateDirectory externalSearch={searchQuery} onSearchChange={setSearchQuery}/>:candidateMode==='loading'?<LoadingState compact label="Loading Candidate Management…"/>:candidateMode==='error'?<div role="alert">Candidate Management is unavailable.<Button variant="outline" onClick={()=>setCandidateRetry(v=>v+1)}>Retry</Button></div>:<CandidateManagement
+              candidateMode==='enabled'?<CandidateDirectory externalSearch={searchQuery} onSearchChange={setSearchQuery}/>:candidateMode==='loading'?<LoadingState compact label="Loading candidates…"/>:candidateMode==='error'?<div role="alert">The Candidates page is not available right now. Please try again later.<Button variant="outline" onClick={()=>setCandidateRetry(v=>v+1)}>Retry</Button></div>:<CandidateManagement
                 candidates={candidates}
                 assessments={assessments}
                 filterRound={filterRound}
@@ -610,7 +611,7 @@ function AdminDashboard() {
       </div>
 
       {/* Candidate Evaluation Report Workspace */}
-      {isReportOpen && <Suspense fallback={<LoadingState compact label="Opening report…"/>}>
+      {isReportOpen && <Suspense fallback={<LoadingState compact label="Loading report…"/>}>
         <ReportDialog
           isOpen={isReportOpen}
           candidate={reportCandidate}
@@ -631,11 +632,13 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Suspense fallback={<main className="mx-auto max-w-3xl p-6"><LoadingState label="Opening page…"/></main>}>
+        <Suspense fallback={<main className="mx-auto max-w-3xl p-6"><LoadingState label="Loading page…"/></main>}>
           <Routes>
             <Route path="/assessment-access" element={<CandidateAssessmentAccess/>}/>
             <Route path="/candidate-profile/:id" element={<PrivateRoute><CandidateProfileRoute/></PrivateRoute>}/>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<PasswordRecoveryPage key="request" />} />
+            <Route path="/reset-password" element={<PasswordRecoveryPage key="reset" reset />} />
             <Route path="/profile" element={<PrivateRoute><ImpersonationBanner/><ProfilePage/></PrivateRoute>}/>
             <Route path="/account/profile" element={<PrivateRoute><ImpersonationBanner/><ProfilePage/></PrivateRoute>}/>
             <Route path="/auth/google/complete" element={<GoogleCompletePage/>}/>
@@ -683,7 +686,7 @@ function RoleWorkspace() {
   const portalReport=reportRoute&&user?.role==='technical_interviewer'&&portalsEnabled&&location.state?.returnTo;
   const closePortalReport=()=>navigate(-1);
   if(user&&reportRoute&&!portalReport)return <main className="min-h-screen w-full space-y-5 bg-background p-4 sm:p-6"><Button variant="outline" onClick={()=>navigate(location.state?.returnTo||'/')}>Back to workspace</Button><ReportsWorkspace/></main>;
-  if(reviewer&&portalsEnabled===null)return <main className="flex min-h-screen items-center justify-center bg-background"><LoadingState compact label="Opening your workspace…" className="max-w-sm"/></main>;
+  if(reviewer&&portalsEnabled===null)return <main className="flex min-h-screen items-center justify-center bg-background"><LoadingState compact label="Loading your workspace…" className="max-w-sm"/></main>;
   if(user?.role==='hr'&&hrJobs)return <AdminDashboard key={user?.orgId}/>;
   if (reviewer&&portalsEnabled&&user) return <>
     <RecruitmentWorkspace standalone onOpenJobs={user.role==='hr'&&hasJobAccess(user,'view')?()=>setHrJobs(true):undefined} />
@@ -696,7 +699,7 @@ function RoleWorkspace() {
       </DialogContent>
     </Dialog>}
   </>;
-  if(user&&['technical_interviewer','managerial_interviewer'].includes(user.role))return <main className="min-h-screen bg-background p-8"><h1 className="text-xl font-bold">Interviewer workspace</h1><p className="mt-4">Recruitment portals are not enabled on this backend.</p><div className="mt-5"><ProfileLink/></div><Button className="mt-6" onClick={logout}>Sign out</Button></main>;
-  if (user && ['hr','recruiter','viewer'].includes(user.role) && !hasJobAccess(user,'view')) return <main className="min-h-screen flex items-center justify-center bg-background p-8"><section className="max-w-md rounded-2xl border border-border bg-card p-8"><h1 className="text-xl font-bold">Your account is ready</h1><p className="mt-3 text-sm text-muted-foreground">Your administrator has not granted Jobs access. Contact them to update your permissions.</p><div className="mt-5"><ProfileLink/></div><Button variant="ghost" className="mt-6 underline" onClick={logout}>Sign out</Button></section></main>;
+  if(user&&['technical_interviewer','managerial_interviewer'].includes(user.role))return <main className="min-h-screen bg-background p-8"><h1 className="text-xl font-bold">Interviewer workspace</h1><p className="mt-4">Interview pages are not turned on for your company yet. Please contact your administrator.</p><div className="mt-5"><ProfileLink/></div><Button className="mt-6" onClick={logout}>Sign out</Button></main>;
+  if (user && ['hr','recruiter','viewer'].includes(user.role) && !hasJobAccess(user,'view')) return <main className="min-h-screen flex items-center justify-center bg-background p-8"><section className="max-w-md rounded-2xl border border-border bg-card p-8"><h1 className="text-xl font-bold">Your account is ready</h1><p className="mt-3 text-sm text-muted-foreground">Your administrator has not given you access to Jobs yet. Please ask them to update your permissions.</p><div className="mt-5"><ProfileLink/></div><Button variant="ghost" className="mt-6 underline" onClick={logout}>Sign out</Button></section></main>;
   return <AdminDashboard key={user?.orgId}/>;
 }

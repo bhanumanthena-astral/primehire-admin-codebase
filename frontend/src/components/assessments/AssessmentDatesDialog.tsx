@@ -11,7 +11,7 @@ export function AssessmentDatesDialog({assessment,onClose,onSaved}:{assessment:M
   async function save(event:React.FormEvent) {
     event.preventDefault();setError('');
     if (!start||!end||Date.parse(assessmentFormDate(end))<=Date.now()||end<=start) {
-      setError('Choose a future deadline later than the start date.');return;
+      setError('Choose an end date in the future that is after the start date.');return;
     }
     setBusy(true);
     try {
@@ -19,7 +19,7 @@ export function AssessmentDatesDialog({assessment,onClose,onSaved}:{assessment:M
         expectedRevision:assessment.revision,startDate:assessmentFormDate(start),endDate:assessmentFormDate(end),
       },'PUT');
       onSaved(row);
-    }catch(cause){setError(cause instanceof Error?cause.message:'Could not update assessment dates');}
+    }catch(cause){setError(cause instanceof Error?cause.message:'We could not update the dates. Please try again.');}
     finally{setBusy(false);}
   }
   return <Modal label="Edit assessment dates" onClose={onClose} dismissible={!busy}>

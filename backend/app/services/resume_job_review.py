@@ -12,7 +12,7 @@ async def batches_for(db, user, job_id):
         query['createdBy'] = user.user_id
     batches = await db['resume_intake_batches'].find(query).sort('_id', 1).limit(1001).to_list(1001)
     if len(batches) > 1000:
-        raise HTTPException(422, 'This job has over 1,000 upload batches. Review individual batches.')
+        raise HTTPException(422, 'This job has over 1,000 uploads. Please review them one at a time.')
     return batches
 
 

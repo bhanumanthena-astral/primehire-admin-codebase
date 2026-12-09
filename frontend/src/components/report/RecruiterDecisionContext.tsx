@@ -52,9 +52,9 @@ export default function RecruiterDecisionContext({
   const handleDecision = (choice: 'advance' | 'hold' | 'reject') => {
     setDecision(choice);
     const messages = {
-      advance: 'Marked candidate for advancement to next interview round.',
-      hold: 'Placed candidate on hold pending evaluator review.',
-      reject: 'Marked candidate as not meeting round criteria.',
+      advance: 'Candidate moved forward to the next interview round.',
+      hold: 'Candidate put on hold until the reviewer has looked at them.',
+      reject: 'Candidate marked as not meeting the requirements for this round.',
     };
     toast.success(messages[choice]);
   };
@@ -72,7 +72,7 @@ export default function RecruiterDecisionContext({
             <ClipboardList size={18} />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-foreground">Recruiter Decision Support & Verification</h3>
+            <h3 className="text-sm font-bold text-foreground">Hiring decision help</h3>
             <p className="text-xs text-muted-foreground">
               Evidence-based evaluation alignment for {jobTitle}
             </p>
@@ -120,7 +120,7 @@ export default function RecruiterDecisionContext({
               ? 'Candidate demonstrated solid domain competency across evaluated questions.'
               : techBorderline
               ? 'Candidate demonstrates partial proficiency; live code challenge recommended.'
-              : 'Performance falls below the baseline passing criteria for this position.'}
+              : 'The score is below the level needed for this job.'}
           </p>
         </div>
 
@@ -150,7 +150,7 @@ export default function RecruiterDecisionContext({
             <span className="text-xs font-semibold text-muted-foreground">Integrity Assessment</span>
             {hasProctoringAlerts ? (
               <span className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-warning">
-                <ShieldAlert size={13} /> Audit required
+                <ShieldAlert size={13} /> Needs a closer look
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-success">

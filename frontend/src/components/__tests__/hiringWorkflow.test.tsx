@@ -50,16 +50,16 @@ it('previews selected finalized reports before queueing an HR email',async()=>{
  await userEvent.click(screen.getByText('Share Reports with HR'));
  await screen.findByText(/technical ·/);
  fireEvent.click(screen.getByLabelText('About Copy Report Summary'));
- expect(screen.getByText(/Copies the selected report summaries as plain text/)).toBeVisible();
+ expect(screen.getByText(/Copies the selected report summaries as text/)).toBeVisible();
  fireEvent.click(screen.getByLabelText('About Copy Secure Report Link'));
- expect(screen.getByText(/Recipients must sign in with access/)).toBeVisible();
+ expect(screen.getByText(/People must sign in and have access/)).toBeVisible();
  const writeText=vi.fn().mockResolvedValue(undefined);
  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText}});
  fireEvent.click(screen.getByRole('button',{name:'Copy Report Summary'}));
  await waitFor(()=>expect(writeText).toHaveBeenCalledWith('Technical evidence\n\nManagerial evidence'));
  fireEvent.click(screen.getByRole('button',{name:'Copy Secure Report Link'}));
  await waitFor(()=>expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/reports/applications/app\n\n${window.location.origin}/reports/applications/app`));
- fireEvent.change(screen.getByLabelText('Company-side report template'),{target:{value:'share'}});
+ fireEvent.change(screen.getByLabelText('Company report template'),{target:{value:'share'}});
  fireEvent.click(screen.getByRole('button',{name:'Email Reports'}));
  expect(await screen.findByText('Confirm report email')).toBeVisible();
  expect(request.mock.calls.some(([path])=>path.endsWith('/share'))).toBe(false);
@@ -91,36 +91,36 @@ it('confirms hiring template save only after the backend succeeds and clears sta
  vi.mocked(workflowRequest).mockImplementation(async(path,body)=>body?new Promise(resolve=>{finish=resolve}):settings);
  render(<HiringTemplateSettings/>);
  await screen.findByText(/Approved response/);
- fireEvent.click(screen.getByRole('button',{name:'Save hiring templates'}));
+ fireEvent.click(screen.getByRole('button',{name:'Save templates'}));
  expect(screen.getByRole('button',{name:'Saving…'})).toBeDisabled();
- expect(screen.queryByText('Hiring email templates saved successfully.')).not.toBeInTheDocument();
+ expect(screen.queryByText('Email templates saved.')).not.toBeInTheDocument();
  finish({...settings,revision:2});
- expect(await screen.findByRole('status')).toHaveTextContent('Hiring email templates saved successfully.');
+ expect(await screen.findByRole('status')).toHaveTextContent('Email templates saved.');
  await userEvent.click(screen.getByText(/Approved response/));
  fireEvent.change(screen.getByRole('textbox',{name:'Subject'}),{target:{value:'Changed subject'}});
- expect(screen.queryByText('Hiring email templates saved successfully.')).not.toBeInTheDocument();
+ expect(screen.queryByText('Email templates saved.')).not.toBeInTheDocument();
 });
 it('shows a failed hiring-template save without claiming success',async()=>{
  vi.mocked(workflowRequest).mockImplementation(async(path,body)=>{if(body)throw new Error('Backend unavailable');return {revision:1,templates:[],defaultRejectionId:null}});
  render(<HiringTemplateSettings/>);
- await waitFor(()=>expect(screen.getByRole('button',{name:'Save hiring templates'})).toBeEnabled());
- fireEvent.click(screen.getByRole('button',{name:'Save hiring templates'}));
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Save templates'})).toBeEnabled());
+ fireEvent.click(screen.getByRole('button',{name:'Save templates'}));
  expect(await screen.findByRole('alert')).toHaveTextContent('Backend unavailable');
- expect(screen.queryByText('Hiring email templates saved successfully.')).not.toBeInTheDocument();
+ expect(screen.queryByText('Email templates saved.')).not.toBeInTheDocument();
 });
 
 it('saves a new report-sharing template and persists its deletion',async()=>{
  const empty={revision:1,templates:[],defaultRejectionId:null};
  vi.mocked(workflowRequest).mockImplementation(async(path,body)=>body?{...(body as object),revision:(body as any).expectedRevision+1}:empty);
  render(<HiringTemplateSettings/>);
- await screen.findByRole('button',{name:'Add hiring template'});
- fireEvent.click(screen.getByRole('button',{name:'Add hiring template'}));
- await userEvent.click(screen.getByText(/New hiring template · Rejection Email/));
+ await screen.findByRole('button',{name:'Add template'});
+ fireEvent.click(screen.getByRole('button',{name:'Add template'}));
+ await userEvent.click(screen.getByText(/New email template · Rejection Email/));
  fireEvent.change(screen.getByLabelText('Category'),{target:{value:'report_share'}});
- fireEvent.click(screen.getByRole('button',{name:'Save hiring templates'}));
+ fireEvent.click(screen.getByRole('button',{name:'Save templates'}));
  await waitFor(()=>expect(workflowRequest).toHaveBeenCalledWith('/settings',expect.objectContaining({templates:[expect.objectContaining({category:'report_share'})]}),'PUT'));
  fireEvent.click(screen.getByRole('button',{name:'Delete template'}));
- fireEvent.click(screen.getByRole('button',{name:'Save hiring templates'}));
+ fireEvent.click(screen.getByRole('button',{name:'Save templates'}));
  await waitFor(()=>expect(workflowRequest).toHaveBeenLastCalledWith('/settings',expect.objectContaining({templates:[],expectedRevision:2}),'PUT'));
 });
 

@@ -78,7 +78,7 @@ describe('Job lifecycle presentation (Slice 7)', () => {
 
   it('marks current vs visited vs pending in the stepper', () => {
     render(<LifecycleStepper status="CLOSED" visited={new Set(['DRAFT', 'OPEN', 'CLOSED'])} />);
-    const list = screen.getByRole('list', { name: 'Job lifecycle progress' });
+    const list = screen.getByRole('list', { name: 'Job progress' });
     expect(list).toBeInTheDocument();
     const current = within(list).getByText('CLOSED').closest('li');
     expect(current?.getAttribute('aria-current')).toBe('step');

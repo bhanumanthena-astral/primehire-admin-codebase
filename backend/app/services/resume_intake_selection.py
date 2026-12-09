@@ -30,11 +30,11 @@ def selection(item,batch,job,profile=None):
 
 def require_selection(item,batch,job,profile=None,expected_range_revision=None):
     result=selection(item,batch,job,profile)
-    if not result['range']:raise HTTPException(409,'Select and save the ATS score range for this upload batch before creating candidates.')
+    if not result['range']:raise HTTPException(409,'Choose and save a match score range for this upload before creating candidates.')
     if expected_range_revision is not None and expected_range_revision!=result['rangeRevision']:
-        raise HTTPException(409,'The ATS range changed. Review the current range before confirming.')
+        raise HTTPException(409,'The score range changed. Please review it before confirming.')
     if result['state'] in {'pending','score_failed'}:
-        raise HTTPException(409,'Save any profile corrections and finish ATS scoring before confirming this candidate.')
+        raise HTTPException(409,'Save any corrections and wait for the match score to finish before confirming this candidate.')
     if not result['eligible']:
         raise HTTPException(422,f"ATS {result.get('score',0)}% is outside the selected {result['range']['minimum']}–{result['range']['maximum']}% range. The resume is retained; adjust the range to include it.")
     return result
@@ -57,7 +57,7 @@ async def enqueue_score(db, item, job, *, retry=False, _attempt=0):
         }, {'$set':{'atsState':'queued','atsGeneration':generation,'atsError':None,'atsStale':True}})
         if not outcome.matched_count:
             if _attempt >= 2:
-                raise HTTPException(409, 'Resume scoring changed concurrently. Retry shortly.')
+                raise HTTPException(409, 'This resume was just changed by someone else. Please try again in a moment.')
             fresh = await IntakeRepository(db).get_item(item['_id'], item['orgId'])
             if fresh:
                 return await enqueue_score(db, fresh, job, retry=retry, _attempt=_attempt+1)
