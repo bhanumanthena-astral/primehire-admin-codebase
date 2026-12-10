@@ -276,8 +276,8 @@ async def schedule(db, user, payload, *, existing=None):
                 template=existing.get(field.replace('Id',''))
             if identifier and template is None:raise HTTPException(422,"Select a matching email template")
             selected_templates[field.replace('Id','')]=template
-        from .job_timezone import org_timezone
-        values.update(timezone=await org_timezone(db,user.org_id),**selected_templates,
+        from .job_timezone import interview_timezone
+        values.update(timezone=await interview_timezone(db,user.org_id),noticeRevision=0,**selected_templates,
             sendReminder=send_reminder,reminderMinutes=minutes,
             orgId=user.org_id,
             interviewId=key,
@@ -488,6 +488,8 @@ async def detail(db, user, key):
         serverTime=now(),
         traitConfig=await configured_traits(db,user.org_id,row['jobId'],row['round'],row['interviewerId']),
     )
+    if user.role in MANAGERS:
+        result["deliveryError"] = row.get("deliveryError")
     if "compensation" in fields:
         result["compensation"] = row.get("compensation")
     if "previousReviews" in fields:
@@ -711,6 +713,32 @@ async def finalize_review(db, review):
     )
     from .hiring_workflow import notify_hr_handoff
     await notify_hr_handoff(db,org,row['applicationId'])
+
+
+async def resend_details(db, user, key, payload):
+    """Email the current schedule again, replacing any earlier or unsent message."""
+    writable(user)
+    repo = RecruitmentRepository(db, user.org_id)
+    async with lease(db, user.org_id, [f"interview:{key}"]):
+        row = await repo.interview(key)
+        await interview_allowed(db, user, row)
+        if row["status"] != "scheduled" or aware(row["endsAt"]) <= now():
+            raise HTTPException(409, "Only an upcoming interview's details can be sent again")
+        row = await repo.update(key, payload.expectedRevision, {
+            "noticeRevision": row.get("noticeRevision", 0) + 1,
+            "assignmentEmailQueued": False,
+            # Never releases a candidate invitation that was deliberately held back.
+            "candidateEmailQueued": False,
+        })
+        # The interview lease is held, so no delivery is in flight for it.
+        await db["recruit_email_outbox"].update_many(
+            {"orgId": user.org_id, "entityType": "recruit_interview", "entityKey": key,
+             "kind": {"$in": ["recruit_assignment", "recruit_candidate"]},
+             "status": {"$in": ["pending", "sending"]}},
+            {"$set": {"status": "cancelled", "lastError": "Replaced by updated details"}},
+        )
+        await audit(db, user, "details_resent", key, {"reason": payload.reason})
+    return await detail(db, user, key)
 
 
 async def cancel(db, user, key, payload):

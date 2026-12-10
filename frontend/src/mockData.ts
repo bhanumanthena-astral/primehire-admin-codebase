@@ -1,3 +1,4 @@
+import {istDateTime} from './lib/istTime';
 import { AssessmentProfile, Candidate, MailTemplate, Question } from './types';
 import { primehireClient } from './lib/primehireClient';
 import { toast } from '@/components/ui/toast';
@@ -61,8 +62,8 @@ export function renderTemplate(template: MailTemplate, candidate: Candidate, ass
     '{{candidate_name}}': candidate.name,
     '{{link}}': candidate.link || 'NO_LINK_GENERATED',
     '{{password}}': candidate.password || 'NO_PASSWORD',
-    '{{start_time}}': candidate.startTime ? new Date(candidate.startTime).toLocaleString() : 'N/A',
-    '{{end_time}}': candidate.endTime ? new Date(candidate.endTime).toLocaleString() : 'N/A',
+    '{{start_time}}': candidate.startTime ? istDateTime(candidate.startTime) : 'N/A',
+    '{{end_time}}': candidate.endTime ? istDateTime(candidate.endTime) : 'N/A',
     '{{round_type}}': assessment.roundType,
     '{{job_title}}': assessment.jobTitle,
     '{{company}}': company,

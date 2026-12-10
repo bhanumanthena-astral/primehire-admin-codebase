@@ -27,7 +27,7 @@ class OrgSettings(BaseModel):
     llm_model: str = Field(default="")
     email_from: str = Field(default="noreply@nxtagent.ai")
     reminder_lead_minutes: int = Field(default=15, ge=1)
-    timezone: str = Field(default="UTC", max_length=64)
+    timezone: str = Field(default="Asia/Kolkata", max_length=64)
 
     @field_validator("timezone")
     @classmethod

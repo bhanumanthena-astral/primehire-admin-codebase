@@ -60,7 +60,7 @@ async def auto_close_due_jobs(
     closed: list[str] = []
     for org in orgs:
         org_settings = org.get("settings") or {}
-        tz_name = org_settings.get("timezone") or default_settings()["timezone"]
+        tz_name = org_settings.get("timezone") or "UTC"
         try:
             from zoneinfo import ZoneInfo
 

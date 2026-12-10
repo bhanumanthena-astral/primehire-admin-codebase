@@ -81,7 +81,10 @@ async def jobs(
     query = {"orgId": user.org_id}
     if user.role not in ADMIN:
         if user.role == "technical_interviewer":
-            query['jobId'] = (await visible_query(db, user))['jobId']
+            # Jobs assigned to the developer, plus jobs they are interviewing for.
+            interviewing = await db["recruit_interviews"].distinct("jobId", {
+                "orgId": user.org_id, "interviewerId": user.user_id, "status": {"$ne": "cancelled"}})
+            query["$or"] = [{"assignedDeveloperUserId": user.user_id}, {"jobId": {"$in": interviewing}}]
         elif user.role == "recruiter":
             query["assigneeUserId"] = user.user_id
             query['jobId']=(await visible_query(db,user))['jobId']
@@ -734,6 +737,16 @@ async def reschedule(
     row = await RecruitmentRepository(db, user.org_id).interview(key)
     await interview_allowed(db, user, row)
     return await service.schedule(db, user, payload, existing=row)
+
+
+@router.post("/interviews/{key}/resend-details")
+async def resend_details(
+    key: str,
+    payload: Action,
+    user=Depends(require_permission("recruitment.manage")),
+    db=Depends(database),
+):
+    return await service.resend_details(db, user, key, payload)
 
 
 @router.post("/interviews/{key}/cancel")

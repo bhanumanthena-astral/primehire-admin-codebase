@@ -172,6 +172,8 @@ async def get_org_settings(
     org = await OrganizationRepository(db).get_by_org_id(current_user.org_id)
     merged = dict(default_settings())
     merged.update((org or {}).get("settings") or {})
+    from ..services.job_timezone import interview_zone
+    merged["timezone"] = interview_zone(merged.get("timezone")).key  # legacy UTC default means IST
     # Never leak provider keys through settings (names only, no values here anyway).
     return {"orgId": current_user.org_id, "settings": merged}
 

@@ -145,11 +145,13 @@ def event_id(org, interview, uid, subject):
 
 
 def event_body(row, identifier):
+    from .job_timezone import interview_clock
+    start, end, _, _ = interview_clock(row)
     return {'id': identifier, 'summary': f"Elite HR — {row['round'].title()} interview",
             'description': 'Interview scheduled in Elite HR.' + (f"\nJoin: {row['meetingLink']}" if row.get('meetingLink') else ''),
             'location': row.get('location', ''),
-            'start': {'dateTime': aware(row['startsAt']).astimezone(ZoneInfo(row.get('timezone','UTC'))).isoformat(), 'timeZone':row.get('timezone','UTC')},
-            'end': {'dateTime': aware(row['endsAt']).astimezone(ZoneInfo(row.get('timezone','UTC'))).isoformat(), 'timeZone':row.get('timezone','UTC')},
+            'start': {'dateTime': start.isoformat(), 'timeZone': start.tzinfo.key},
+            'end': {'dateTime': end.isoformat(), 'timeZone': end.tzinfo.key},
             'visibility': 'private', 'transparency': 'opaque',
             'reminders': {'useDefault': False, 'overrides': [{'method': 'popup', 'minutes': row.get('reminderMinutes', 15)}]},
             'extendedProperties': {'private': {'eliteInterview': row['interviewId'], 'eliteOrg': row['orgId']}}}

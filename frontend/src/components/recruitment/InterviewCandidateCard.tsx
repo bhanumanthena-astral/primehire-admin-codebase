@@ -35,6 +35,7 @@ export function InterviewCandidateCard({ row, onOpen, onRoadmap }: {
           <div className="min-w-0">
             <h2 className="break-words text-lg font-bold tracking-tight">{row.candidate.name}</h2>
             <p className="mt-1 break-words text-sm text-muted-foreground">{row.jobTitle}</p>
+            {row.canManage && row.interviewerName && <p className="mt-1 break-words text-sm">Interviewer: <span className="font-medium">{row.interviewerName}</span></p>}
           </div>
         </div>
         <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-border bg-background/60 p-3">

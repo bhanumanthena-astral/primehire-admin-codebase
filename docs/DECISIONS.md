@@ -2170,6 +2170,36 @@ data or private environments. Two repos are optional for production. No auth
 surface, API, backend data behavior, migration or runtime setting changes.
 
 
+### 2026-12-10 — Interview visibility and interview email times
+
+An admin saw 13 interviews for a developer whose portal showed 12, and emails
+showed a 6:40 PM interview as "01:10 PM IST". Visibility: developer access was
+derived only from `jobs.assignedDeveloperUserId`, while scheduling accepts any
+matching interviewer. The assigned interviewer now always sees that interview and
+its application; job assignment still controls the wider queue, shortlisting and
+rejection. Time: organizations are seeded with timezone `UTC` and the built-in
+email printed a literal "IST" after converting to that zone. Interview
+communications now treat `UTC`/invalid as IST, and always label the zone actually
+used; this also corrects existing bookings at send time. The organization setting
+itself is unchanged because job closing depends on it. Add
+`POST /api/recruitment/interviews/{key}/resend-details` (recruitment.manage,
+revision-checked, reason audited, deduplicated) so corrected details can be sent;
+`send-invitation` cannot resend an already queued email. No migration, new
+collection, dependency or environment variable.
+
+IST everywhere (follow-up, 2026-12-10): `org_timezone` reads the seeded `UTC` (or a
+missing/invalid value) as Asia/Kolkata for job dates, reports and emails, and new
+companies start in Asia/Kolkata. Storage stays UTC. Screens use
+`frontend/src/lib/istTime.ts` or `jobTimezone.ts`, never the viewer's clock. Jobs saved
+earlier keep their stored closing instant, so some now display 5h30m later than typed;
+`legacy-wall` jobs keep their old UTC rule. This replaces "the organization setting
+itself is unchanged" above only for how it is read; stored settings are not edited.
+
+Interview reminders: on by default, 15 minutes before, to interviewer and candidate.
+Calendar and talent work now run last and isolated, one bad address no longer blocks
+the other email, and a temporarily failed reminder retries after 45 seconds.
+
+
 ### 2026-12-09 — Interview email templates with sanitized HTML (candidate + company side)
 
 User requests admin-editable interview scheduling templates for the candidate and

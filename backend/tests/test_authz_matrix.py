@@ -239,7 +239,7 @@ for method,suffix in [('GET','/capabilities'),('GET','/jobs'),('GET','/applicati
     ('PUT','/interviews/missing/compensation'),('POST','/interviews/missing/offer'),('POST','/interviews/missing/questions'),('PUT','/interviews/missing/questions')]:
     AUTHZ_MATRIX.append((method,'/api/recruitment'+suffix,_RECRUIT_READERS,['viewer']))
 for method,suffix in [('GET','/staff'),('POST','/interviews'),('PUT','/interviews/missing'),('POST','/interviews/missing/cancel'),
-    ('POST','/interviews/missing/send-invitation'),('POST','/interviews/missing/confirm-rejection')]:
+    ('POST','/interviews/missing/send-invitation'),('POST','/interviews/missing/resend-details'),('POST','/interviews/missing/confirm-rejection')]:
     AUTHZ_MATRIX.append((method,'/api/recruitment'+suffix,['super_admin','admin','recruiter'],['viewer','hr','technical_interviewer','managerial_interviewer']))
 AUTHZ_MATRIX.append(('POST','/api/recruitment/interviews/missing/review',['super_admin','admin','hr','technical_interviewer','managerial_interviewer'],['viewer','recruiter']))
 for method in ['GET','PUT']:

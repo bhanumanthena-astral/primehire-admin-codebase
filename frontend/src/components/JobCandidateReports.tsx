@@ -1,3 +1,4 @@
+import {istDateTime} from '../lib/istTime';
 import {JobScoreFilter,matchingApplications} from './JobScoreFilter';
 import React, {useEffect, useState} from 'react';
 import {CalendarDays, FileText, RefreshCw} from 'lucide-react';
@@ -61,7 +62,7 @@ export function JobCandidateReports({job,onSchedule,completedOnly,onScheduleSele
             <TableCell className="tabular-nums">{row.atsScore??'Pending'}</TableCell>
             <TableCell><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{stageLabel(row.currentStage)}</span></TableCell>
             <TableCell className="tabular-nums">{assessmentScoreLabel(row)}</TableCell>
-            {completedOnly&&<><TableCell>{row.assessment?.status||"Unavailable"}</TableCell><TableCell>{row.assessment?.completedAt?new Date(row.assessment.completedAt).toLocaleString():"Unavailable"}</TableCell></>}
+            {completedOnly&&<><TableCell>{row.assessment?.status||"Unavailable"}</TableCell><TableCell>{row.assessment?.completedAt?istDateTime(row.assessment.completedAt):"Unavailable"}</TableCell></>}
             <TableCell><div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" disabled={!canViewReports||!hasReport} title={!hasReport?'The report is not ready yet':undefined} onClick={()=>setReport(row)}><FileText className="mr-1.5 h-3.5 w-3.5"/>View report</Button>
               <Button variant="outline" size="sm" disabled={!canSchedule} title={terminal?'This application is no longer active':!canManage?'You need permission to schedule interviews':undefined} onClick={()=>onSchedule(row)}><CalendarDays className="mr-1.5 h-3.5 w-3.5"/>{row.activeInterview?'Reschedule interview':'Schedule interview'}</Button>

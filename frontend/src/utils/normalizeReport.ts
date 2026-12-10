@@ -37,14 +37,18 @@ export function shortId(id: string | null | undefined, len = 8): string {
 export function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return 'N/A';
   try {
-    const d = new Date(dateStr.replace(' ', 'T'));
+    // Report times without a zone are already IST.
+    const iso = dateStr.replace(' ', 'T');
+    const d = new Date(/T\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(iso) ? iso + '+05:30' : iso);
+    if (Number.isNaN(d.getTime())) return dateStr;
     return d.toLocaleString('en-US', {
+      timeZone: 'Asia/Kolkata',
       day: '2-digit',
       month: 'short',
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-    });
+    }) + ' IST';
   } catch {
     return dateStr;
   }

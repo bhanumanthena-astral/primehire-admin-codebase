@@ -74,29 +74,35 @@ async def app_allowed(db, user, key):
     )
     if not app:
         raise HTTPException(404, "Application not found")
-    if user.role in MANAGERS or user.role == 'technical_interviewer':
+    if user.role in MANAGERS:
         await job_allowed(db, user, app["jobId"])
-    else:
-        if app['jobId'] in await review_jobs(db, user):
-            return app
-        assigned = await db["recruit_interviews"].find_one(
-            {
-                "orgId": user.org_id,
-                "applicationId": key,
-                "interviewerId": user.user_id,
-                "status": {"$ne": "cancelled"},
-            }
-        )
-        if not assigned:
+        return app
+    if user.role != 'technical_interviewer' and app['jobId'] in await review_jobs(db, user):
+        return app
+    # Being the assigned interviewer is enough for every round. It must not depend
+    # on which developer the job is currently assigned to.
+    assigned = await db["recruit_interviews"].find_one(
+        {
+            "orgId": user.org_id,
+            "applicationId": key,
+            "interviewerId": user.user_id,
+            "status": {"$ne": "cancelled"},
+        }
+    )
+    if not assigned:
+        if user.role != 'technical_interviewer':
             raise HTTPException(404, "Application not found")
+        await job_allowed(db, user, app["jobId"])
     return app
 
 
 async def interview_allowed(db, user, row, *, review=False):
-    if user.role in MANAGERS or user.role == 'technical_interviewer':
+    if user.role in MANAGERS:
         await job_allowed(db, user, row["jobId"])
     elif row["interviewerId"] != user.user_id:
-        raise HTTPException(404, "Interview not found")
+        if user.role != 'technical_interviewer':
+            raise HTTPException(404, "Interview not found")
+        await job_allowed(db, user, row["jobId"])
     if review and row["interviewerId"] != user.user_id:
         raise HTTPException(403, "Only the assigned interviewer can submit this review")
     return row
@@ -105,13 +111,6 @@ async def interview_allowed(db, user, row, *, review=False):
 async def visible_query(db, user):
     if user.role in ADMIN:
         return {"orgId": user.org_id}
-    if user.role == 'technical_interviewer':
-        rows = await db['jobs'].find(
-            {'orgId': user.org_id, 'assignedDeveloperUserId': user.user_id}, {'jobId': 1}
-        ).limit(5001).to_list(5001)
-        if len(rows) > 5000:
-            raise HTTPException(422, "There are too many results. Please narrow your filters.")
-        return {'orgId': user.org_id, 'jobId': {'$in': [row['jobId'] for row in rows]}}
     if user.role == "recruiter":
         from .job_permissions import job_access
         actor=await db['users'].find_one({'orgId':user.org_id,'userId':user.user_id},{'jobAccess':1})
@@ -142,10 +141,19 @@ async def visible_query(db, user):
     )
     if len(rows) > 5000:
         raise HTTPException(422, "There are too many results. Please narrow your filters.")
+    if user.role == 'technical_interviewer':
+        jobs = await db['jobs'].find(
+            {'orgId': user.org_id, 'assignedDeveloperUserId': user.user_id}, {'jobId': 1}
+        ).limit(5001).to_list(5001)
+        if len(jobs) > 5000:
+            raise HTTPException(422, "There are too many results. Please narrow your filters.")
+        job_ids = [job['jobId'] for job in jobs]
+    else:
+        job_ids = await review_jobs(db, user)
     return {
         "orgId": user.org_id,
         "$or": [{"applicationId": {"$in": list({r["applicationId"] for r in rows})}},
-                {"jobId": {"$in": await review_jobs(db, user)}}],
+                {"jobId": {"$in": job_ids}}],
     }
 
 

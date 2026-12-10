@@ -1,6 +1,7 @@
 /** Job form wall-clock values use the organization timezone, not browser timezone. */
 let zone = 'Asia/Kolkata';
-export function setJobTimezone(value: string) { zone = value; }
+// "UTC" is only the seeded company default, never a real choice, so it means IST.
+export function setJobTimezone(value: string) { zone = /^(etc\/)?(utc|gmt)$/i.test(value) ? 'Asia/Kolkata' : value; }
 export function jobTimezone() { return zone; }
 export function jobLocalInput(iso?: string | null): string {
   if (!iso || Number.isNaN(new Date(iso).getTime())) return '';
@@ -23,7 +24,7 @@ export function jobUtcInput(local: string): string {
 }
 export function jobDate(iso?: string | null): string {
   if (!iso || Number.isNaN(new Date(iso).getTime())) return '—';
-  return new Intl.DateTimeFormat('en-IN', {timeZone: zone, dateStyle: 'medium', timeStyle: 'short'}).format(new Date(iso));
+  return new Intl.DateTimeFormat('en-IN', {timeZone: zone, dateStyle: 'medium', timeStyle: 'short'}).format(new Date(iso)) + (zone === 'Asia/Kolkata' ? ' IST' : '');
 }
 export function jobDateBoundary(value: string, end = false): string | undefined {
   if (!value) return undefined;

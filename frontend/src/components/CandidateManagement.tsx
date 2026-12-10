@@ -1,3 +1,4 @@
+import {istDate} from '../lib/istTime';
 import {Button} from '@/components/ui/button';
 import {AppSelect} from '@/src/components/ui/AppSelect';
 import {Modal} from './ui/Modal';
@@ -617,7 +618,7 @@ export default function CandidateManagement({
                       )}
                     </TableCell>
                     <TableCell className="text-xs font-mono text-muted-foreground tnum tabular-nums">
-                      {c.assignedDate ? new Date(c.assignedDate).toLocaleDateString() : 'Unassigned'}
+                      {c.assignedDate ? istDate(c.assignedDate) : 'Unassigned'}
                     </TableCell>
                     <TableCell className="text-xs font-mono text-foreground tnum tabular-nums">
                       {c.submittedDate || <span className="text-muted-foreground italic text-[0.6875rem]">Pending</span>}

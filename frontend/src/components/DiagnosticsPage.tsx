@@ -1,3 +1,4 @@
+import {istDateTime} from '../lib/istTime';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 import StatusMark from './reactbits/StatusMark';
@@ -98,7 +99,7 @@ export default function DiagnosticsPage() {
             {Date.now() - Date.parse(data.capacity.checkedAt) > 60000 && <p role="alert" className="text-sm text-destructive">Capacity readings are out of date. Please check that resume processing is running.</p>}
             {data.capacity.reasons.map(reason => <p key={reason} role={data.capacity?.state === 'paused' ? 'alert' : 'status'} className="text-sm">{reason}</p>)}
             <p className="text-xs opacity-70">Resume reading and new uploads pause automatically when free capacity drops below 30%. This only checks the server itself, so also review your hosting plan and usage limits with your provider.</p>
-            {!!data.capacityAlerts?.length && <details><summary className="cursor-pointer text-sm">Recent capacity warnings</summary>{data.capacityAlerts.map((alert, i) => <p key={i} className="mt-2 text-xs">{new Date(alert.checkedAt).toLocaleString()} · {capacityStateLabel(alert.state)} · {alert.reasons.join(' ')}</p>)}</details>}
+            {!!data.capacityAlerts?.length && <details><summary className="cursor-pointer text-sm">Recent capacity warnings</summary>{data.capacityAlerts.map((alert, i) => <p key={i} className="mt-2 text-xs">{istDateTime(alert.checkedAt)} · {capacityStateLabel(alert.state)} · {alert.reasons.join(' ')}</p>)}</details>}
           </section>}
           <div className="flex flex-wrap gap-2 text-sm">
             <span>Emails: {Object.entries(data.outbox).map(([k, v]) => `${v} ${emailStatusLabel[k] ?? k}`).join(' · ') || 'none yet'}</span>

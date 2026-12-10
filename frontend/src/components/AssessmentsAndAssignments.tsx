@@ -1,3 +1,4 @@
+import { istDate, istDateTime, istInput, istToIso } from '../lib/istTime';
 import { authFetch } from '../lib/authFetch';
 import { AssessmentMailPicker } from './AssessmentMailPicker';
 import {Job, updateJob} from '../lib/hiringApi';
@@ -678,8 +679,8 @@ export default function AssessmentsAndAssignments({
               jobDescription: formJobDescription,
               language: formLanguage,
               questions: formQuestions,
-              startDate: new Date(formStartDate).toISOString(),
-              endDate: new Date(formEndDate).toISOString()
+              startDate: istToIso(formStartDate),
+              endDate: istToIso(formEndDate)
             };
           }
           return a;
@@ -714,8 +715,8 @@ export default function AssessmentsAndAssignments({
         roundType: formRoundType,
         isActive: true,
         questions: formQuestions,
-        startDate: new Date(formStartDate).toISOString(),
-        endDate: new Date(formEndDate).toISOString()
+        startDate: istToIso(formStartDate),
+        endDate: istToIso(formEndDate)
       };
 
       // Call the real API (no silent fallback)
@@ -758,17 +759,7 @@ export default function AssessmentsAndAssignments({
       ? {...question,criteria:question.criteria||question.referenceAnswer||''}:question));
 
     // Convert ISO string back to local datetime-local format: 'YYYY-MM-DDTHH:mm'
-    const formatToDatetimeLocal = (isoStr?: string) => {
-      if (!isoStr) return '';
-      try {
-        const d = new Date(isoStr);
-        if (isNaN(d.getTime())) return '';
-        const pad = (num: number) => num.toString().padStart(2, '0');
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-      } catch {
-        return '';
-      }
-    };
+    const formatToDatetimeLocal = istInput;
 
     setFormStartDate(managed?assessmentInputDate(asm.startDate):formatToDatetimeLocal(asm.startDate));
     setFormEndDate(managed?assessmentInputDate(asm.endDate):formatToDatetimeLocal(asm.endDate));
@@ -867,17 +858,7 @@ export default function AssessmentsAndAssignments({
       return;
     }
     // Pre-fill with current schedule or empty
-    const formatToDatetimeLocal = (isoStr?: string | null) => {
-      if (!isoStr) return '';
-      try {
-        const d = new Date(isoStr);
-        if (isNaN(d.getTime())) return '';
-        const pad = (num: number) => num.toString().padStart(2, '0');
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-      } catch {
-        return '';
-      }
-    };
+    const formatToDatetimeLocal = istInput;
     setRescheduleStartTime(formatToDatetimeLocal(cand.startTime));
     setRescheduleEndTime(formatToDatetimeLocal(cand.endTime));
     setRescheduleCandId(candId);
@@ -901,8 +882,8 @@ export default function AssessmentsAndAssignments({
 
     setIsRescheduling(true);
     try {
-      const startIso = new Date(rescheduleStartTime).toISOString();
-      const endIso = new Date(rescheduleEndTime).toISOString();
+      const startIso = istToIso(rescheduleStartTime);
+      const endIso = istToIso(rescheduleEndTime);
 
       const updated = await mockRescheduleInterview(rescheduleCandId, candidates, startIso, endIso);
       onSetCandidates(updated);
@@ -1585,13 +1566,13 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
         if (!start) {
           start = new Date().toISOString();
         } else {
-          start = new Date(start).toISOString();
+          start = istToIso(start);
         }
 
         if (!end) {
           end = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
         } else {
-          end = new Date(end).toISOString();
+          end = istToIso(end);
         }
 
         return {
@@ -1695,10 +1676,10 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
     let finalEnd = manualEndTime.trim();
 
     if (!finalStart) {
-      finalStart = new Date().toISOString().substring(0, 16); // Local format or ISO
+      finalStart = istInput(new Date());
     }
     if (!finalEnd) {
-      finalEnd = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().substring(0, 16);
+      finalEnd = istInput(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000));
     }
 
     const newRowObj = {
@@ -1884,15 +1865,15 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
 
                     {/* Dates detail */}
                     <div className="text-[0.6875rem] text-muted-foreground mt-4 space-y-0.5">
-                      <div>Created: {new Date(asm.createdAt).toLocaleDateString()}</div>
+                      <div>Created: {istDate(asm.createdAt)}</div>
                       {asm.startDate && asm.endDate && (
                         <div className="text-muted-foreground font-medium">
-                          Active Window: {new Date(asm.startDate).toLocaleDateString()} - {new Date(asm.endDate).toLocaleDateString()}
+                          Active Window: {istDate(asm.startDate)} - {istDate(asm.endDate)}
                         </div>
                       )}
                       {!asm.isActive && asm.deactivatedAt && (
                         <div className="text-destructive font-semibold">
-                          Deactivated: {new Date(asm.deactivatedAt).toLocaleDateString()}
+                          Deactivated: {istDate(asm.deactivatedAt)}
                         </div>
                       )}
                     </div>
@@ -2439,7 +2420,7 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                   <div className="p-3 bg-muted/60 border border-border/70 rounded-lg space-y-1 shadow-2xs">
                     <span className="text-muted-foreground font-bold block uppercase tracking-wider text-[0.6875rem]">Created on</span>
                     <span className="font-bold text-foreground text-xs block">
-                      {new Date(activeAssessment.createdAt).toLocaleDateString()}
+                      {istDate(activeAssessment.createdAt)}
                     </span>
                   </div>
                   <div className="p-3 bg-muted/60 border border-border/70 rounded-lg space-y-1 shadow-2xs">
@@ -3181,17 +3162,17 @@ Duplicate User,curie@sorbonne.fr,+1-555-0000,2026-07-09T10:00:00Z,2026-07-09T12:
                             {c.inviteSentAt && (
                               <div className="text-[0.6875rem] leading-tight">
                                 <span className="text-muted-foreground block">Invited on:</span>
-                                <span className="text-muted-foreground">{new Date(c.inviteSentAt).toLocaleString()}</span>
+                                <span className="text-muted-foreground">{istDateTime(c.inviteSentAt)}</span>
                               </div>
                             )}
                             {c.lastReminderSentAt && (
                               <div className="text-[0.6875rem] leading-tight">
                                 <span className="text-muted-foreground block">Last reminder:</span>
-                                <span className="text-muted-foreground">{new Date(c.lastReminderSentAt).toLocaleString()}</span>
+                                <span className="text-muted-foreground">{istDateTime(c.lastReminderSentAt)}</span>
                               </div>
                             )}
                             <div className="text-[0.6875rem] text-muted-foreground font-mono">
-                              Ends: {new Date(c.endTime).toLocaleDateString()}
+                              Ends: {istDate(c.endTime)}
                             </div>
                           </div>
                         </TableCell>

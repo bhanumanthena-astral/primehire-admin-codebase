@@ -47,10 +47,10 @@ class VersionAction(BaseModel):
 async def capabilities(response:Response,user=Depends(require_permission('reports.view')),db=Depends(database)):
     private(response)
     await service.scope(db,user)
-    org=await db.organizations.find_one({'orgId':user.org_id},{'settings.timezone':1}) or {}
+    from ..services.job_timezone import org_timezone
     return {'enabled':True,'canRefresh':'reports.refresh' in user.permissions and not user.impersonating,
         'canExport':'reports.export' in user.permissions,'canManageVersions':'reports.manage_versions' in user.permissions and not user.impersonating,
-        'supportedRoundSchemas':['BASIC','TECHNICAL'],'timezone':(org.get('settings') or {}).get('timezone') or 'Asia/Kolkata'}
+        'supportedRoundSchemas':['BASIC','TECHNICAL'],'timezone':await org_timezone(db,user.org_id)}
 
 
 @router.get('/reports')

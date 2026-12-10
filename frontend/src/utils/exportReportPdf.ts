@@ -1,3 +1,4 @@
+import {istDate} from '../lib/istTime';
 import {drawMcqPdf} from './mcqPdf';
 import type { RefObject } from 'react';
 import type { NormalizedReport, Insights, NormalizedQuestion } from './normalizeReport';
@@ -590,7 +591,7 @@ export function exportInteractiveHtmlReport({
     <div class="header">
       <div class="brand">PrimeHire · VILS AI Candidate Report</div>
       <h1 class="title">${escapeHtml(candidate.name)}</h1>
-      <p class="meta">${escapeHtml(assessment.jobTitle)} · ${round} Round · Generated: ${new Date().toLocaleDateString()}</p>
+      <p class="meta">${escapeHtml(assessment.jobTitle)} · ${round} Round · Generated: ${istDate(new Date())}</p>
     </div>
 
     <div class="scores-grid">

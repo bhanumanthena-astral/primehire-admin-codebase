@@ -4,7 +4,6 @@ import asyncio
 import json
 import logging
 from html import escape
-from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 from ..config import settings
 from ..models.outbox import EmailOutboxRepository
@@ -13,6 +12,8 @@ from .outbox_crypto import encrypt_body, decrypt_body
 from .recruitment_mail import send_via_zepto, recipient_allowed, EmailSendError, dry_run
 from .company_settings import mail_configuration, company_sender_name, CompanyMailError
 from .recruitment import finish_pending, finalize_review
+from .interview_templates import heading as interview_heading
+from .job_timezone import interview_clock
 
 logger = logging.getLogger(__name__)
 
@@ -37,22 +38,17 @@ class RecruitmentOutbox(EmailOutboxRepository):
 
 
 def invitation_html(row, name, purpose, sender_name=None):
-    stamp = (
-        aware(row["startsAt"])
-        .astimezone(ZoneInfo(row.get("timezone") or "Asia/Kolkata"))
-        .strftime("%d %B %Y, %I:%M %p IST")
-    )
-    end = (
-        aware(row["endsAt"])
-        .astimezone(ZoneInfo(row.get("timezone") or "Asia/Kolkata"))
-        .strftime("%I:%M %p IST")
-    )
+    start_local, end_local, start_zone, end_zone = interview_clock(row)
+    stamp = f'{start_local.strftime("%d %B %Y, %I:%M %p")} {start_zone}'
+    end = f'{end_local.strftime("%I:%M %p")} {end_zone}'
     candidate = purpose in {"candidate", "candidate_reminder"}
     reminder = purpose in {"reminder", "candidate_reminder"}
     rescheduled = row.get("scheduleRevision", 1) > 1
-    heading = "Interview reminder" if reminder else "Interview rescheduled" if rescheduled else "Interview invitation"
+    heading = interview_heading(row, purpose)
     if reminder:
         intro = "Your interview starts soon."
+    elif row.get("noticeRevision"):
+        intro = "Please use the details below. They replace any earlier email about this interview."
     elif rescheduled:
         intro = "Please use the updated schedule below."
     elif candidate:
@@ -101,9 +97,7 @@ async def enqueue_email(db, row, purpose):
         from .interview_templates import interview_variables, render
         subject, rendered = render(template, await interview_variables(db, row, purpose))
     else:
-        event = "Interview reminder" if purpose in {"reminder", "candidate_reminder"} else (
-            "Interview rescheduled" if row.get("scheduleRevision", 1) > 1 else "Interview invitation"
-        )
+        event = interview_heading(row, purpose)
         subject = f'{event} — {row["round"].title()} — {row.get("jobTitle", "Job")}'
         rendered = invitation_html(row, recipient.get("name", "Candidate"), purpose,
                                    sender_name=await company_sender_name(db, row["orgId"]))
@@ -125,7 +119,9 @@ async def enqueue_email(db, row, purpose):
         to_name=recipient.get("name", ""),
         subject=subject,
         payload_encrypted=encrypt_recruitment_body(body),
-        dedupe_key=f'{row["orgId"]}:{row["interviewId"]}:{row.get("scheduleRevision",1)}:{purpose}',
+        dedupe_key=f'{row["orgId"]}:{row["interviewId"]}:{row.get("scheduleRevision",1)}:{purpose}'
+        # A requested resend is a new message; each request still sends only once.
+        + (f':resend{row["noticeRevision"]}' if row.get("noticeRevision") and purpose in {"assignment", "candidate"} else ""),
     )
     await db["recruit_email_outbox"].update_one(
         {"orgId": row["orgId"], "messageId": msg["messageId"]},
@@ -208,6 +204,11 @@ async def deliver(db, msg):
         await repo.mark_failed(
             key, org, str(exc) if isinstance(exc, CompanyMailError) else f"Email provider refused message (HTTP {status}; codes {','.join(codes)})" if permanent else "Email provider unavailable; retry scheduled", retryable=not permanent
         )
+        if not permanent and msg.get("kind") in {"recruit_reminder", "recruit_candidate_reminder"}:
+            from datetime import timedelta
+            # The normal five-minute backoff would outlast a 15-minute reminder.
+            await repo.coll.update_one({"orgId": org, "messageId": key, "status": "pending"},
+                                       {"$set": {"nextRetryAt": now() + timedelta(seconds=45)}})
         return
     except HTTPException as exc:
         await repo.mark_failed(key,org,str(exc.detail),retryable=False)
@@ -219,11 +220,10 @@ async def deliver(db, msg):
 async def tick(db):
     from .hiring_workflow import queue_rejection
     async for application in db.applications.find({"currentStage":"REJECTED","rejectionMail.queued":False}).limit(25):
-        await queue_rejection(db,application)
-    from .google_calendar import tick as sync_google_calendar
-    await sync_google_calendar(db)
-    from .talent import tick as match_talent
-    await match_talent(db)
+        try:
+            await queue_rejection(db,application)
+        except Exception:
+            logger.warning("Rejection email deferred", extra={"applicationId": application.get("applicationId")})
     for review in [
         r async for r in db["recruit_reviews"].find({"applied": False}).limit(25)
     ]:
@@ -263,6 +263,7 @@ async def tick(db):
             )
     query = {
         "status": "scheduled",
+        "endsAt": {"$gt": now()},
         "$or": [
             {"assignmentEmailQueued": False},
             {"candidateEmailRequested": True, "candidateEmailQueued": {"$ne": True}},
@@ -282,33 +283,52 @@ async def tick(db):
                 if row["status"] != "scheduled":
                     continue
                 changes = {}
-                if not row.get("assignmentEmailQueued"):
-                    await enqueue_email(db, row, "assignment")
+                failed = False
+
+                async def queued(purpose):
+                    """One person's bad address must not stop anyone else's email."""
+                    nonlocal failed
+                    try:
+                        await enqueue_email(db, row, purpose)
+                        return True
+                    except Exception:
+                        failed = True
+                        return False
+
+                repo = RecruitmentRepository(db, row["orgId"])
+                if not row.get("assignmentEmailQueued") and await queued("assignment"):
                     changes["assignmentEmailQueued"] = True
-                    await RecruitmentRepository(db, row["orgId"]).notify(
+                    await repo.notify(
                         row["interviewerId"],
                         f'{row["interviewId"]}:{row.get("scheduleRevision",1)}:assigned',
                         "interview_assigned",
                         row["interviewId"],
                         row["applicationId"],
                     )
-                if row.get("candidateEmailRequested") and not row.get(
-                    "candidateEmailQueued"
+                if (
+                    row.get("candidateEmailRequested")
+                    and not row.get("candidateEmailQueued")
+                    and await queued("candidate")
                 ):
-                    await enqueue_email(db, row, "candidate")
                     changes["candidateEmailQueued"] = True
                 if not row.get("reminderQueued") and aware(
                     row["reminderAt"]
                 ) <= now() < aware(row["startsAt"]):
-                    await enqueue_email(db, row, "reminder")
-                    await enqueue_email(db, row, "candidate_reminder")
-                    changes["reminderQueued"] = True
-                    await RecruitmentRepository(db, row["orgId"]).notify(
+                    both = [await queued("reminder"), await queued("candidate_reminder")]
+                    # Message dedupe keys stop the half that worked from sending twice.
+                    if all(both):
+                        changes["reminderQueued"] = True
+                    await repo.notify(
                         row["interviewerId"],
                         f'{row["interviewId"]}:{row["revision"]}:reminder',
                         "interview_reminder",
                         row["interviewId"],
                         row["applicationId"],
+                    )
+                if failed:
+                    await db["recruit_interviews"].update_one(
+                        {"orgId": row["orgId"], "interviewId": row["interviewId"]},
+                        {"$set": {"deliveryError": "Notification setup unavailable; check email configuration"}},
                     )
                 if changes:
                     await db["recruit_interviews"].update_one(
@@ -317,7 +337,7 @@ async def tick(db):
                             "interviewId": row["interviewId"],
                             "revision": row["revision"],
                         },
-                        {"$set": changes, "$unset": {"deliveryError": ""}},
+                        {"$set": changes, **({} if failed else {"$unset": {"deliveryError": ""}})},
                     )
         except Exception as exc:
             if not isinstance(exc, HTTPException):
@@ -391,6 +411,14 @@ async def tick(db):
         {"$set": {"expiresAt": now() + timedelta(seconds=60), "healthyAt": now()}},
         upsert=True,
     )
+    # Last, and isolated: calendar and matching work must never hold up email.
+    from .google_calendar import tick as sync_google_calendar
+    from .talent import tick as match_talent
+    for name, work in (("calendar", sync_google_calendar), ("talent", match_talent)):
+        try:
+            await work(db)
+        except Exception:
+            logger.warning("Background %s work deferred", name)
 
 
 async def run(db):

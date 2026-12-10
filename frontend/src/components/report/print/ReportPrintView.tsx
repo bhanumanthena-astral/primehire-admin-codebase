@@ -1,3 +1,4 @@
+import {istDateTime} from '../../../lib/istTime';
 import McqAnswerReview from '../McqAnswerReview';
 import {ProviderAnalysis,AnswerAnalysis} from '../ProviderAnalysis';
 import type { CSSProperties } from 'react';
@@ -181,7 +182,7 @@ export default function ReportPrintView({
           textAlign: 'center',
         }}
       >
-        Generated on {new Date().toLocaleString()} — Confidential Report
+        Generated on {istDateTime(new Date())} — Confidential Report
       </div>
     </div>
   );

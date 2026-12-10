@@ -48,6 +48,8 @@ export type Interview = {
   jobId: string;
   round: Round;
   interviewerId: string;
+  interviewerName?: string;
+  deliveryError?: string | null;
   startsAt: string;
   endsAt: string;
   meetingLink: string;

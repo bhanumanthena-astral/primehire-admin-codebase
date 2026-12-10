@@ -7,7 +7,6 @@ HTML-escaped before insertion, so candidate or job data can never inject markup.
 
 import re
 from html import escape
-from zoneinfo import ZoneInfo
 
 import nh3
 
@@ -131,21 +130,21 @@ def render(template: dict, variables: dict) -> tuple[str, str]:
 def heading(row: dict, purpose: str) -> str:
     if purpose in {"reminder", "candidate_reminder"}:
         return "Interview reminder"
+    if row.get("noticeRevision"):
+        return "Updated interview details"
     return "Interview rescheduled" if row.get("scheduleRevision", 1) > 1 else "Interview invitation"
 
 
 def schedule_values(row: dict) -> dict:
-    zone = ZoneInfo(row.get("timezone") or "Asia/Kolkata")
-    from ..models.recruitment import aware
+    from .job_timezone import interview_clock
 
-    start = aware(row["startsAt"]).astimezone(zone)
-    end = aware(row["endsAt"]).astimezone(zone)
+    start, end, start_zone, end_zone = interview_clock(row)
     return {
         "round_type": str(row.get("round", "")).title(),
         "job_title": row.get("jobTitle") or "Job",
         "interview_date": start.strftime("%A, %d %B %Y"),
-        "start_time": start.strftime("%I:%M %p %Z").lstrip("0"),
-        "end_time": end.strftime("%I:%M %p %Z").lstrip("0"),
+        "start_time": f'{start.strftime("%I:%M %p").lstrip("0")} {start_zone}',
+        "end_time": f'{end.strftime("%I:%M %p").lstrip("0")} {end_zone}',
         "meeting_link": row.get("meetingLink") or "",
         "location": row.get("location") or "",
     }

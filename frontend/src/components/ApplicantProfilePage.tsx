@@ -1,3 +1,4 @@
+import {istDate,istDateTime} from '../lib/istTime';
 import {ApplicationEmailStatus} from './ApplicationEmailStatus';
 import {friendlyStatus} from '../lib/friendlyLabels';
 import {RejectionPreview} from './RejectionPreview';
@@ -99,7 +100,7 @@ export default function ApplicantProfilePage({
       <SectionHeader
         eyebrow="Candidate profile"
         title={applicant.name}
-        subtitle={`Applicant since ${new Date(applicant.createdAt).toLocaleDateString()}`}
+        subtitle={`Applicant since ${istDate(applicant.createdAt)}`}
       />
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
@@ -125,7 +126,7 @@ export default function ApplicantProfilePage({
         </div>
         <p className="text-xs opacity-70">
           Consent: {applicant.consent?.source || '—'} / {applicant.consent?.textVersion || '—'}
-          {applicant.retentionUntil ? ` · retained until ${new Date(applicant.retentionUntil).toLocaleDateString()}` : ''}
+          {applicant.retentionUntil ? ` · retained until ${istDate(applicant.retentionUntil)}` : ''}
         </p>
       </div>
 
@@ -211,7 +212,7 @@ export default function ApplicantProfilePage({
               {entries.length === 0 && <p className="text-xs opacity-60">No transitions yet.</p>}
               {entries.map((t) => (
                 <p key={t.historyId} className="text-xs">
-                  <span className="font-mono opacity-60">{new Date(t.transitionAt).toLocaleString()}</span>{' '}
+                  <span className="font-mono opacity-60">{istDateTime(t.transitionAt)}</span>{' '}
                   {t.fromStage || '∅'} → <strong>{t.toStage}</strong>{' '}
                   <span className="opacity-70">· {t.reason || 'no reason'}</span>
                 </p>

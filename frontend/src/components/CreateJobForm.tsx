@@ -968,11 +968,11 @@ export default function CreateJobForm({
                 placeholder="Choose who will manage this job first"
                 className="ehr-input cursor-not-allowed bg-muted px-3 py-2 text-[0.84375rem]" />
             </div>
-            <Field label="Opened At" required error={err('openedAt')} badge={aiBadgeFor('openedAt')} aiNote={aiNoteFor('openedAt')}>
+            <Field label="Opened At (IST)" required error={err('openedAt')} badge={aiBadgeFor('openedAt')} aiNote={aiNoteFor('openedAt')}>
               <Input type="datetime-local" value={draft.openedAt} onChange={(e) => set('openedAt', e.target.value)}
                 className="ehr-input px-3 py-2 text-[0.84375rem]" aria-label="Opened At" />
             </Field>
-            <Field label="Closes At" required error={err('closesAt')} badge={aiBadgeFor('closesAt')} aiNote={aiNoteFor('closesAt')}>
+            <Field label="Closes At (IST)" required error={err('closesAt')} badge={aiBadgeFor('closesAt')} aiNote={aiNoteFor('closesAt')}>
               <Input type="datetime-local" value={draft.closesAt} onChange={(e) => set('closesAt', e.target.value)}
                 className="ehr-input px-3 py-2 text-[0.84375rem]" aria-label="Closes At" />
             </Field>

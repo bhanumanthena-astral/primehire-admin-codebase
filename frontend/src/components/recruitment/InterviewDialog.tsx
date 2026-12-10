@@ -146,7 +146,7 @@ export function InterviewReviewPage({
     ...initial.evaluationDraft?.scorecard,
   });
   const [action, setAction] = useState<
-    "cancel" | "send-invitation" | "confirm-rejection" | null
+    "cancel" | "send-invitation" | "resend-details" | "confirm-rejection" | null
   >(null);
   const [reason, setReason] = useState("");
   const [clock, setClock] = useState(()=>Date.now());
@@ -755,6 +755,16 @@ export function InterviewReviewPage({
               </Button>
               <Button
                 variant="outline"
+                disabled={busy || row.status !== "scheduled"}
+                onClick={() => {
+                  setAction("resend-details");
+                  setReason("");
+                }}
+              >
+                Send details again
+              </Button>
+              <Button
+                variant="outline"
                 disabled={busy}
                 onClick={() =>
                   void run(
@@ -814,6 +824,7 @@ export function InterviewReviewPage({
                     },
                     action === "send-invitation"
                       ? "Invitation is on its way. Check the delivery status below."
+                      : action === "resend-details" ? "Updated details are on their way. Check the delivery status below."
                       : action==="confirm-rejection"?"Candidate rejected. The rejection email is on its way.":"Action recorded.",
                   );
                 }}
@@ -824,6 +835,7 @@ export function InterviewReviewPage({
                     ? "Cancel this interview?"
                     : action === "confirm-rejection"
                       ? "Confirm this rejection?"
+                      : action === "resend-details" ? "Email the current schedule to the interviewer and any invited candidate again?"
                       : "Send the interview schedule to this candidate?"}
                 </h4>
                 <label className="block text-sm">
@@ -854,6 +866,7 @@ export function InterviewReviewPage({
             )}
             <section>
               <h3 className="font-semibold">Email delivery</h3>
+              {row.deliveryError && <p role="alert" className="mt-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{row.deliveryError}</p>}
               {row.emailStatus.length ? (
                 row.emailStatus.map((s, i) => (
                   <div

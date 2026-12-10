@@ -54,6 +54,7 @@ async def test_auto_close_uses_org_tz_boundary(client, mock_db, monkeypatch):
     from app.models.organization import seed_default_org
 
     await seed_default_org(mock_db)
+    await _seed_org(mock_db, tz="UTC")  # legacy company; new ones start in IST
     sa = _sa()
     uid = ensure_user(client, sa)
     now = datetime(2026, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
