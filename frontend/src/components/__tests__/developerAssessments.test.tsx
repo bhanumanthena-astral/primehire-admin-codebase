@@ -137,3 +137,19 @@ it('shows an error when the resume cannot be opened',async()=>{
  fireEvent.click(await screen.findByRole('button',{name:'View resume'}));
  expect(await screen.findByRole('alert')).toHaveTextContent('Resume is unavailable');
 });
+it('rejects a candidate only after a reason is given, and hides Reject without review permission',async()=>{
+ const changed=vi.fn();show(changed);
+ fireEvent.click(await screen.findByRole('button',{name:'Reject'}));
+ const confirm=screen.getByRole('button',{name:'Reject candidate'});
+ expect(confirm).toBeDisabled();
+ fireEvent.change(screen.getByLabelText('Reason'),{target:{value:'Skills do not match'}});
+ fireEvent.click(confirm);
+ await waitFor(()=>expect(recruitmentRequest).toHaveBeenCalledWith('/applications/app/reject',{reason:'Skills do not match'}));
+ await waitFor(()=>expect(changed).toHaveBeenCalled());
+ expect(screen.getByText(/Candidate was rejected/)).toBeVisible();
+});
+it('does not show Reject without review permission',async()=>{
+ render(<MemoryRouter><DeveloperAssessments job={job} canShortlist={false} readOnly={false} onChanged={vi.fn()}/></MemoryRouter>);
+ await screen.findByRole('table',{name:'Candidate assessments'});
+ expect(screen.queryByRole('button',{name:'Reject'})).not.toBeInTheDocument();
+});

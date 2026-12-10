@@ -18,6 +18,7 @@ export type Person = {
 export type Application = {
   developerReviewPending?: boolean;
   developerShortlist?: {userId: string; at: string};
+  developerRejection?: {userId: string; at: string; reason?: string};
   applicationSource?:string;
   invitation?: {status:'not_invited'|'pending'|'invited'|'failed';canInvite:boolean;assessmentId?:string;sentAt?:string;requestedAt?:string};
   invitationDelivery?: {status:string;via?:string;retryId?:string}|null;

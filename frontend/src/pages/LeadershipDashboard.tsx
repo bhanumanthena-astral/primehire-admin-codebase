@@ -193,6 +193,21 @@ function TimingView({data, selected, onSelect}: {data: LeadershipData; selected:
   </>;
 }
 
+/** Unique, readable option labels: same-title roles get a short ID suffix; repeated jobIds are dropped. */
+export function roleOptionLabels(options: LeadershipData['jobOptions']) {
+  const unique = [...new Map(options.map(role => [role.jobId, role])).values()];
+  const counts = new Map<string, number>();
+  const norm = (title: string) => title.trim().replace(/\s+/g, ' ').toLowerCase();
+  for (const role of unique) counts.set(norm(role.title), (counts.get(norm(role.title)) ?? 0) + 1);
+  const labels = new Map<string, string>();
+  for (const role of unique) {
+    const ref = (role.jobKey || role.jobId).replace(/^JOB-/i, '');
+    const short = ref.length > 8 ? ref.slice(-6).toUpperCase() : ref;
+    labels.set(role.jobId, (counts.get(norm(role.title)) ?? 0) > 1 ? `${role.title.trim()} · ${short}` : role.title.trim());
+  }
+  return labels;
+}
+
 export function LeadershipDashboard() {
   const {user, logout} = useAuth();
   const [settingsOpen,setSettingsOpen]=useState(false);
@@ -233,11 +248,7 @@ export function LeadershipDashboard() {
   }
   const matching = data?.days === days && (data.selectedJobId || '') === jobId ? data : null;
   const title = navigation.find(item => item.key === view)!.label;
-  const titleCounts = new Map<string,number>();
-  for (const role of options) {
-    const normalized = role.title.trim().toLowerCase();
-    titleCounts.set(normalized, (titleCounts.get(normalized) ?? 0) + 1);
-  }
+  const roleLabels = roleOptionLabels(options);
   return <div className="ld-workspace">
     <aside className="ld-sidebar">
       <div className="ld-brand"><span>EH</span><div>Elite HR<small>Leadership workspace</small></div></div>
@@ -247,10 +258,7 @@ export function LeadershipDashboard() {
     <main className="ld-main">
       <div className="ld-context"><span>Leadership <ChevronRight size={13}/> {title}</span><ModeToggle/></div>
       <header className="ld-heading"><div><h1>{title}</h1><p>{matching ? 'Updated ' + formatUpdated.format(new Date(matching.generatedAt)) + ' IST' : 'Hiring analytics'}</p></div>
-        <div className="ld-filters"><AppSelect aria-label="Filter by role" value={jobId} onValueChange={setJobId} wrapOptions><option value="">All roles</option>{options.map(role => {
-          const duplicate = (titleCounts.get(role.title.trim().toLowerCase()) ?? 0) > 1;
-          return <option value={role.jobId} key={role.jobId}>{duplicate ? `${role.title} · ${role.jobKey || role.jobId}` : role.title}</option>;
-        })}</AppSelect>
+        <div className="ld-filters"><AppSelect aria-label="Filter by role" value={jobId} onValueChange={setJobId} wrapOptions><option value="">All roles</option>{[...roleLabels].map(([id, label]) => <option value={id} key={id}>{label}</option>)}</AppSelect>
           <AppSelect aria-label="Activity period" value={days} onValueChange={value => setDays(Number(value))}>{[7, 30, 90, 180].map(n => <option key={n} value={n}>Last {n} days</option>)}</AppSelect>
           <Button variant="outline" aria-label="Refresh" disabled={loading} onClick={() => setVersion(n => n + 1)}><RefreshCw size={15} className={loading ? 'animate-spin' : ''}/></Button></div>
       </header>

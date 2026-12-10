@@ -46,6 +46,18 @@ class Strict(BaseModel):
 
 
 
+class ReviewRejection(Strict):
+    reason: str = Field(min_length=3, max_length=500)
+
+    @field_validator('reason')
+    @classmethod
+    def clean_reason(cls, value):
+        value = value.strip()
+        if len(value) < 3:
+            raise ValueError('Please give a reason of at least 3 characters')
+        return value
+
+
 class BulkShortlist(Strict):
     applicationIds: list[str] = Field(min_length=1, max_length=100)
 

@@ -221,3 +221,23 @@ The remote 18-second measurement includes dependency setup, preflight, backup, s
 Backup `elitehr-postgres-20261208T142400Z.enc` was encrypted and passed authenticated decryption verification. A fresh PostgreSQL restore exercise remains unverified for this run.
 
 The deployed parser passed HR, Basic, camelCase-envelope and unavailable-evaluation smoke checks as the unprivileged `elitehr` service account. The matching frontend release is required to display the new HR sections in the browser.
+
+### Observed deployment on December 9, 2026 (interview email templates)
+
+Release `20261209-interview-templates-01` replaced `20261209-password-recovery-01`. It was built from the full working `backend/` tree: 49 changed manifest entries (48 changed files plus the new `app/services/interview_templates.py`), none removed. Before packaging, every file changed by the two previous targeted releases was compared with the local copy; the only differences were reworded user-facing messages, so no live change was lost.
+
+- The server installs **only** `requirements-production.txt`. A new runtime dependency must be pinned there as well as in `requirements.txt` (here `nh3==0.3.8`; it was missing at first and would have stopped the API from starting). `scripts/prepare_oracle_lock.py` now lists `nh3` as a root.
+- A wrapper check that imports `app.main` must run with the **new** release's environment after installation; the previous environment does not have new dependencies.
+- Package tests need `MONGODB_DATABASE=primehire_admin_v2`, which a bare extracted copy does not get from a local `.env`; without it Candidate Management returns 404 and one authorization-matrix row fails.
+
+| Measurement | Observed result |
+| --- | --- |
+| Upload completed | 23:58:31 IST |
+| Remote deployment completed | 23:58:57 IST (about 26 seconds including install, backup and switch) |
+| Exact-package tests | 1,365 passed |
+| Backup | `elitehr-postgres-20261209T182841Z.enc`, encrypted, authenticated decryption verified; restore not exercised |
+| Production readiness | PostgreSQL, storage and scanner all `ok` |
+| Active services | API, resume, assessment and recruitment active from the new release; `nh3` 0.3.8 installed |
+| Release smoke checks | Template routes present, sanitizer strips script/event/`javascript:` content, preset renders, presets reject unauthenticated requests (401) |
+
+Code rollback target: `/opt/elitehr/releases/20261209-password-recovery-01` (use the rollback steps above with that path).

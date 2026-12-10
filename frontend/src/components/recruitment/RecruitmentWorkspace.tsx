@@ -163,6 +163,9 @@ export function RecruitmentWorkspace({
   const [bulkBusy, setBulkBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision((n) => n + 1);
+  // Automatic refreshes run quietly: no loading placeholder, no cleared error, no flicker.
+  const backgroundRefresh = useRef(false);
+  const [loadedOnce, setLoadedOnce] = useState(false);
   const canSchedule = (application:Application) => !application.developerReviewPending && !application.activeInterview && !['HIRED','REJECTED','WITHDRAWN'].includes(application.currentStage);
   useEffect(() => {
     if (externalSearch === undefined || externalSearch === search) return;
@@ -220,8 +223,12 @@ export function RecruitmentWorkspace({
   }, [job, stage, bucket, view]);
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError("");
+    const quiet = backgroundRefresh.current;
+    backgroundRefresh.current = false;
+    if (!quiet) {
+      setLoading(true);
+      setError("");
+    }
     const filter = `jobId=${encodeURIComponent(job)}`;
     const [year, m] = month.split("-").map(Number);
     const next = new Date(Date.UTC(year, m, 1));
@@ -277,12 +284,14 @@ export function RecruitmentWorkspace({
         setApps(a);
         setInterviews(i);
         setNotifications(n);
+        setLoadedOnce(true);
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setError(e.message);
+        // A failed background check keeps the current cards; the next refresh tries again.
+        if (!controller.signal.aborted && !quiet) setError(e.message);
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted && !quiet) setLoading(false);
       });
     return () => controller.abort();
   }, [
@@ -302,8 +311,18 @@ export function RecruitmentWorkspace({
   const viewingCandidate = !!(opened || candidate);
   useEffect(() => {
     if (viewingCandidate) return;
-    const id = setInterval(refresh, 30000);
-    return () => clearInterval(id);
+    const quietRefresh = () => {
+      if (document.hidden) return; // Do not poll a background tab.
+      backgroundRefresh.current = true;
+      refresh();
+    };
+    const id = setInterval(quietRefresh, 30000);
+    const onVisible = () => { if (!document.hidden) quietRefresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [viewingCandidate]);
   async function open(row: Pick<Interview,'interviewId'>, initialTab:'brief'|'reviews'='brief') {
     setError("");
@@ -725,7 +744,7 @@ export function RecruitmentWorkspace({
         <>
           {view === "talent" && caps?.canManage && <TalentPool jobId={job} onReused={refresh}/>}
           {view === 'assessments' && role === 'technical_interviewer' && <DeveloperAssessments job={assessmentJob} canShortlist={!!assessmentJob && !!caps?.reviewJobIds?.includes(assessmentJob.jobId)} readOnly={!!impersonatingUser} onChanged={refresh}/>}
-          {view === "candidates" && (loading ? <Skeleton aria-label="Loading candidates" className="h-64"/> : candidatePipeline)}
+          {view === "candidates" && (loading && !loadedOnce ? <Skeleton aria-label="Loading candidates" className="h-64"/> : <div aria-busy={loading} className={`transition-opacity ${loading ? "opacity-60" : ""}`}>{candidatePipeline}</div>)}
           {view === "tracker" && reviewer && (
             <ReviewerDashboard
               round={role === "managerial_interviewer" ? "managerial" : role === "hr" ? "hr" : "technical"}
@@ -946,7 +965,7 @@ export function RecruitmentWorkspace({
                   </AppSelect>
                 </label>}
               </div>
-              {scheduling ? (loading ? <Skeleton aria-label="Loading" className="h-64"/> : candidatePipeline) : <>{!interviews.items.length ? (
+              {scheduling ? (loading && !loadedOnce ? <Skeleton aria-label="Loading candidates" className="h-64"/> : <div aria-busy={loading} className={`transition-opacity ${loading ? "opacity-60" : ""}`}>{candidatePipeline}</div>) : <>{!interviews.items.length ? (
                 <Empty
                   text={
                     bucket === "pending_review"

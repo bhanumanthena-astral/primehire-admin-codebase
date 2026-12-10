@@ -187,6 +187,72 @@ it('shows an existing booking on the admin card and opens rescheduling instead o
   expect(screen.getByLabelText('Rescheduling reason')).toBeRequired();
 });
 
+describe('automatic refresh', () => {
+  function captureRefreshTimer() {
+    const callbacks: Array<() => void> = [];
+    const real = window.setInterval;
+    const spy = vi.spyOn(window, 'setInterval').mockImplementation(((handler: any, timeout?: number, ...rest: any[]) => {
+      if (timeout === 30000) callbacks.push(handler);
+      return real(handler, timeout, ...rest);
+    }) as typeof window.setInterval);
+    return { callbacks, restore: () => spy.mockRestore() };
+  }
+  function mockPipeline(applicationsCalls: { count: number }, hold?: Promise<unknown>) {
+    vi.mocked(useAuth).mockReturnValue({user:{role:'super_admin'},logout:vi.fn()} as any);
+    vi.mocked(recruitmentRequest).mockImplementation(async path=>{
+      if(path==='/capabilities')return {enabled:true,canManage:true,canAdmin:true,workerReady:true,emailDryRun:true} as any;
+      if(path.startsWith('/applications?')){
+        applicationsCalls.count += 1;
+        if (applicationsCalls.count > 1 && hold) await hold;
+        return {items:[{applicationId:'steady-app',currentStage:'HR_ROUND',candidate:{name:'Steady Candidate'},jobTitle:'Backend Engineer'}],total:1} as any;
+      }
+      if(path.startsWith('/tracker'))return {stages:{HR_ROUND:1},milestones:{},total:1,positions:{total:2,filled:0},interviews:[],timeline:[]} as any;
+      return {items:[],total:0,unread:0} as any;
+    });
+  }
+
+  it('refreshes candidate cards quietly without replacing them with a loading placeholder', async () => {
+    const timer = captureRefreshTimer();
+    const calls = { count: 0 };
+    let release!: (value: unknown) => void;
+    mockPipeline(calls, new Promise(resolve => { release = resolve; }));
+    try {
+      render(<RecruitmentWorkspace/>);
+      fireEvent.click(await screen.findByRole('button', {name: /^Candidates/}));
+      expect(await screen.findByText('Steady Candidate')).toBeVisible();
+      expect(screen.getByRole('heading', {name: 'Candidates'})).toBeVisible();
+      expect(timer.callbacks.length).toBeGreaterThan(0);
+      timer.callbacks.at(-1)!();
+      await waitFor(() => expect(calls.count).toBe(2));
+      // While the background request is still running the cards stay exactly where they were.
+      expect(screen.getByText('Steady Candidate')).toBeVisible();
+      expect(screen.queryByLabelText('Loading candidates')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Loading')).not.toBeInTheDocument();
+      release(undefined);
+      await waitFor(() => expect(screen.getByText('Steady Candidate')).toBeVisible());
+    } finally {
+      timer.restore();
+    }
+  });
+
+  it('does not poll while the browser tab is hidden', async () => {
+    const timer = captureRefreshTimer();
+    const calls = { count: 0 };
+    mockPipeline(calls);
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    try {
+      render(<RecruitmentWorkspace/>);
+      expect(await screen.findByText('Steady Candidate')).toBeVisible();
+      timer.callbacks.at(-1)!();
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(calls.count).toBe(1);
+    } finally {
+      hidden.mockRestore();
+      timer.restore();
+    }
+  });
+});
+
 it('opens a visible candidate-specific roadmap from the tracker card',async()=>{
   vi.mocked(useAuth).mockReturnValue({user:{role:'super_admin'},logout:vi.fn()} as any);
   vi.mocked(recruitmentRequest).mockImplementation(async path=>{

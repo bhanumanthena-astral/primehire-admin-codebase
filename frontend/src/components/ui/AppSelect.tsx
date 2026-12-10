@@ -22,12 +22,12 @@ export function AppSelect({children, value, defaultValue, onValueChange, classNa
   return <Select open={open} onOpenChange={setOpen} items={options} value={value === undefined ? undefined : String(value)}
     defaultValue={defaultValue === undefined ? (value === undefined ? options[0]?.value : undefined) : String(defaultValue)}
     onValueChange={next => {setOpen(false); onValueChange?.(next ?? '');}} name={name} required={required} disabled={disabled}>
-    <SelectTrigger {...props} value={value === undefined ? undefined : String(value)} className={cn('min-h-9 w-full rounded-lg bg-card', className)}>
+    <SelectTrigger {...props} value={value === undefined ? undefined : String(value)} className={cn('min-h-9 w-full rounded-lg bg-card', wrapOptions && 'min-w-0 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate', className)}>
       <SelectValue />
     </SelectTrigger>
     <SelectContent align="start" alignItemWithTrigger={false} className={wrapOptions?'max-w-(--available-width) min-w-0':undefined}>
       {options.map((option, index) => <SelectItem key={`${option.value}-${index}`} value={option.value} data-value={option.value} disabled={option.disabled}
-        className={wrapOptions?'[&>[data-slot=select-item-text]]:min-w-0 [&>[data-slot=select-item-text]]:whitespace-normal [&>[data-slot=select-item-text]]:[overflow-wrap:anywhere]':undefined}>{option.label}</SelectItem>)}
+        className={wrapOptions?'[&>[data-slot=select-item-text]]:min-w-0 [&>[data-slot=select-item-text]]:shrink [&>[data-slot=select-item-text]]:whitespace-normal [&>[data-slot=select-item-text]]:[overflow-wrap:anywhere]':undefined}>{option.label}</SelectItem>)}
     </SelectContent>
   </Select>;
 }

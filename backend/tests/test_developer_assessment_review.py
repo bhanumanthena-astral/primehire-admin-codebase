@@ -57,3 +57,20 @@ async def test_review_scope_and_revocation(client, db):
 async def test_assessment_permission_required(client):
     await assign(client, visibleFields=['skills'])
     assert (await client.post('/api/recruitment/applications/app0/shortlist', headers=headers('technical_interviewer'))).status_code == 403
+
+
+async def test_developer_can_reject_with_reason(client, db):
+    tech = headers('technical_interviewer')
+    url = '/api/recruitment/applications/app0/reject'
+    assert (await client.post(url, headers=tech, json={'reason': 'Not a fit'})).status_code == 403
+    assert (await assign(client)).status_code == 200
+    assert (await client.post(url, headers=tech, json={})).status_code == 422
+    assert (await client.post(url, headers=tech, json={'reason': 'x', 'extra': 1})).status_code == 422
+    assert (await client.post(url, headers=headers('managerial_interviewer'), json={'reason': 'Not a fit'})).status_code in {403, 404}
+    response = await client.post(url, headers=tech, json={'reason': 'Skills do not match'})
+    assert response.status_code == 200, response.text
+    app = await db.applications.find_one({'applicationId': 'app0'})
+    assert app['currentStage'] == 'REJECTED' and app['developerRejection']['userId'] == 'technical_interviewer'
+    assert await db.stage_history.count_documents({'applicationId': 'app0', 'toStage': 'REJECTED'}) == 1
+    assert (await client.post(url, headers=tech, json={'reason': 'Again'})).status_code == 409
+    assert (await client.post('/api/recruitment/applications/app0/shortlist', headers=tech)).status_code == 409

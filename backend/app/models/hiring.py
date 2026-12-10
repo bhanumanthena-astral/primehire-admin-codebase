@@ -39,6 +39,7 @@ VALID_TRANSITIONS: dict[Stage, set[Stage]] = {
     Stage.ASSESSMENT_COMPLETED: {
         Stage.ROUND1_PENDING_ASSIGNMENT,
         Stage.REJECTION_PENDING_HR_REVIEW,
+        Stage.REJECTED,
         Stage.TALENT_POOL,
         Stage.WITHDRAWN,
     },

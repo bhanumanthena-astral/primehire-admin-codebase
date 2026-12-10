@@ -220,6 +220,8 @@ def project_application(app, fields):
         "updatedAt",
         "developerShortlist",
     ]
+    if app.get("developerRejection"):
+        keys = keys + ["developerRejection"]
     result = {k: app.get(k) for k in keys}
     if "assessment" in fields:
         assessment = app.get("assessment") or {}

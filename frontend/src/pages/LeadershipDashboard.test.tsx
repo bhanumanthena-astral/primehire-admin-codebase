@@ -20,8 +20,18 @@ it('distinguishes jobs with the same long title and filters by the selected job'
   await screen.findByText('Current hiring progress');
   const filter=screen.getByRole('combobox',{name:'Filter by role'});
   await chooseSelect(filter,'b');
-  expect(filter).toHaveTextContent(`${title} · JOB-B`);
+  expect(filter).toHaveTextContent(`${title} · B`);
   await waitFor(()=>expect(loadLeadership).toHaveBeenLastCalledWith(30,'b',expect.any(AbortSignal)));
+});
+
+it('lists a role once when the API repeats it and shortens long job keys',async()=>{
+  const key='JOB-0123456789abcdef0123456789abcdef';
+  vi.mocked(loadLeadership).mockResolvedValue({...fixture,jobOptions:[{jobId:'a',jobKey:key,title:'Dev'},{jobId:'a',jobKey:key,title:'Dev'},{jobId:'b',jobKey:'JOB-fedcba9876543210fedcba9876543210',title:' dev '}]});
+  mount();
+  await screen.findByText('Current hiring progress');
+  const filter=screen.getByRole('combobox',{name:'Filter by role'});
+  await chooseSelect(filter,'a');
+  expect(filter).toHaveTextContent('Dev · ABCDEF');
 });
 
 it('renders a distinct leadership view with metrics, drilldown and explicit refresh',async()=>{

@@ -37,6 +37,7 @@ from ..schemas.recruitment import (
     QuestionAnswer,
     Reveal,
     BulkShortlist,
+    ReviewRejection,
 )
 from ..services import recruitment as service
 
@@ -155,6 +156,34 @@ async def _shortlist_application(db, user, key):
             reason='Developer shortlisted for interview', metadata=decision)
         await service.audit(db, user, 'assessment_shortlisted', key, decision)
     return {'shortlisted': True}
+
+
+@router.post('/applications/{key}/reject')
+async def reject_application(key: str, payload: ReviewRejection, user=Depends(require_permission('recruitment.review')), db=Depends(database)):
+    """Assigned developer rejects a candidate at the assessment-review step (human decision, reason required)."""
+    writable(user)
+    async with lease(db, user.org_id, [f'application:{key}']):
+        application = await app_allowed(db, user, key)
+        if application['jobId'] not in await review_jobs(db, user):
+            raise HTTPException(403, 'Only the assigned developer can reject this candidate')
+        if 'assessment' not in await fields_for(db, user):
+            raise HTTPException(403, 'You no longer have access to this assessment report.')
+        stage = application['currentStage']
+        if stage not in {'PARSED', 'ASSESSMENT_COMPLETED'} or application.get('developerShortlist'):
+            raise HTTPException(409, 'Only a candidate who is waiting for review and has not been shortlisted can be rejected.')
+        decision = {'userId': user.user_id, 'at': now(), 'reason': payload.reason}
+        result = await db.applications.update_one(
+            {'orgId': user.org_id, 'applicationId': key, 'currentStage': stage},
+            {'$set': {'currentStage': 'REJECTED', 'developerRejection': decision,
+                      'stageEnteredAt': now(), 'updatedAt': now(), 'status': 'REJECTED'}})
+        if not result.modified_count:
+            raise HTTPException(409, 'Application changed; refresh first')
+        from ..models.hiring import StageHistoryRepository
+        await StageHistoryRepository(db).record_transition(application_id=key, from_stage=stage,
+            to_stage='REJECTED', actor_user_id=user.user_id,
+            reason=payload.reason, metadata={'userId': user.user_id, 'at': decision['at']})
+        await service.audit(db, user, 'assessment_rejected', key, {'userId': user.user_id, 'reason': payload.reason})
+    return {'rejected': True}
 
 
 @router.get("/staff")
