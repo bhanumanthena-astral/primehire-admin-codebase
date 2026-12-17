@@ -114,7 +114,7 @@ class Settings(BaseSettings):
     # Backend ZeptoMail sender (server-side only, never the browser).
     zeptomail_api_key: str = Field(default="", repr=False)
     email_from_address: str = "noreply@nxtagent.ai"
-    email_from_name: str = "PrimeHire Careers"
+    email_from_name: str = "Elite HR"
 
     # Slice C safety: dry-run records (never sends) unless explicitly off.
     # Default true everywhere; production REFUSES dry-run (must really send).

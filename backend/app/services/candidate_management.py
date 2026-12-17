@@ -177,11 +177,14 @@ def share_token(assignment_id):
     return assignment_id+'.'+signature
 
 
-async def create_provider_link(row, assessment):
-    """One POST only: an ambiguous result must be reconciled, never blindly retried."""
+async def create_provider_link(row, assessment, *, adopt_existing=False):
+    """One POST only: an ambiguous result must be reconciled, never blindly retried.
+
+    `adopt_existing` accepts a duplicate reply that identifies this candidate's own link.
+    """
     from .assessment_management import provider_connection
     from .interview_window import interview_window
-    from .primehire_api import parse_interview_record, UpstreamError
+    from .primehire_api import parse_interview_record, UpstreamError, _is_duplicate
     from urllib.parse import urlsplit
     try: base, headers=provider_connection()
     except UpstreamError: raise HTTPException(503,'Assessment provider credentials are not configured') from None
@@ -192,9 +195,17 @@ async def create_provider_link(row, assessment):
                 **interview_window(row['startDate'], row['endDate'])}]})
     except (httpx.TimeoutException,httpx.TransportError):
         raise HTTPException(504,'Provider outcome is uncertain. Reconcile before retrying to avoid duplicate interviews') from None
-    if response.status_code>=500 or response.status_code==409:
+    adopted=False
+    if adopt_existing and 400<=response.status_code<500:
+        try: reply=response.json()
+        except ValueError: reply=None
+        if _is_duplicate(response.status_code,reply):
+            if not (parse_interview_record(reply,row['candidateId']) or {}).get('link'):
+                raise HTTPException(504,'PrimeHire already has an interview for this candidate but did not return its link')
+            adopted=True
+    if not adopted and (response.status_code>=500 or response.status_code==409):
         raise HTTPException(504,'Provider outcome requires reconciliation; automatic regeneration is blocked')
-    if not response.is_success: raise HTTPException(502,f'Provider refused link generation (HTTP {response.status_code}); assignment is preserved')
+    if not adopted and not response.is_success: raise HTTPException(502,f'Provider refused link generation (HTTP {response.status_code}); assignment is preserved')
     try:
         body=response.json()
         record=parse_interview_record(body, row['candidateId'])

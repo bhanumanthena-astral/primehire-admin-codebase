@@ -28,6 +28,7 @@ from .api.recruitment import router as recruitment_router
 from .api.talent import router as talent_router
 from .api.assessment_management import router as assessment_management_router
 from .api.candidate_management import router as candidate_management_router
+from .api.custom_assessments import router as custom_assessments_router
 from .api.candidate_access import router as candidate_access_router
 from .config import settings, validate_settings
 from .security.assessment_management_admission import AssessmentBodyLimitMiddleware
@@ -108,6 +109,8 @@ async def lifespan(_app: FastAPI):
                 await upgrade_assessments(db)
                 from migrations.candidate_management_v2 import upgrade as upgrade_candidates
                 await upgrade_candidates(db)
+                from migrations.custom_assessments_v2 import upgrade as upgrade_custom_assessments
+                await upgrade_custom_assessments(db)
                 from migrations.reporting_v2 import upgrade as upgrade_reports
                 await upgrade_reports(db)
                 from migrations.hiring_workflow_v1 import upgrade as upgrade_hiring_workflow
@@ -203,5 +206,6 @@ app.include_router(recruitment_router)
 app.include_router(talent_router)
 app.include_router(assessment_management_router)
 app.include_router(candidate_management_router)
+app.include_router(custom_assessments_router)
 app.include_router(candidate_access_router)
 app.add_middleware(AssessmentBodyLimitMiddleware)

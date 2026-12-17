@@ -262,6 +262,13 @@ for _method, _suffix in [('PUT', '/settings'), ('POST', '/templates/test-send')]
 for _method, _suffix in [('GET', '/templates/presets'), ('POST', '/templates/preview')]:
     AUTHZ_MATRIX.append((_method, '/api/hiring-workflow' + _suffix, _RECRUIT_READERS, ['viewer']))
 
+# Custom Assessment Creator: Super Admin only.
+for _method, _suffix in [('GET', ''), ('POST', ''), ('GET', '/available'), ('GET', '/missing/candidates'),
+    ('POST', '/missing/candidates'), ('GET', '/missing/sendable'), ('POST', '/missing/send-emails'),
+    ('POST', '/candidates/missing/retry'), ('POST', '/candidates/missing/reveal')]:
+    AUTHZ_MATRIX.append((_method, '/api/custom-assessments' + _suffix, ['super_admin'],
+        ['admin', 'hr', 'recruiter', 'viewer', 'technical_interviewer', 'managerial_interviewer', 'leadership']))
+
 _AUTH_REQUIRED_ROWS = [
     (m, p) for m, p, allowed, _ in AUTHZ_MATRIX if allowed is not None
 ]

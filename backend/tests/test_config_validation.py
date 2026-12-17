@@ -16,7 +16,7 @@ def _prod(**overrides):
         "outbox_encryption_key": "dGVzdC1rZXktdGhhdC1pcy1hdC1sZWFzdC0zMi1jaGFycw==",
         "zeptomail_api_key": "test-zeptomail-key",
         "email_from_address": "noreply@example.com",
-        "email_from_name": "PrimeHire Careers",
+        "email_from_name": "Elite HR",
         "email_dry_run": False,
     }
     base.update(overrides)

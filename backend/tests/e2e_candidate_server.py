@@ -18,6 +18,9 @@ settings.allowed_origins='http://127.0.0.1:4177'
 async def fake_provider(row,assessment):
     return {'link':'https://assessment.example.test/opaque-session','interviewId':'fixture-only','password':'Fixture-code-only'}
 service.create_provider_link=fake_provider
+from app.services import custom_assessments
+async def fake_custom_provider(row,assessment,*,adopt_existing=False): return await fake_provider(row,assessment)
+custom_assessments.create_provider_link=fake_custom_provider
 
 @asynccontextmanager
 async def lifespan(app):

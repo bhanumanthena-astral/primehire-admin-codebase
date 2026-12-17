@@ -59,7 +59,11 @@ def encrypt_api_key(org_id, key):
 async def company_sender_name(db, org_id):
     from ..config import settings
     record = await read_settings(db, org_id)
-    name = record.get("email", {}).get("fromName")
+    email = record.get("email", {})
+    if org_id == "default" and email.get("mode", "platform") == "platform":
+        # Platform email: sign with the same name the recipient sees as the sender.
+        return settings.email_from_name
+    name = email.get("fromName")
     if name:
         return name
     company = await db.organizations.find_one({"orgId": org_id}, {"name": 1}) or {}

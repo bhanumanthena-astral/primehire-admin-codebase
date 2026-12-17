@@ -2170,6 +2170,45 @@ data or private environments. Two repos are optional for production. No auth
 surface, API, backend data behavior, migration or runtime setting changes.
 
 
+### 2026-12-17 — Custom Assessment Creator (Super Admin)
+
+Approved by the user ("Go, build it") and built 2026-12-17; see CUSTOM_ASSESSMENTS.md.
+
+User request: from a new Super Admin sidebar page, link an existing assessment, enter
+only a candidate's name and email, generate their PrimeHire link and password, then
+select some or all candidates and email them together. Also show "Elite HR" as sender.
+
+API contract: `PrimeHire_API_Documentation (3).pdf` (user's Downloads, not in the repo),
+section 7.1 `POST /interview` with `job_id`, `round_type`, `candidates[]` of
+`candidate_id`/`start_time`/`end_time`. The PDF does not document the response; the
+existing parser in `services/primehire_api.py` already reads the link and password.
+Name and email are never sent to PrimeHire. "Creator" links an existing published,
+active assessment; it does not author questions.
+
+- Routes `/api/custom-assessments/*`: Super Admin only, org-scoped, strict schemas,
+  paginated, rate-limited, `Cache-Control: no-store` on credential responses.
+- New collections `custom_assessment_links` (unique org+assessment) and
+  `custom_assessment_candidates` (unique org+assessment+email hash), with a migration.
+- The provider candidate ID is derived from org+assessment+email, so repeats cannot
+  create a second interview. A timeout is shown as unconfirmed, not blindly retried.
+- The window starts now (or at the assessment start, if later) and closes at the
+  assessment end, or after 7 days when it has none. Ended assessments are refused.
+- Link and password are Fernet-encrypted at rest. This extends the
+  `accessCodeEncrypted` practice, and differs from candidate assignments, which show
+  the password once and discard it: sending later needs it. They are shown on
+  generation, then behind an audited reveal; stored email is masked by default.
+- Bulk send queues one encrypted outbox message per candidate with a dedupe key.
+  Failures are isolated per row and can be retried; sent rows cannot be sent again.
+- These candidates have no job application, so they do not enter the hiring pipeline
+  or Reports. The interview ID is stored so reports can be added later.
+
+Sender name: `EMAIL_FROM_NAME` defaults to "PrimeHire Careers" (`app/config.py`), while
+built-in email signatures use the organization name ("PrimeHire"). Change the default
+and `.env.example` to "Elite HR", and use the same name in signatures when the default
+company uses platform email. A value set on the server overrides the code default. The
+address `noreply@nxtagent.ai` is unchanged; changing its domain needs ZeptoMail
+verification.
+
 ### 2026-12-10 — Interview visibility and interview email times
 
 An admin saw 13 interviews for a developer whose portal showed 12, and emails

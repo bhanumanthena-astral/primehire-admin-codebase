@@ -65,6 +65,7 @@ const ApplicantsPage = lazy(() => import('./components/ApplicantsPage'));
 const ApplicantProfilePage = lazy(() => import('./components/ApplicantProfilePage'));
 const DiagnosticsPage = lazy(() => import('./components/DiagnosticsPage'));
 const MailTemplates = lazy(() => import('./components/MailTemplates'));
+const CustomAssessments = lazy(() => import('./components/CustomAssessments').then(module => ({ default: module.CustomAssessments })));
 const ReportDialog = lazy(() => import('./components/ReportDialog'));
 const RecruitmentWorkspace = lazy(() => import('./components/recruitment/RecruitmentWorkspace').then(module => ({ default: module.RecruitmentWorkspace })));
 const AcceptInvitePage = lazy(() => import('./pages/AcceptInvitePage').then(module => ({ default: module.AcceptInvitePage })));
@@ -89,7 +90,7 @@ const MODULE_TABS = [
 const NAV_SECTIONS: { heading: string | null; ids: string[] }[] = [
   { heading: null, ids: ['dashboard'] },
   { heading: 'Hiring', ids: ['jobs', 'candidates', 'resumes', 'applicants'] },
-  { heading: 'Recruitment', ids: ['recruitment', 'assessments', 'reports', 'templates'] },
+  { heading: 'Recruitment', ids: ['recruitment', 'assessments', 'custom-assessments', 'reports', 'templates'] },
   { heading: 'Administration', ids: ['users', 'diagnostics'] },
 ];
 
@@ -150,6 +151,7 @@ function AdminDashboard() {
       ? [{ id: 'users', label: 'Team & Access', short: 'Team', icon: Shield, desc: 'Manage team members, roles and invitations' },
          { id: 'diagnostics', label: 'System Health', short: 'Health', icon: SlidersHorizontal, desc: 'Email delivery and background task status' }]
       : []),
+    ...(user?.role === 'super_admin' ? [{ id: 'custom-assessments', label: 'Custom Assessment Creator', short: 'Custom Assessment', icon: ClipboardList }] : []),
   ],user?.role);
   useEffect(() => {
     if (user?.role === 'viewer' && activeTab !== 'jobs' && !(resumeV2&&activeTab==='resumes') && !(assessmentV2&&activeTab==='assessments') && !(candidateV2&&activeTab==='candidates')) setActiveTab('jobs');
@@ -464,7 +466,7 @@ function AdminDashboard() {
               <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
               <span className="truncate font-bold text-foreground">{activeMeta?.label ?? 'Overview'}</span>
             </nav>
-            {(user?.role!=='admin'||activeTab==='dashboard')&&<div className="relative ml-auto min-w-0 flex-1 max-w-[220px] sm:max-w-[260px]">
+            {activeTab!=='custom-assessments'&&(user?.role!=='admin'||activeTab==='dashboard')&&<div className="relative ml-auto min-w-0 flex-1 max-w-[220px] sm:max-w-[260px]">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
                 type="text"
@@ -490,7 +492,7 @@ function AdminDashboard() {
         </header>
 
         {/* slim filter toolbar */}
-        {!(user?.role==='admin'&&activeTab==='dashboard')&&!['jobs','resumes','users','diagnostics','recruitment',...(candidateV2?['candidates']:[])].includes(activeTab) && (
+        {!(user?.role==='admin'&&activeTab==='dashboard')&&!['jobs','resumes','users','diagnostics','recruitment','custom-assessments',...(candidateV2?['candidates']:[])].includes(activeTab) && (
         <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 inline-flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-muted-foreground">
@@ -536,7 +538,7 @@ function AdminDashboard() {
         </div>
         )}
 
-        {apiDown && !['resumes','recruitment','reports',...(candidateV2?['candidates']:[])].includes(activeTab) && (
+        {apiDown && !['resumes','recruitment','reports','custom-assessments',...(candidateV2?['candidates']:[])].includes(activeTab) && (
           <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6" role="alert">
             <div className="rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-soft)] px-4 py-2 text-xs font-semibold text-[var(--warning)]">
               Server unreachable — showing locally cached data. Changes may not sync until the connection is restored.
@@ -598,6 +600,7 @@ function AdminDashboard() {
                 onOpenCandidates={()=>setActiveTab('candidates')}
               />
             )}
+            {activeTab === 'custom-assessments' && user?.role === 'super_admin' && <CustomAssessments/>}
             {activeTab === 'templates' && (
               <MailTemplates
                 templates={templates}
