@@ -73,3 +73,27 @@ backup, release switch, and readiness check. PostgreSQL, storage, and scanner
 reported ready; the previous release remains available for rollback.
 This deploys timestamp contract hardening, not a confirmed resolution of the
 provider's original expiry rejection.
+
+## Root cause confirmed — 18 December 2026
+
+Custom assessment `JOB-6957fcd157254d26a852c9954487e418`: candidates whose links
+ran until 23:59 IST got "Your interview time slot has been completed" from 18:29 IST.
+
+PrimeHire stores interview times without a zone and compares them with the
+current IST clock (its `started_at` for an earlier candidate read `18:26:53`
+when that was 12:56 UTC). Values with an offset are converted to UTC and the
+offset dropped, so every correct UTC deadline landed 5h30m early. Sending
+`+05:30` did not help (converted to the same UTC digits). Rescheduling one
+interview with IST clock digits labelled `+00:00` (`2026-12-18T23:59:00.000+00:00`)
+let the candidate log in. This also explains the 2 December report above.
+
+Change: `interview_window.provider_time` now sends IST clock digits labelled
+`+00:00` for `POST /interview` and assessment publication `start_date`/`end_date`.
+The label is deliberately wrong to match the provider; revisit if PrimeHire fixes
+its time handling. Our own records keep true UTC instants.
+
+Production repair, with user approval, through `PUT /interview/{id}/reschedule`
+(one call each, no retries; interviews already started or submitted were skipped):
+all 19 affected candidates now end 2026-12-18 23:59 IST. Links created before this
+fix is deployed, and assessments published before it, still carry early times at
+PrimeHire until rescheduled or republished.

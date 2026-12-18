@@ -9,6 +9,7 @@ from ..models.hiring import AuditLogRepository
 from ..models.recruitment import now
 from ..schemas.assessment_management import AssessmentConfig
 from .assessment_csv import parse_csv
+from .interview_window import provider_time
 from .primehire_api import _base_and_headers, UpstreamError
 from .primehire_service import auth_headers
 
@@ -169,7 +170,7 @@ def upstream_payload(config):
         questions.append(value)
     return {'job_id': config.jobId, 'job_title': config.jobTitle, 'job_description': config.jobDescription,
         'language': config.language, 'round_type': config.roundType, 'questions': questions,
-        'start_date': config.startDate.isoformat(), 'end_date': config.endDate.isoformat()}
+        'start_date': provider_time(config.startDate), 'end_date': provider_time(config.endDate)}
 
 
 def provider_connection():

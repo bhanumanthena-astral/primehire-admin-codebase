@@ -11,8 +11,8 @@ def test_window_preserves_instant_duration_and_documented_precision(offset):
     end = start + timedelta(minutes=30)
     zone = datetime.fromisoformat('2027-01-01T00:00:00' + offset).tzinfo
     assert interview_window(start.astimezone(zone), end.astimezone(zone)) == {
-        'start_time': '2027-01-01T12:30:00.000+00:00',
-        'end_time': '2027-01-01T13:00:00.000+00:00',
+        'start_time': '2027-01-01T18:00:00.000+00:00',
+        'end_time': '2027-01-01T18:30:00.000+00:00',
     }
     assert interview_window(start.astimezone(timezone.utc).replace(tzinfo=None),
                             end.astimezone(timezone.utc).replace(tzinfo=None)) == interview_window(start, end)
@@ -56,5 +56,25 @@ async def test_both_provider_adapters_send_exact_documented_window(monkeypatch, 
             candidate_id='person', start_time=start, end_time=end)
     assert calls == [('https://provider.example.test/interview', {
         'job_id': 'assessment', 'round_type': 'TECHNICAL', 'candidates': [{
-            'candidate_id': 'person', 'start_time': '2027-01-01T12:30:00.000+00:00',
-            'end_time': '2027-01-01T13:00:00.000+00:00'}]})]
+            'candidate_id': 'person', 'start_time': '2027-01-01T18:00:00.000+00:00',
+            'end_time': '2027-01-01T18:30:00.000+00:00'}]})]
+
+
+def test_late_evening_ist_deadline_keeps_its_ist_digits():
+    """PrimeHire compares stored digits with the IST clock: 23:59 IST must arrive as 23:59 digits."""
+    from app.services.interview_window import provider_time
+    end = datetime(2026, 12, 18, 18, 29, 59, 999000, tzinfo=timezone.utc)
+    assert provider_time(end) == '2026-12-18T23:59:59.999+00:00'
+    assert provider_time(end.replace(tzinfo=None)) == provider_time(end)
+    assert provider_time('2026-12-18T18:29:59.999Z') == provider_time(end)
+
+
+def test_assessment_publication_dates_use_ist_offset():
+    from types import SimpleNamespace
+    from app.services.assessment_management import upstream_payload
+    config = SimpleNamespace(questions=[], jobId='job', jobTitle='t', jobDescription='d', language='en', roundType='HR',
+        startDate=datetime(2026, 12, 18, 4, 30, tzinfo=timezone.utc),
+        endDate=datetime(2026, 12, 18, 18, 29, 59, tzinfo=timezone.utc))
+    payload = upstream_payload(config)
+    assert payload['start_date'] == '2026-12-18T10:00:00.000+00:00'
+    assert payload['end_date'] == '2026-12-18T23:59:59.000+00:00'

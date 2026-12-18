@@ -249,3 +249,18 @@ Release `20261217-custom-assessments-01` replaced `20261210-ist-everywhere-01` w
 - `EMAIL_FROM_NAME` in `/etc/elitehr/backend.env` overrides the code default. It was changed from "PrimeHire Careers" to "Elite HR" in the same run. The earlier file is kept as `/etc/elitehr/backend-before-sender-name-<timestamp>.env`.
 - Backup `elitehr-postgres-20261217T121623Z.enc`: authenticated decryption verified; restore not exercised.
 - Code rollback target: `/opt/elitehr/releases/20261210-ist-everywhere-01`. Restore the saved environment file too if the old sender name is wanted.
+
+### Observed deployment on December 18, 2026 (PrimeHire IST clock times)
+
+Release `20261218-ist-provider-times-01` replaced `20261217-custom-assessments-01` with 2 changed files
+(`app/services/interview_window.py`, `app/services/assessment_management.py`); no migration, environment or
+dependency change. Source was rebuilt from the live release and checked file by file against its manifest.
+See INTERVIEW_WINDOW_INVESTIGATION.md for the cause.
+
+- Package tests: 2,358 passed. The 20 failures/errors are repository-only checks (`test_repository_hygiene`,
+  release-builder tests) that need the git checkout and `scripts/`; `test_local_mail_mode` was excluded for the same reason.
+- Launched 19:59:18 IST; finished with `DEPLOY_EXIT=0` and was verified by 20:00:07 IST. Readiness `ok` for
+  PostgreSQL, storage and scanner; API, resume, assessment and recruitment active from the new release.
+  The wrapper confirmed, as the service account, that 23:59 IST is sent as `2026-12-18T23:59:00.000+00:00`.
+- Backup `elitehr-postgres-20261218T142928Z.enc`: authenticated decryption verified; restore not exercised.
+- Code rollback target: `/opt/elitehr/releases/20261217-custom-assessments-01`.
