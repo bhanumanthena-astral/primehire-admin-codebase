@@ -241,3 +241,11 @@ Release `20261209-interview-templates-01` replaced `20261209-password-recovery-0
 | Release smoke checks | Template routes present, sanitizer strips script/event/`javascript:` content, preset renders, presets reject unauthenticated requests (401) |
 
 Code rollback target: `/opt/elitehr/releases/20261209-password-recovery-01` (use the rollback steps above with that path).
+
+### Observed deployment on December 17, 2026 (Custom Assessment Creator and sender name)
+
+Release `20261217-custom-assessments-01` replaced `20261210-ist-everywhere-01` with 9 changed or new files. Package tests: 1,368 passed. Upload, install, backup, switch and checks finished by 17:46:32 IST; readiness was `ok` for PostgreSQL, storage and scanner.
+
+- `EMAIL_FROM_NAME` in `/etc/elitehr/backend.env` overrides the code default. It was changed from "PrimeHire Careers" to "Elite HR" in the same run. The earlier file is kept as `/etc/elitehr/backend-before-sender-name-<timestamp>.env`.
+- Backup `elitehr-postgres-20261217T121623Z.enc`: authenticated decryption verified; restore not exercised.
+- Code rollback target: `/opt/elitehr/releases/20261210-ist-everywhere-01`. Restore the saved environment file too if the old sender name is wanted.
