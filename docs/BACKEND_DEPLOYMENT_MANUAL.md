@@ -264,3 +264,22 @@ See INTERVIEW_WINDOW_INVESTIGATION.md for the cause.
   The wrapper confirmed, as the service account, that 23:59 IST is sent as `2026-12-18T23:59:00.000+00:00`.
 - Backup `elitehr-postgres-20261218T142928Z.enc`: authenticated decryption verified; restore not exercised.
 - Code rollback target: `/opt/elitehr/releases/20261217-custom-assessments-01`.
+
+### Observed deployment on December 19, 2026 (custom assessment status and reports)
+
+Release `20261219-custom-reports-01` replaced `20261218-ist-provider-times-01` with 9 changed or new files from
+commit `845d2c4`, rebuilt from the live release and checked file by file against its manifest. It adds the
+`custom_report_sync` job to the `assessment` worker lane (`deploy/runtime.py`) and migration
+`014_custom_assessment_reports_v2`, which runs at API startup. See CUSTOM_ASSESSMENTS.md.
+
+- Package tests (custom assessments, reports, authorization matrix, interview window, workers): 1,309 passed.
+  The full workstation suite: 2,392 passed; the 21 failures are the job-description and readiness tests that
+  already failed before this change. Coverage 82.6%.
+- Launched 09:54:23 IST; `DEPLOY_EXIT=0`. Readiness `ok` for PostgreSQL, storage and scanner; API, resume,
+  assessment and recruitment active from the new release. The wrapper confirmed the new routes and sync job as
+  the service account and that unauthenticated requests are rejected. Migration 014 and its four indexes exist.
+- Backup `elitehr-postgres-20261219T042432Z.enc`: authenticated decryption verified; restore not exercised.
+- The frontend went out through Cloudflare Pages (`elite-hr-v2`, production branch `v2`) as deployment `e4824201`
+  from the same commit, a few minutes before the backend. Deploy the backend first next time when the
+  frontend depends on new API routes.
+- Code rollback target: `/opt/elitehr/releases/20261218-ist-provider-times-01`.
