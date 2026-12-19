@@ -2,12 +2,12 @@ import {lazy, Suspense} from 'react';
 import type {ReportContent, ReportMetadata} from '../../lib/reportingApi';
 import type {AssessmentProfile, Candidate} from '../../types';
 import {asJobId, asLocalCandidateId} from '../../lib/primehireIds';
-import {StoredReportEvidence, QuestionVideo} from './StoredReportEvidence';
+import {StoredReportEvidence, QuestionVideo, type VideoLoader} from './StoredReportEvidence';
 
 const ReportShell = lazy(() => import('./ReportShell'));
 
-export function InteractiveStoredReport({content,metadata,canExport=false,onClose=()=>window.history.back()}:{content:ReportContent;metadata:ReportMetadata;canExport?:boolean;onClose?:()=>void}) {
-  if (!content.schemaSupported) return <StoredReportEvidence content={content} reportId={metadata.reportId} version={metadata.version}/>;
+export function InteractiveStoredReport({content,metadata,canExport=false,onClose=()=>window.history.back(),loadVideo}:{content:ReportContent;metadata:ReportMetadata;canExport?:boolean;onClose?:()=>void;loadVideo?:VideoLoader}) {
+  if (!content.schemaSupported) return <StoredReportEvidence content={content} reportId={metadata.reportId} version={metadata.version} loadVideo={loadVideo}/>;
   if (!content.viewReport) return <p role="status">This report needs to be loaded again. Please refresh the page.</p>;
   const candidate:Candidate={id:asLocalCandidateId(metadata.candidateId),assessmentId:metadata.roundId,
     name:metadata.candidateName,email:'',phone:'',startTime:'',endTime:'',link:null,password:null,
@@ -21,6 +21,6 @@ export function InteractiveStoredReport({content,metadata,canExport=false,onClos
     <ReportShell key={`${metadata.reportId}:${metadata.version}`} candidate={candidate} assessment={assessment}
       data={content.viewReport} onClose={onClose} canExport={canExport}
       renderVideo={question=><QuestionVideo key={question.key} reportId={metadata.reportId} version={metadata.version}
-        reference={content.questions[question.index-1]?.mediaReference??null}/>}/>
+        reference={content.questions[question.index-1]?.mediaReference??null} load={loadVideo}/>}/>
   </Suspense>;
 }

@@ -2258,3 +2258,43 @@ built-in email, so existing interviews are unaffected. Built-in premium HTML
 presets are offered in the editor. Preview is rendered server-side and shown in
 a sandboxed iframe. No new collection, index, migration or environment variable;
 deployment needs `pip install -r requirements.txt` for `nh3`.
+
+
+### 2026-12-19 — Custom Assessment Creator: attempt status and reports
+
+User request: the candidate list only offers Show (credentials). Add each candidate's
+assessment status (whether they have written it), sync reports from PrimeHire, and a
+View report button for finished candidates.
+
+Plan:
+- Status per candidate, from `GET /interview/{id}/status`: Not started, In progress,
+  Submitted, Report ready, with started/submitted times shown in IST. A Status column
+  and filter in the list.
+- Sync: a "Sync status and reports" button queues one `custom_report_sync` background
+  job per candidate (bounded to 50 per request, dedupe key org+candidate+interview,
+  existing retry/backoff). Opening an assessment also queues a sync when the last one
+  is older than 10 minutes. No synchronous provider fan-out from the request.
+- Reports: when submitted or reportAvailable, fetch `GET /interview/{id}/report` and
+  store it in a new collection `custom_assessment_reports` (org-scoped, unique
+  org+candidateKey+interviewId, rendered with the existing `report_content.presentation`,
+  fingerprint to skip unchanged reports, audit on capture). Raw provider envelopes are
+  never returned to the browser.
+- View report: `GET /api/custom-assessments/candidates/{key}/report` (Super Admin,
+  audited, `Cache-Control: no-store`) returns the stored content; the UI reuses the
+  existing report viewer (ReportShell). PDF export follows the viewer's existing export.
+- Indexes in `models/custom_assessments.py` + migration entry; strict schemas;
+  authz matrix and org-isolation tests; UI loading/empty/error states.
+
+Conflicts and risks:
+- The main report catalog is keyed by job application; custom candidates have none,
+  so their reports live in their own collection and do not appear in the Reports page.
+- Video answers in the existing viewer load through the application report endpoint.
+  First version shows the written report without video playback unless approved.
+- Reports are advisory display only; nothing changes stages or sends emails.
+- PrimeHire's status times are zone-free IST values (see INTERVIEW_WINDOW_INVESTIGATION.md)
+  and are read as IST.
+
+Approved by the user ("Go, with video") and built 2026-12-19; see CUSTOM_ASSESSMENTS.md.
+Video is included: `GET /candidates/{key}/report/media-url/{ref}` reuses the Reports media-host
+validation and is audited; the shared viewer takes an optional video loader. The sync job runs on
+the production `assessment` worker lane (`deploy/runtime.py`).

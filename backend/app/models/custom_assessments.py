@@ -18,6 +18,18 @@ INDEXES = {
     ],
 }
 
+# Attempt status and stored PrimeHire reports (migration custom_assessment_reports_v2).
+REPORT_INDEXES = {
+    'custom_assessment_candidates': [
+        ([('orgId', 1), ('assessmentId', 1), ('syncedAt', 1)], {'name': 'custom_asm_candidates_sync'}),
+        ([('orgId', 1), ('assessmentId', 1), ('attemptState', 1), ('createdAt', -1)], {'name': 'custom_asm_candidates_attempt'}),
+    ],
+    'custom_assessment_reports': [
+        ([('orgId', 1), ('candidateKey', 1), ('interviewId', 1)], {'unique': True, 'name': 'custom_asm_report'}),
+        ([('orgId', 1), ('assessmentId', 1)], {'name': 'custom_asm_reports_by_assessment'}),
+    ],
+}
+
 
 def link_identity(org_id, assessment_id):
     return 'custom_link:' + hashlib.sha256(f'{org_id}\0{assessment_id}'.encode()).hexdigest()

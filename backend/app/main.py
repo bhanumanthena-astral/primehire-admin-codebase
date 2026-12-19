@@ -111,6 +111,8 @@ async def lifespan(_app: FastAPI):
                 await upgrade_candidates(db)
                 from migrations.custom_assessments_v2 import upgrade as upgrade_custom_assessments
                 await upgrade_custom_assessments(db)
+                from migrations.custom_assessment_reports_v2 import upgrade as upgrade_custom_reports
+                await upgrade_custom_reports(db)
                 from migrations.reporting_v2 import upgrade as upgrade_reports
                 await upgrade_reports(db)
                 from migrations.hiring_workflow_v1 import upgrade as upgrade_hiring_workflow

@@ -1,5 +1,6 @@
 import { authFetch } from './authFetch';
 import { apiErrorMessage } from './requestFeedback';
+import type { ReportContent, ReportMetadata } from './reportingApi';
 
 export type CustomAssessment = { assessmentId: string; title: string; roundType?: string | null; endsAt?: string | null; candidateCount?: number };
 export type CandidateAccess = { email: string; link: string | null; password: string | null };
@@ -8,7 +9,13 @@ export type CustomCandidate = {
   state: 'generating' | 'generated' | 'failed' | 'unconfirmed'; startsAt?: string | null; endsAt?: string | null; expired: boolean;
   emailState: 'not_sent' | 'sending' | 'sent' | 'failed' | 'test_mode'; emailError?: string | null; emailedAt?: string | null;
   canSend: boolean; canRetry: boolean;
+  attemptState: AttemptState; attemptStartedAt?: string | null; attemptSubmittedAt?: string | null;
+  reportStatus?: string | null; reportReady: boolean; syncedAt?: string | null; syncError?: string | null;
 };
+export type AttemptState = 'not_started' | 'in_progress' | 'submitted';
+export type StatusFilter = '' | AttemptState | 'report_ready';
+export type SyncResult = { queued: number; hasMore: boolean };
+export type CustomReport = { metadata: ReportMetadata; content: ReportContent };
 export type Generated = CustomCandidate & { alreadyExists?: boolean; credentials?: CandidateAccess };
 export type SendResult = { queued: number; items: { candidateKey: string; result: 'queued' | 'skipped' | 'failed'; reason?: string }[] };
 export type Page<T> = { items: T[]; total: number };
@@ -37,3 +44,11 @@ export async function sendEmails(assessmentId: string, keys: string[]): Promise<
   }
   return total;
 }
+
+export const syncReports = (assessmentId: string, onlyStale = false) =>
+  customRequest<SyncResult>(`/${encodeURIComponent(assessmentId)}/sync`, { onlyStale });
+export const loadReport = (candidateKey: string, signal?: AbortSignal) =>
+  customRequest<CustomReport>(`/candidates/${encodeURIComponent(candidateKey)}/report`, undefined, signal);
+/** Each video URL is fetched (and audited) only when someone opens that question. */
+export const loadReportVideo = (candidateKey: string) => async (reference: string, signal: AbortSignal) =>
+  (await customRequest<{ url: string }>(`/candidates/${encodeURIComponent(candidateKey)}/report/media-url/${encodeURIComponent(reference)}`, undefined, signal)).url;

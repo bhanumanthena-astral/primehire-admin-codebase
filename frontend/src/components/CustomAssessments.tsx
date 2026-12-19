@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Copy, Link2, Mail, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Copy, FileText, Link2, Mail, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -7,12 +7,19 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Modal } from './ui/Modal';
 import { istDateTime } from '../lib/istTime';
-import { CandidateAccess, CustomAssessment, CustomCandidate, Generated, Page, customRequest, sendEmails } from '../lib/customAssessmentApi';
+import { CandidateAccess, CustomAssessment, CustomCandidate, CustomReport, Generated, Page, StatusFilter, customRequest, loadReport,
+  loadReportVideo, sendEmails, syncReports } from '../lib/customAssessmentApi';
+import { InteractiveStoredReport } from './report/InteractiveStoredReport';
 
 const SIZE = 20;
 const panel = 'rounded-2xl border border-border bg-card p-5 sm:p-6';
 const LINK_STATE = { generating: 'Creating…', generated: 'Ready', failed: 'Failed', unconfirmed: 'Unconfirmed' } as const;
 const EMAIL_STATE = { not_sent: 'Not sent', sending: 'Sending…', sent: 'Sent', failed: 'Failed', test_mode: 'Test mode, not delivered' } as const;
+const ATTEMPT_STATE = { not_started: 'Not started', in_progress: 'In progress', submitted: 'Submitted' } as const;
+const FILTERS: [StatusFilter, string][] = [['', 'All candidates'], ['not_started', 'Not started'], ['in_progress', 'In progress'],
+  ['submitted', 'Submitted'], ['report_ready', 'Report ready']];
+/** After a sync is queued, the list refreshes quietly for this long while the jobs run. */
+const SYNC_WATCH_MS = 60_000;
 
 function Failure({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">{message}
@@ -95,10 +102,45 @@ function AccessDetails({ access }: { access: CandidateAccess }) {
   </dl>;
 }
 
+function ReportDialog({ candidate, onClose }: { candidate: CustomCandidate; onClose: () => void }) {
+  const [report, setReport] = useState<CustomReport | null>(null), [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
+  const loadVideo = useMemo(() => loadReportVideo(candidate.candidateKey), [candidate.candidateKey]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setReport(null); setError('');
+    loadReport(candidate.candidateKey, controller.signal)
+      .then(value => { if (!controller.signal.aborted) setReport(value); })
+      .catch(cause => { if (!controller.signal.aborted) setError((cause as Error).message); });
+    return () => controller.abort();
+  }, [candidate.candidateKey, attempt]);
+  return <Modal label={`Assessment report for ${candidate.name}`} onClose={onClose} className="h-dvh max-h-dvh w-screen max-w-none rounded-none p-5 sm:p-6">
+    {error ? <section className="space-y-4 p-4"><h2 className="text-lg font-bold">Assessment report</h2><Failure message={error} onRetry={() => setAttempt(value => value + 1)} /></section>
+      : !report ? <Skeleton aria-label="Loading report" className="h-96" />
+      : <section className="space-y-3">
+        <h2 className="break-words text-xl font-bold">{candidate.name} · {report.metadata.roundType} report</h2>
+        <p className="text-xs text-muted-foreground">{report.metadata.status} · Version {report.metadata.version}
+          {report.metadata.roundCompletedAt ? ` · Submitted ${istDateTime(report.metadata.roundCompletedAt)}` : ''}</p>
+        <InteractiveStoredReport content={report.content} metadata={report.metadata} canExport onClose={onClose} loadVideo={loadVideo} />
+      </section>}
+  </Modal>;
+}
+
+function Attempt({ row }: { row: CustomCandidate }) {
+  const state = row.attemptState || 'not_started';
+  return <>
+    <Badge variant={state === 'submitted' ? 'secondary' : 'outline'}>{ATTEMPT_STATE[state]}</Badge>
+    {row.attemptSubmittedAt ? <p className="mt-1 text-xs text-muted-foreground">Submitted {istDateTime(row.attemptSubmittedAt)}</p>
+      : row.attemptStartedAt && <p className="mt-1 text-xs text-muted-foreground">Started {istDateTime(row.attemptStartedAt)}</p>}
+    {state === 'submitted' && !row.reportReady && <p className="mt-1 text-xs text-muted-foreground">Report {(row.reportStatus || 'Processing').toLowerCase()}</p>}
+    {row.syncError && <p className="mt-1 max-w-56 text-xs text-destructive">{row.syncError}</p>}
+  </>;
+}
+
 function Candidates({ assessment, onBack }: { assessment: CustomAssessment; onBack: () => void }) {
   const path = `/${encodeURIComponent(assessment.assessmentId)}`;
-  const [page, setPage] = useState(0);
-  const { data, error, load } = usePage<CustomCandidate>(`${path}/candidates?skip=${page * SIZE}&limit=${SIZE}`);
+  const [page, setPage] = useState(0), [filter, setFilter] = useState<StatusFilter>('');
+  const { data, error, load } = usePage<CustomCandidate>(`${path}/candidates?skip=${page * SIZE}&limit=${SIZE}${filter ? `&status=${filter}` : ''}`);
+  const [watchUntil, setWatchUntil] = useState(0), [viewing, setViewing] = useState<CustomCandidate | null>(null);
   const [name, setName] = useState(''), [email, setEmail] = useState('');
   const [busy, setBusy] = useState(''), [failure, setFailure] = useState(''), [notice, setNotice] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set()), [reasons, setReasons] = useState<Record<string, string>>({});
@@ -106,11 +148,24 @@ function Candidates({ assessment, onBack }: { assessment: CustomAssessment; onBa
   const working = useRef(false);
 
   const waiting = data?.items.some(row => row.emailState === 'sending' || row.state === 'generating');
+  const watching = watchUntil > 0;
   useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => void load(true), 5000);
+    if (!waiting && !watching) return;
+    const timer = setInterval(() => {
+      void load(true);
+      if (watching && Date.now() > watchUntil) setWatchUntil(0);
+    }, 5000);
     return () => clearInterval(timer);
-  }, [waiting, load]);
+  }, [waiting, watching, watchUntil, load]);
+
+  // Opening an assessment checks PrimeHire again for anyone not synced in the last 10 minutes.
+  useEffect(() => {
+    let live = true;
+    syncReports(assessment.assessmentId, true)
+      .then(result => { if (live && result.queued) setWatchUntil(Date.now() + SYNC_WATCH_MS); })
+      .catch(() => undefined);  // The list still works; the Sync button shows any error.
+    return () => { live = false; };
+  }, [assessment.assessmentId]);
 
   /** One action at a time, so a double click cannot start a second request. */
   async function run(label: string, action: () => Promise<void>) {
@@ -148,6 +203,13 @@ function Candidates({ assessment, onBack }: { assessment: CustomAssessment; onBa
     setNotice(`${result.queued} email${result.queued === 1 ? '' : 's'} queued.${missed.length ? ` ${missed.length} not sent.` : ''}`);
     await load(true);
   });
+  const sync = () => run('sync', async () => {
+    const result = await syncReports(assessment.assessmentId);
+    setNotice(result.queued ? `Checking ${result.queued} candidate${result.queued === 1 ? '' : 's'} with PrimeHire. The list updates as results arrive.${result.hasMore ? ' Select Sync again for the rest.' : ''}`
+      : 'There are no candidates with an assessment link to check yet.');
+    if (result.queued) setWatchUntil(Date.now() + SYNC_WATCH_MS);
+  });
+  const lastSynced = data?.items.reduce<string | null>((latest, row) => row.syncedAt && (!latest || row.syncedAt > latest) ? row.syncedAt : latest, null);
   const toggle = (key: string, checked: boolean) => setSelected(previous => {
     const next = new Set(previous);
     if (checked) next.add(key); else next.delete(key);
@@ -169,15 +231,22 @@ function Candidates({ assessment, onBack }: { assessment: CustomAssessment; onBa
       <Button variant="outline" disabled={!!busy || !data?.total} onClick={() => void selectAll()}>{busy === 'select' ? 'Selecting…' : 'Select all'}</Button>
       {selected.size > 0 && <Button variant="ghost" disabled={!!busy} onClick={() => setSelected(new Set())}>Clear selection</Button>}
       <Button disabled={!!busy || !selected.size} onClick={() => void send()}><Mail className="mr-2 h-4 w-4" />{busy === 'send' ? 'Sending…' : `Send email (${selected.size})`}</Button>
-      <Button variant="ghost" className="ml-auto" disabled={!!busy} onClick={() => void load(true)}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
+      <Button variant="outline" disabled={!!busy || !data?.total} onClick={() => void sync()}>
+        <RefreshCw className={'mr-2 h-4 w-4' + (watching ? ' animate-spin' : '')} />{busy === 'sync' ? 'Queuing…' : 'Sync status and reports'}</Button>
+      <label className="ml-auto flex items-center gap-2 text-sm">Status
+        <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={filter}
+          onChange={event => { setFilter(event.target.value as StatusFilter); setPage(0); setSelected(new Set()); }}>
+          {FILTERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <Button variant="ghost" disabled={!!busy} onClick={() => void load(true)}>Refresh</Button>
     </div>
+    <p className="text-xs text-muted-foreground" role="status">{watching ? 'Checking with PrimeHire…' : lastSynced ? `Status last checked ${istDateTime(lastSynced)}` : 'Status has not been checked with PrimeHire yet.'}</p>
     {error && <Failure message={error} onRetry={() => void load()} />}
     {!data ? !error && <Skeleton aria-label="Loading candidates" className="h-56" />
-      : !data.items.length ? <p className={panel + ' text-center text-sm text-muted-foreground'}>No candidates yet. Enter a name and email above to create the first link.</p>
-      : <div className="overflow-x-auto rounded-2xl border border-border bg-card"><table className="w-full min-w-[680px] text-left text-sm">
+      : !data.items.length ? <p className={panel + ' text-center text-sm text-muted-foreground'}>{filter ? 'No candidates have this status.' : 'No candidates yet. Enter a name and email above to create the first link.'}</p>
+      : <div className="overflow-x-auto rounded-2xl border border-border bg-card"><table className="w-full min-w-[820px] text-left text-sm">
         <caption className="sr-only">Candidates for {assessment.title}. Email, link and password stay hidden until you choose Show.</caption>
         <thead className="bg-muted/40 text-xs text-muted-foreground"><tr><th className="w-10 p-3"><span className="sr-only">Select</span></th>
-          {['Candidate', 'Link', 'Available until', 'Email', 'Actions'].map(title => <th key={title} scope="col" className="p-3 font-medium">{title}</th>)}</tr></thead>
+          {['Candidate', 'Link', 'Available until', 'Email', 'Assessment', 'Actions'].map(title => <th key={title} scope="col" className="p-3 font-medium">{title}</th>)}</tr></thead>
         <tbody className="divide-y divide-border">{data.items.map(row => <tr key={row.candidateKey}>
           <td className="p-3"><Checkbox aria-label={`Select ${row.name}`} disabled={!!busy || !row.canSend} checked={selected.has(row.candidateKey)} onCheckedChange={checked => toggle(row.candidateKey, checked)} /></td>
           <td className="p-3"><p className="break-words font-semibold">{row.name}</p><p className="text-xs text-muted-foreground">{row.emailMasked}</p></td>
@@ -187,12 +256,16 @@ function Candidates({ assessment, onBack }: { assessment: CustomAssessment; onBa
           <td className="p-3"><Badge variant={row.emailState === 'sent' ? 'secondary' : row.emailState === 'failed' ? 'destructive' : 'outline'}>{EMAIL_STATE[row.emailState]}</Badge>
             {row.emailedAt && <p className="mt-1 text-xs text-muted-foreground">{istDateTime(row.emailedAt)}</p>}
             {(reasons[row.candidateKey] || row.emailError) && <p className="mt-1 max-w-56 text-xs text-destructive">{reasons[row.candidateKey] || row.emailError}</p>}</td>
-          <td className="p-3">{row.canRetry ? <Button size="sm" variant="outline" disabled={!!busy} aria-label={`Try again for ${row.name}`} onClick={() => void retry(row)}>{busy === row.candidateKey ? 'Trying…' : 'Try again'}</Button>
-            : row.state === 'generated' && <Button size="sm" variant="outline" disabled={!!busy} aria-label={`Show link and password for ${row.name}`} onClick={() => void show(row)}>Show</Button>}</td>
+          <td className="p-3"><Attempt row={row} /></td>
+          <td className="p-3"><div className="flex flex-wrap gap-2">{row.canRetry ? <Button size="sm" variant="outline" disabled={!!busy} aria-label={`Try again for ${row.name}`} onClick={() => void retry(row)}>{busy === row.candidateKey ? 'Trying…' : 'Try again'}</Button>
+            : row.state === 'generated' && <Button size="sm" variant="outline" disabled={!!busy} aria-label={`Show link and password for ${row.name}`} onClick={() => void show(row)}>Show</Button>}
+            {row.reportReady && <Button size="sm" disabled={!!busy} aria-label={`View report for ${row.name}`} onClick={() => setViewing(row)}>
+              <FileText className="mr-1.5 h-3.5 w-3.5" />View report</Button>}</div></td>
         </tr>)}</tbody></table></div>}
     {data && <Pager page={page} total={data.total} onChange={setPage} />}
     {access && <Modal label="Assessment link and password" onClose={() => setAccess(null)} className="max-w-xl p-6">
       <h2 className="mb-4 text-xl font-bold">{access.name}</h2><AccessDetails access={access.details} /></Modal>}
+    {viewing && <ReportDialog candidate={viewing} onClose={() => setViewing(null)} />}
   </section>;
 }
 

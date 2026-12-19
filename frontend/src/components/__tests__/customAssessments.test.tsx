@@ -1,11 +1,19 @@
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CustomAssessments } from '../CustomAssessments';
 import { sendEmails } from '../../lib/customAssessmentApi';
 import { authFetch } from '../../lib/authFetch';
 
 vi.mock('../../lib/authFetch', () => ({ authFetch: vi.fn() }));
+// The full report viewer has its own tests; this stand-in shows what it receives and loads one video.
+vi.mock('../report/InteractiveStoredReport', () => ({
+  InteractiveStoredReport: ({ metadata, loadVideo }: any) => {
+    const [url, setUrl] = React.useState('');
+    return <div><p>Viewer for {metadata.candidateName} v{metadata.version}</p>
+      <button onClick={() => void loadVideo('q1', new AbortController().signal).then(setUrl)}>Play question 1</button>{url && <p>Playing {url}</p>}</div>;
+  },
+}));
 
 const assessment = { assessmentId: 'JOB-1', title: 'Backend test', roundType: 'TECHNICAL', endsAt: '2027-01-01T04:30:00Z', candidateCount: 2 };
 const row = (key: string, changes = {}) => ({ candidateKey: key, name: 'Person ' + key, emailMasked: key + '***@x.test', hasPassword: true,
@@ -28,10 +36,10 @@ beforeEach(() => {
 });
 const problem = (detail: string, status: number) => new Response(JSON.stringify({ detail }), { status });
 const posted = (path: string) => calls.filter(([call]) => call === 'POST ' + path);
-async function open() {
+async function open(first = 'Person a') {
   render(<CustomAssessments />);
   fireEvent.click(await screen.findByRole('button', { name: 'Open Backend test (JOB-1)' }));
-  await screen.findByText('Person a');
+  await screen.findByText(first);
 }
 
 it('links an assessment, generates access from a name and email once, and stores nothing in the browser', async () => {
@@ -112,4 +120,47 @@ it('sends in batches of 100 and keeps going when one batch fails', async () => {
   const result = await sendEmails('JOB-1', Array.from({ length: 101 }, (_, index) => String(index)));
   expect(result.queued).toBe(1);
   expect(result.items.filter(item => item.reason === 'Busy')).toHaveLength(100);
+});
+
+const ready = { attemptState: 'submitted', attemptSubmittedAt: '2026-12-18T13:05:18Z', reportReady: true, reportStatus: 'Completed', syncedAt: '2026-12-18T13:10:00Z' };
+
+it('checks stale candidates on open, shows each status, and opens the report with its video', async () => {
+  rows = [row('a', { attemptState: 'not_started', reportReady: false }),
+    row('b', { attemptState: 'in_progress', attemptStartedAt: '2026-12-18T12:56:53Z', reportReady: false, syncError: 'PrimeHire could not be reached.' }),
+    row('c', { ...ready, emailState: 'sent', canSend: false })];
+  replies['GET /candidates/c/report/media-url/q1'] = { url: 'https://media.test/c.webm' };
+  replies['GET /candidates/c/report'] = { metadata: { candidateName: 'Person c', version: 2, roundType: 'TECHNICAL', status: 'Completed',
+    roundCompletedAt: '2026-12-18T13:05:18Z' }, content: {} };
+  await open();
+  await waitFor(() => expect(posted('/JOB-1/sync')).toEqual([['POST /JOB-1/sync', { onlyStale: true }]]));
+  const table = within(screen.getByRole('table'));
+  expect(table.getByText('Not started')).toBeVisible();
+  expect(table.getByText('In progress')).toBeVisible();
+  expect(screen.getByText('Started 18 Dec 2026, 6:26 pm IST')).toBeVisible();
+  expect(screen.getByText('PrimeHire could not be reached.')).toBeVisible();
+  expect(screen.getByText('Submitted 18 Dec 2026, 6:35 pm IST')).toBeVisible();
+  expect(screen.getByText('Status last checked 18 Dec 2026, 6:40 pm IST')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'View report for Person a' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'View report for Person b' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'View report for Person c' }));
+  expect(await screen.findByText('Viewer for Person c v2')).toBeVisible();
+  expect(screen.getByText(/Version 2 · Submitted 18 Dec 2026, 6:35 pm IST/)).toBeVisible();
+  expect(calls.some(([call]) => call === 'GET /candidates/c/report/media-url/q1')).toBe(false);  // Only on request.
+  fireEvent.click(screen.getByRole('button', { name: 'Play question 1' }));
+  expect(await screen.findByText('Playing https://media.test/c.webm')).toBeVisible();
+});
+
+it('syncs everyone on request, filters by status and explains an unavailable report', async () => {
+  replies['POST /JOB-1/sync'] = { queued: 3, hasMore: false };
+  replies['GET /candidates/c/report'] = problem('This report is not ready yet. Sync status and reports, then try again.', 409);
+  rows = [row('c', ready)];
+  await open('Person c');
+  fireEvent.click(screen.getByRole('button', { name: 'Sync status and reports' }));
+  expect(await screen.findByText(/Checking 3 candidates with PrimeHire/)).toBeVisible();
+  expect(posted('/JOB-1/sync').map(([, body]) => body)).toEqual([{ onlyStale: true }, { onlyStale: false }]);
+  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'report_ready' } });
+  await waitFor(() => expect(calls.some(([call]) => call.includes('/JOB-1/candidates?skip=0&limit=20&status=report_ready'))).toBe(true));
+  fireEvent.click(await screen.findByRole('button', { name: 'View report for Person c' }));
+  expect(await screen.findByText(/This report is not ready yet/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
 });

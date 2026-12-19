@@ -135,8 +135,14 @@ async def _handle_report_sync(db,job):
     return await sync_report(db,job)
 
 
+async def _handle_custom_report_sync(db, job):
+    from .custom_assessment_reports import sync_candidate
+    return await sync_candidate(db, job)
+
+
 HANDLERS: dict[str, Handler] = {
     "report_sync": _handle_report_sync,
+    "custom_report_sync": _handle_custom_report_sync,
     "whatsapp_invite": _handle_whatsapp,
     "resume_intake_import": _handle_intake,
     "resume_intake_parse": _handle_intake,

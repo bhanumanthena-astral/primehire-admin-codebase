@@ -265,7 +265,8 @@ for _method, _suffix in [('GET', '/templates/presets'), ('POST', '/templates/pre
 # Custom Assessment Creator: Super Admin only.
 for _method, _suffix in [('GET', ''), ('POST', ''), ('GET', '/available'), ('GET', '/missing/candidates'),
     ('POST', '/missing/candidates'), ('GET', '/missing/sendable'), ('POST', '/missing/send-emails'),
-    ('POST', '/candidates/missing/retry'), ('POST', '/candidates/missing/reveal')]:
+    ('POST', '/candidates/missing/retry'), ('POST', '/candidates/missing/reveal'), ('POST', '/missing/sync'),
+    ('GET', '/candidates/missing/report'), ('GET', '/candidates/missing/report/media-url/q1')]:
     AUTHZ_MATRIX.append((_method, '/api/custom-assessments' + _suffix, ['super_admin'],
         ['admin', 'hr', 'recruiter', 'viewer', 'technical_interviewer', 'managerial_interviewer', 'leadership']))
 

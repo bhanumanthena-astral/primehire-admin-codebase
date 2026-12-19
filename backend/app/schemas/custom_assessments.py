@@ -28,3 +28,9 @@ class SendEmails(BaseModel):
         if any(not key or len(key) > 100 for key in value):
             raise ValueError('Invalid candidate reference')
         return list(dict.fromkeys(value))
+
+
+class SyncReports(BaseModel):
+    """`onlyStale` is the automatic sync on opening an assessment; the button syncs everyone."""
+    model_config = ConfigDict(extra='forbid')
+    onlyStale: bool = False

@@ -21,6 +21,25 @@ service.create_provider_link=fake_provider
 from app.services import custom_assessments
 async def fake_custom_provider(row,assessment,*,adopt_existing=False): return await fake_provider(row,assessment)
 custom_assessments.create_provider_link=fake_custom_provider
+# Every fixture candidate has written the assessment; its report has one question.
+from app.services import custom_assessment_reports, primehire_api
+async def fake_status(*,interview_id,timeout_s=30):
+    return {'started':True,'submitted':True,'reportAvailable':True,'startedAt':'2026-12-18 18:26:53','submittedAt':'2026-12-18 18:35:18'}
+async def fake_report(*,interview_id,timeout_s=60):
+    return {'report':{'overall_score':14,'overall_grade':'B','max_score':20,
+        'overall_result':{'technical_analysis':{'overall_score':14,'grade':'B','max_score':20}},
+        'question_wise_result':[{'id':'q_1','question':'Explain Python','is_result_generated':True,'obtained_score':14,
+            'max_score':20,'weightage':100,'result':{'transcript':'Synthetic fixture answer.','relevancy':80,'feedback':'Clear.'}}]}}
+primehire_api.get_interview_status=fake_status
+primehire_api.get_report_envelope=fake_report
+_queue_sync=custom_assessment_reports.queue_sync
+async def queue_and_run(db,user,assessment_id,*,only_stale=False):
+    """No worker runs in this fixture: finish the queued jobs before answering."""
+    from app.services.worker import run_once
+    result=await _queue_sync(db,user,assessment_id,only_stale=only_stale)
+    while await run_once(db,['custom_report_sync']):pass
+    return result
+custom_assessment_reports.queue_sync=queue_and_run
 
 @asynccontextmanager
 async def lifespan(app):

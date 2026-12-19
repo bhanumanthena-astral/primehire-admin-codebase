@@ -101,6 +101,11 @@ def is_stale(row):
     return row['state'] == 'generating' and utc(row['updatedAt']) <= now() - STALE
 
 
+def attempt_public(row):
+    from .custom_assessment_reports import attempt_public as fields
+    return fields(row)
+
+
 def public(row, message=None):
     state = 'unconfirmed' if is_stale(row) else row['state']
     if message is None:
@@ -117,12 +122,13 @@ def public(row, message=None):
         'emailError': (message or {}).get('lastError') if email_state == 'failed' else None,
         'emailedAt': utc((message or {}).get('sentAt')) if email_state == 'sent' else None,
         'canSend': state == 'generated' and bool(row.get('hasPassword')) and not expired and email_state in {'not_sent', 'failed'},
-        'canRetry': state in {'failed', 'unconfirmed'}}
+        'canRetry': state in {'failed', 'unconfirmed'}, **attempt_public(row)}
 
 
-async def listing(db, user, assessment_id, skip, limit):
+async def listing(db, user, assessment_id, skip, limit, status=None):
+    from .custom_assessment_reports import STATUS_FILTERS
     await require_link(db, user, assessment_id)
-    query = {'orgId': user.org_id, 'assessmentId': assessment_id}
+    query = {'orgId': user.org_id, 'assessmentId': assessment_id, **(STATUS_FILTERS[status] if status else {})}
     rows = await candidates(db).find(query).sort([('createdAt', -1), ('candidateKey', 1)]).skip(skip).limit(limit).to_list(limit)
     sent = await messages(db, user.org_id, [row['candidateKey'] for row in rows])
     return {'items': [public(row, sent.get(row['candidateKey'])) for row in rows],
