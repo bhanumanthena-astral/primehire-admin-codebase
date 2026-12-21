@@ -283,3 +283,16 @@ commit `845d2c4`, rebuilt from the live release and checked file by file against
   from the same commit, a few minutes before the backend. Deploy the backend first next time when the
   frontend depends on new API routes.
 - Code rollback target: `/opt/elitehr/releases/20261218-ist-provider-times-01`.
+
+### Observed deployment on December 21, 2026 (custom assessment candidate dates)
+
+Release `20261221-custom-dates-01` replaced `20261219-custom-reports-01` with 5 changed or new files from commit
+`3ff0bf0`. No migration, environment variable or worker lane change. See CUSTOM_ASSESSMENTS.md.
+
+- Full workstation suite in five parallel parts, coverage 83%: the 21 known job-description and readiness failures,
+  plus two timing failures while the workstation slept, which passed when re-run. Frontend: 463 passed.
+- Launched 19:38:21 IST; `DEPLOY_EXIT=0`. Readiness `ok`; API, resume, assessment and recruitment active from the
+  new release. The new routes exist and reject unauthenticated requests.
+- Backup `elitehr-postgres-20261221T140833Z.enc`: authenticated decryption verified; restore not exercised.
+- Backend deployed first; the frontend followed through Cloudflare Pages from the `v2` push.
+- Code rollback target: `/opt/elitehr/releases/20261219-custom-reports-01`.
