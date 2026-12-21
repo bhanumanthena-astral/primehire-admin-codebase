@@ -4,10 +4,10 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from ..api.assessment_management import database
-from ..schemas.custom_assessments import GenerateCandidate, LinkAssessment, SendEmails, SyncReports
+from ..schemas.custom_assessments import ChangeDates, GenerateCandidate, LinkAssessment, SendEmails, SyncReports
 from ..security.deps import require_super_admin
 from ..security.rate_limit import limiter
-from ..services import custom_assessment_reports as reports, custom_assessments as service
+from ..services import custom_assessment_dates as dates, custom_assessment_reports as reports, custom_assessments as service
 
 
 def owner(response: Response, user=Depends(require_super_admin)):
@@ -73,6 +73,16 @@ async def retry(candidate_key: str, user=Depends(writer), db=Depends(database)):
 @router.post('/candidates/{candidate_key}/reveal')
 async def reveal(candidate_key: str, user=Depends(writer), db=Depends(database)):
     return await service.reveal(db, user, candidate_key)
+
+
+@router.put('/candidates/{candidate_key}/dates')
+async def change_dates(candidate_key: str, payload: ChangeDates, user=Depends(writer), db=Depends(database)):
+    return await dates.change_dates(db, user, candidate_key, payload)
+
+
+@router.post('/candidates/{candidate_key}/dates/email')
+async def email_dates(candidate_key: str, user=Depends(writer), db=Depends(database)):
+    return await dates.email_dates(db, user, candidate_key)
 
 
 @router.post('/{assessment_id}/sync')

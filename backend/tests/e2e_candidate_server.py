@@ -23,7 +23,9 @@ async def fake_custom_provider(row,assessment,*,adopt_existing=False): return aw
 custom_assessments.create_provider_link=fake_custom_provider
 # Every fixture candidate has written the assessment; its report has one question.
 from app.services import custom_assessment_reports, primehire_api
+synced=[]
 async def fake_status(*,interview_id,timeout_s=30):
+    if not synced:return {'started':True,'submitted':False,'reportAvailable':False}
     return {'started':True,'submitted':True,'reportAvailable':True,'startedAt':'2026-12-18 18:26:53','submittedAt':'2026-12-18 18:35:18'}
 async def fake_report(*,interview_id,timeout_s=60):
     return {'report':{'overall_score':14,'overall_grade':'B','max_score':20,
@@ -32,10 +34,13 @@ async def fake_report(*,interview_id,timeout_s=60):
             'max_score':20,'weightage':100,'result':{'transcript':'Synthetic fixture answer.','relevancy':80,'feedback':'Clear.'}}]}}
 primehire_api.get_interview_status=fake_status
 primehire_api.get_report_envelope=fake_report
+async def fake_reschedule(*,interview_id,start_time,end_time,timeout_s=30):pass
+primehire_api.reschedule_interview=fake_reschedule
 _queue_sync=custom_assessment_reports.queue_sync
 async def queue_and_run(db,user,assessment_id,*,only_stale=False):
     """No worker runs in this fixture: finish the queued jobs before answering."""
     from app.services.worker import run_once
+    if not only_stale:synced.append(True)
     result=await _queue_sync(db,user,assessment_id,only_stale=only_stale)
     while await run_once(db,['custom_report_sync']):pass
     return result

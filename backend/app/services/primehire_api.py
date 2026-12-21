@@ -145,6 +145,25 @@ async def create_interview(
     raise UpstreamError(f"Upstream unavailable ({last_error}).")
 
 
+class RescheduleRefused(UpstreamError):
+    """PrimeHire answered and did not accept the new window."""
+
+
+async def reschedule_interview(*, interview_id: str, start_time: Any, end_time: Any, timeout_s: int = 30) -> None:
+    """PUT /interview/:id/reschedule, once. Any other error means the outcome is unknown."""
+    from .assessment_management import provider_connection
+    from .interview_window import interview_window
+    base, headers = provider_connection()
+    async with httpx.AsyncClient(timeout=timeout_s) as client:
+        resp = await client.put(f"{base}/interview/{interview_id}/reschedule", headers=headers,
+                                json=interview_window(start_time, end_time))
+    logger.info("Upstream PUT /interview/reschedule status=%s", resp.status_code)
+    if 400 <= resp.status_code < 500 and resp.status_code != 408:
+        raise RescheduleRefused(f"Upstream refused the reschedule ({resp.status_code}).")
+    if not 200 <= resp.status_code < 300:
+        raise UpstreamError(f"Upstream reschedule outcome unknown ({resp.status_code}).")
+
+
 async def get_interview_status(*, interview_id: str, timeout_s: int = 30) -> dict[str, Any]:
     from .report_normalize import deep_camel
     """GET /interview/:id/status → normalized submission flags."""

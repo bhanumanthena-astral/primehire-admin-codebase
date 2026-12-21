@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Copy, FileText, Link2, Mail, RefreshCw } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Copy, FileText, Link2, Mail, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -7,8 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Modal } from './ui/Modal';
 import { istDateTime } from '../lib/istTime';
-import { CandidateAccess, CustomAssessment, CustomCandidate, CustomReport, Generated, Page, StatusFilter, customRequest, loadReport,
+import { CandidateAccess, CustomAssessment, CustomCandidate, CustomReport, Generated, Page, StatusFilter, changeDates, customRequest, emailDates, loadReport,
   loadReportVideo, sendEmails, syncReports } from '../lib/customAssessmentApi';
+import { assessmentFormDate, assessmentInputDate } from '../lib/assessmentManagementApi';
 import { InteractiveStoredReport } from './report/InteractiveStoredReport';
 
 const SIZE = 20;
@@ -125,6 +126,43 @@ function ReportDialog({ candidate, onClose }: { candidate: CustomCandidate; onCl
   </Modal>;
 }
 
+function DatesDialog({ candidate, closesAt, onClose, onChanged }: { candidate: CustomCandidate; closesAt?: string | null; onClose: () => void; onChanged: () => void }) {
+  const [start, setStart] = useState(assessmentInputDate(candidate.startsAt ?? undefined)), [end, setEnd] = useState(assessmentInputDate(candidate.endsAt ?? undefined));
+  const [reason, setReason] = useState(''), [restart, setRestart] = useState(candidate.attemptState === 'in_progress'), [accepted, setAccepted] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const closed = !!closesAt && Date.parse(closesAt) <= Date.now();
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (!start || !end || end <= start || Date.parse(assessmentFormDate(end)) <= Date.now()) { setError('Choose an end in the future that is later than the start.'); return; }
+    setBusy(true); setError('');
+    try {
+      const { result } = await changeDates(candidate.candidateKey, { expectedRevision: candidate.datesRevision ?? 0,
+        startDate: assessmentFormDate(start), endDate: assessmentFormDate(end), reason: reason.trim(), confirmRestart: restart && accepted });
+      if (result === 'changed') { onChanged(); return; }
+      setRestart(true); setAccepted(false);
+    } catch (cause) { setError((cause as Error).message); }
+    setBusy(false);
+  }
+  return <Modal label={`Change dates for ${candidate.name}`} onClose={onClose} dismissible={!busy} className="max-w-lg p-6">
+    <h2 className="break-words text-xl font-bold">Change dates for {candidate.name}</h2>
+    <p className="mt-1 text-sm text-muted-foreground">The link and password stay the same. All times are IST.{closesAt ? ` The assessment itself ${closed ? 'ended' : 'ends'} ${istDateTime(closesAt)}.` : ''}</p>
+    {closed && <p className="mt-3 rounded-xl border border-border bg-muted/40 p-3 text-sm">Extend the assessment first with Edit dates on the Assessments page, then change this candidate.</p>}
+    <form onSubmit={save} className="mt-5 space-y-4">
+      <label className="block text-sm font-medium">Start (IST)<Input className="mt-1.5" type="datetime-local" required disabled={busy} value={start} onChange={event => setStart(event.target.value)} /></label>
+      <label className="block text-sm font-medium">End (IST)<Input className="mt-1.5" type="datetime-local" required disabled={busy} value={end} onChange={event => setEnd(event.target.value)} /></label>
+      <label className="block text-sm font-medium">Reason<Input className="mt-1.5" required minLength={3} maxLength={300} disabled={busy} value={reason} placeholder="For example: candidate asked for more time" onChange={event => setReason(event.target.value)} /></label>
+      {restart && <div className="flex items-start gap-2 rounded-xl border border-destructive/30 p-3 text-sm">
+        <Checkbox className="mt-0.5" aria-label="I understand their attempt restarts" checked={accepted} disabled={busy} onCheckedChange={checked => setAccepted(checked === true)} />
+        <span>{candidate.name} has started but not submitted. Changing the dates erases that attempt, and they start again. I understand their attempt restarts.</span></div>}
+      <p className="text-xs text-muted-foreground">PrimeHire may show “creating the interview” for a few minutes after a change.</p>
+      {error && <Failure message={error} />}
+      <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
+        <Button type="submit" disabled={busy || reason.trim().length < 3 || (restart && !accepted)}>{busy ? 'Saving…' : 'Save dates'}</Button></div>
+    </form>
+  </Modal>;
+}
+
 function Attempt({ row }: { row: CustomCandidate }) {
   const state = row.attemptState || 'not_started';
   return <>
@@ -141,6 +179,7 @@ function Candidates({ assessment, onBack }: { assessment: CustomAssessment; onBa
   const [page, setPage] = useState(0), [filter, setFilter] = useState<StatusFilter>('');
   const { data, error, load } = usePage<CustomCandidate>(`${path}/candidates?skip=${page * SIZE}&limit=${SIZE}${filter ? `&status=${filter}` : ''}`);
   const [watchUntil, setWatchUntil] = useState(0), [viewing, setViewing] = useState<CustomCandidate | null>(null);
+  const [dating, setDating] = useState<CustomCandidate | null>(null);
   const [name, setName] = useState(''), [email, setEmail] = useState('');
   const [busy, setBusy] = useState(''), [failure, setFailure] = useState(''), [notice, setNotice] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set()), [reasons, setReasons] = useState<Record<string, string>>({});
@@ -190,6 +229,11 @@ function Candidates({ assessment, onBack }: { assessment: CustomAssessment; onBa
   };
   const retry = (row: CustomCandidate) => run(row.candidateKey, () => showGenerated(customRequest<Generated>(`/candidates/${row.candidateKey}/retry`, {})));
   const show = (row: CustomCandidate) => run(row.candidateKey, async () => setAccess({ name: row.name, details: await customRequest<CandidateAccess>(`/candidates/${row.candidateKey}/reveal`, {}) }));
+  const notify = (row: CustomCandidate) => run(row.candidateKey, async () => {
+    await emailDates(row.candidateKey);
+    setNotice(`The new deadline is being emailed to ${row.name}.`);
+    await load(true);
+  });
   const selectAll = () => run('select', async () => {
     const { candidateKeys } = await customRequest<{ candidateKeys: string[] }>(`${path}/sendable`);
     setSelected(new Set(candidateKeys));
@@ -252,19 +296,28 @@ function Candidates({ assessment, onBack }: { assessment: CustomAssessment; onBa
           <td className="p-3"><p className="break-words font-semibold">{row.name}</p><p className="text-xs text-muted-foreground">{row.emailMasked}</p></td>
           <td className="p-3"><Badge variant={row.state === 'generated' ? 'secondary' : row.state === 'generating' ? 'outline' : 'destructive'}>{LINK_STATE[row.state]}</Badge>
             {row.error && <p className="mt-1 max-w-56 text-xs text-muted-foreground">{row.error}</p>}</td>
-          <td className="p-3 text-xs">{istDateTime(row.endsAt)}{row.expired && <p className="text-destructive">Ended</p>}</td>
+          <td className="p-3 text-xs">{istDateTime(row.endsAt)}{row.expired && <p className="text-destructive">Ended</p>}
+            {row.datesError && <p className="mt-1 max-w-56 text-destructive">{row.datesError}</p>}
+            {row.canEmailDates && <p className="mt-1 max-w-56 text-muted-foreground">Invitation email shows the old deadline.</p>}
+            {row.datesEmailed && <p className="mt-1 max-w-56 text-muted-foreground">New deadline email requested.</p>}</td>
           <td className="p-3"><Badge variant={row.emailState === 'sent' ? 'secondary' : row.emailState === 'failed' ? 'destructive' : 'outline'}>{EMAIL_STATE[row.emailState]}</Badge>
             {row.emailedAt && <p className="mt-1 text-xs text-muted-foreground">{istDateTime(row.emailedAt)}</p>}
             {(reasons[row.candidateKey] || row.emailError) && <p className="mt-1 max-w-56 text-xs text-destructive">{reasons[row.candidateKey] || row.emailError}</p>}</td>
           <td className="p-3"><Attempt row={row} /></td>
           <td className="p-3"><div className="flex flex-wrap gap-2">{row.canRetry ? <Button size="sm" variant="outline" disabled={!!busy} aria-label={`Try again for ${row.name}`} onClick={() => void retry(row)}>{busy === row.candidateKey ? 'Trying…' : 'Try again'}</Button>
             : row.state === 'generated' && <Button size="sm" variant="outline" disabled={!!busy} aria-label={`Show link and password for ${row.name}`} onClick={() => void show(row)}>Show</Button>}
+            {row.canChangeDates && <Button size="sm" variant="outline" disabled={!!busy} aria-label={`Change dates for ${row.name}`} onClick={() => setDating(row)}>
+              <CalendarClock className="mr-1.5 h-3.5 w-3.5" />Change dates</Button>}
+            {row.canEmailDates && <Button size="sm" variant="outline" disabled={!!busy} aria-label={`Email the new deadline to ${row.name}`} onClick={() => void notify(row)}>
+              <Mail className="mr-1.5 h-3.5 w-3.5" />Email new deadline</Button>}
             {row.reportReady && <Button size="sm" disabled={!!busy} aria-label={`View report for ${row.name}`} onClick={() => setViewing(row)}>
               <FileText className="mr-1.5 h-3.5 w-3.5" />View report</Button>}</div></td>
         </tr>)}</tbody></table></div>}
     {data && <Pager page={page} total={data.total} onChange={setPage} />}
     {access && <Modal label="Assessment link and password" onClose={() => setAccess(null)} className="max-w-xl p-6">
       <h2 className="mb-4 text-xl font-bold">{access.name}</h2><AccessDetails access={access.details} /></Modal>}
+    {dating && <DatesDialog candidate={dating} closesAt={assessment.endsAt} onClose={() => { setDating(null); void load(true); }}
+      onChanged={() => { setNotice(`Dates changed for ${dating.name}. Their link and password stay the same.`); setFailure(''); setDating(null); void load(true); }} />}
     {viewing && <ReportDialog candidate={viewing} onClose={() => setViewing(null)} />}
   </section>;
 }

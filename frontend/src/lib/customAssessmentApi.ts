@@ -10,6 +10,8 @@ export type CustomCandidate = {
   emailState: 'not_sent' | 'sending' | 'sent' | 'failed' | 'test_mode'; emailError?: string | null; emailedAt?: string | null;
   canSend: boolean; canRetry: boolean;
   attemptState: AttemptState; attemptStartedAt?: string | null; attemptSubmittedAt?: string | null;
+  datesRevision?: number; datesChangedAt?: string | null; datesError?: string | null;
+  canChangeDates?: boolean; canEmailDates?: boolean; datesEmailed?: boolean;
   reportStatus?: string | null; reportReady: boolean; syncedAt?: string | null; syncError?: string | null;
 };
 export type AttemptState = 'not_started' | 'in_progress' | 'submitted';
@@ -22,9 +24,9 @@ export type Page<T> = { items: T[]; total: number };
 
 const base = `${((import.meta as any).env?.VITE_API_URL || '').replace(/\/+$/, '')}/api/custom-assessments`;
 /** Names, emails, links and passwords travel only in request and response bodies. */
-export async function customRequest<T>(path = '', body?: unknown, signal?: AbortSignal): Promise<T> {
+export async function customRequest<T>(path = '', body?: unknown, signal?: AbortSignal, method = 'POST'): Promise<T> {
   const response = await authFetch(base + path, { signal, ...(body === undefined ? {} : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
   if (!response.ok) throw new Error(await apiErrorMessage(response));
   return response.json();
 }
@@ -47,6 +49,12 @@ export async function sendEmails(assessmentId: string, keys: string[]): Promise<
 
 export const syncReports = (assessmentId: string, onlyStale = false) =>
   customRequest<SyncResult>(`/${encodeURIComponent(assessmentId)}/sync`, { onlyStale });
+export type DatesResult = { result: 'changed' | 'confirm_restart'; candidate: CustomCandidate };
+/** The candidate keeps the same link and password; only the window at PrimeHire moves. */
+export const changeDates = (candidateKey: string, body: { expectedRevision: number; startDate: string; endDate: string; reason: string; confirmRestart: boolean }) =>
+  customRequest<DatesResult>(`/candidates/${encodeURIComponent(candidateKey)}/dates`, body, undefined, 'PUT');
+export const emailDates = (candidateKey: string) =>
+  customRequest<CustomCandidate>(`/candidates/${encodeURIComponent(candidateKey)}/dates/email`, {});
 export const loadReport = (candidateKey: string, signal?: AbortSignal) =>
   customRequest<CustomReport>(`/candidates/${encodeURIComponent(candidateKey)}/report`, undefined, signal);
 /** Each video URL is fetched (and audited) only when someone opens that question. */

@@ -122,7 +122,18 @@ def public(row, message=None):
         'emailError': (message or {}).get('lastError') if email_state == 'failed' else None,
         'emailedAt': utc((message or {}).get('sentAt')) if email_state == 'sent' else None,
         'canSend': state == 'generated' and bool(row.get('hasPassword')) and not expired and email_state in {'not_sent', 'failed'},
-        'canRetry': state in {'failed', 'unconfirmed'}, **attempt_public(row)}
+        'canRetry': state in {'failed', 'unconfirmed'}, **dates_public(row, state, email_state), **attempt_public(row)}
+
+
+def dates_public(row, state, email_state):
+    """Date-change fields; an invitation sent before the change still shows the old deadline."""
+    revision = row.get('datesRevision') or 0
+    outdated = bool(row.get('datesChangedAt')) and email_state in {'sent', 'sending', 'test_mode'}
+    emailed = bool(revision) and row.get('datesEmailedRevision') == revision
+    return {'datesRevision': revision, 'datesChangedAt': utc(row.get('datesChangedAt')), 'datesError': row.get('datesError'),
+        'canChangeDates': state == 'generated' and bool(row.get('interviewId')) and row.get('attemptState') != 'submitted',
+        'datesEmailed': outdated and emailed,
+        'canEmailDates': outdated and not emailed and not row.get('datesError') and utc(row['windowEnd']) > now()}
 
 
 async def listing(db, user, assessment_id, skip, limit, status=None):
@@ -291,16 +302,20 @@ async def send_one(db, user, row, message, title, company):
     if not status['canSend']:
         return {'result': 'skipped', 'reason': 'The assessment time has ended.' if status['expired'] else 'There is no link and password to send yet.'}
     outbox = EmailOutboxRepository(db)
+    access = credentials(row)
+    rendered = render(name=row['name'], title=title, link=access['link'], password=access['password'],
+        start=utc(row['windowStart']), end=utc(row['windowEnd']), company=company)
+    body = encrypt_body(json.dumps({'to': access['email'], 'subject': rendered['subject'], 'html': rendered['html']}))
     if message:
+        # The dates may have changed since the failed attempt: send the current ones.
+        await db['email_outbox'].update_one({'orgId': user.org_id, 'messageId': message['messageId'], 'status': 'failed', 'wiped': False},
+            {'$set': {'payloadEncrypted': body, 'subject': rendered['subject']}})
         if not await outbox.requeue(message['messageId'], user.org_id):
             return {'result': 'failed', 'reason': 'This email cannot be sent again.'}
     else:
-        access = credentials(row)
-        rendered = render(name=row['name'], title=title, link=access['link'], password=access['password'],
-            start=utc(row['windowStart']), end=utc(row['windowEnd']), company=company)
         message = await outbox.enqueue(org_id=user.org_id, kind=EMAIL_KIND, entity_type='custom_assessment_candidate',
             entity_key=row['candidateKey'], to_email=access['email'], to_name=row['name'], subject=rendered['subject'],
-            payload_encrypted=encrypt_body(json.dumps({'to': access['email'], 'subject': rendered['subject'], 'html': rendered['html']})))
+            payload_encrypted=body)
     # A finished job for a requeued message is revived by recover_email_jobs.
     await BackgroundJobRepository(db).enqueue(org_id=user.org_id, kind='email_send', entity_type='outbox_message',
         entity_key=message['messageId'], payload={'messageId': message['messageId']})

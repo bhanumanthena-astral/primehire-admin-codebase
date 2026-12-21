@@ -164,3 +164,44 @@ it('syncs everyone on request, filters by status and explains an unavailable rep
   expect(await screen.findByText(/This report is not ready yet/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
+
+it('changes one candidate\'s dates in IST, asks before restarting an attempt, then offers the email', async () => {
+  rows = [row('a', { startsAt: '2026-12-18T09:30:00Z', endsAt: '2027-12-01T04:30:00Z', datesRevision: 2, canChangeDates: true, emailState: 'sent' }),
+    row('b', { canChangeDates: false })];
+  replies['PUT /candidates/a/dates'] = { result: 'confirm_restart', candidate: rows[0] };
+  await open();
+  expect(screen.queryByRole('button', { name: 'Change dates for Person b' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Change dates for Person a' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Change dates for Person a' }));
+  expect(dialog.getByLabelText('Start (IST)')).toHaveValue('2026-12-18T15:00');
+  fireEvent.change(dialog.getByLabelText('End (IST)'), { target: { value: '2028-01-05T23:59' } });
+  expect(dialog.getByRole('button', { name: 'Save dates' })).toBeDisabled();
+  fireEvent.change(dialog.getByLabelText('Reason'), { target: { value: 'More time' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Save dates' }));
+  const accept = await dialog.findByRole('checkbox', { name: 'I understand their attempt restarts' });
+  expect(dialog.getByRole('button', { name: 'Save dates' })).toBeDisabled();
+  const changed = { ...rows[0], canEmailDates: true };
+  replies['PUT /candidates/a/dates'] = () => { rows = [changed]; return { result: 'changed', candidate: changed }; };
+  fireEvent.click(accept);
+  fireEvent.click(dialog.getByRole('button', { name: 'Save dates' }));
+  expect(await screen.findByText(/Dates changed for Person a/)).toBeVisible();
+  const sent = calls.filter(([call]) => call === 'PUT /candidates/a/dates').map(([, value]) => value);
+  expect(sent).toEqual([false, true].map(confirmRestart => ({ expectedRevision: 2, startDate: '2026-12-18T09:30:00.000Z',
+    endDate: '2028-01-05T18:29:00.000Z', reason: 'More time', confirmRestart })));
+  replies['POST /candidates/a/dates/email'] = changed;
+  fireEvent.click(await screen.findByRole('button', { name: 'Email the new deadline to Person a' }));
+  expect(await screen.findByText('The new deadline is being emailed to Person a.')).toBeVisible();
+});
+
+it('keeps the dates dialog open with the reason when PrimeHire does not confirm', async () => {
+  rows = [row('a', { startsAt: '2026-12-18T09:30:00Z', endsAt: '2027-12-01T04:30:00Z', canChangeDates: true })];
+  replies['PUT /candidates/a/dates'] = problem('PrimeHire did not confirm the new dates.', 504);
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Change dates for Person a' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Change dates for Person a' }));
+  fireEvent.change(dialog.getByLabelText('End (IST)'), { target: { value: '2028-01-05T23:59' } });
+  fireEvent.change(dialog.getByLabelText('Reason'), { target: { value: 'More time' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Save dates' }));
+  expect(await dialog.findByRole('alert')).toBeVisible();
+  expect(dialog.getByLabelText('Reason')).toHaveValue('More time');
+});

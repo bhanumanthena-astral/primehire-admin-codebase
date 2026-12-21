@@ -43,12 +43,27 @@ Super Admin only, under **Custom Assessment Creator** in the sidebar.
   URLs are never part of the report response.
 - Reports are display only. They never change a stage, send an email or decide anything.
 
+## Change one candidate's dates
+
+- **Change dates** on a candidate row moves that person's window at PrimeHire (`PUT /interview/{id}/reschedule`).
+  The link and password stay the same. A reason is required and audited as `custom_assessment.dates_changed`.
+- The new window must end in the future and stay inside the assessment's own dates. If the assessment has
+  ended, extend it first with Edit dates on the Assessments page. That alone does not move existing links.
+- PrimeHire's status is read first. Submitted candidates are refused. A started attempt needs confirmation,
+  because PrimeHire erases it, and may show "creating the interview" for a few minutes afterwards.
+- A change is sent once and never retried automatically. If PrimeHire does not confirm it, the list keeps the
+  old dates and says so; saving again is safe.
+- The invitation email keeps the old deadline. **Email new deadline** sends one notice per change through the
+  encrypted outbox (`custom_assessment_dates`), without the link or password. It is never automatic.
+- Candidate rows gain `datesRevision`, `datesChangedAt`, `datesPendingAt`, `datesError` and `datesEmailedRevision`. No migration.
+
 ## API
 
 All routes are under `/api/custom-assessments`, scoped to the signed-in company and refused in view-as sessions:
 `GET /`, `POST /`, `GET /available`, `GET|POST /{assessmentId}/candidates`, `GET /{assessmentId}/sendable`,
 `POST /{assessmentId}/send-emails` (at most 100), `POST /candidates/{key}/retry`, `POST /candidates/{key}/reveal`,
-`POST /{assessmentId}/sync` (`{"onlyStale": false}`), `GET /candidates/{key}/report`,
+`PUT /candidates/{key}/dates` (`expectedRevision`, `startDate`, `endDate`, `reason`, `confirmRestart`),
+`POST /candidates/{key}/dates/email`, `POST /{assessmentId}/sync` (`{"onlyStale": false}`), `GET /candidates/{key}/report`,
 `GET /candidates/{key}/report/media-url/{questionReference}`. The candidate list accepts
 `status=not_started|in_progress|submitted|report_ready`.
 

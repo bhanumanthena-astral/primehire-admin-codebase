@@ -2298,3 +2298,45 @@ Approved by the user ("Go, with video") and built 2026-12-19; see CUSTOM_ASSESSM
 Video is included: `GET /candidates/{key}/report/media-url/{ref}` reuses the Reports media-host
 validation and is audited; the shared viewer takes an optional video loader. The sync job runs on
 the production `assessment` worker lane (`deploy/runtime.py`).
+
+
+### 2026-12-19 — Custom Assessment Creator: change one candidate's deadline
+
+User request: change the dates for one specific candidate in Custom Assessment Creator.
+Today the only way is an operator script (used on 19 Dec for 38 candidates).
+
+Plan:
+- "Change dates" action on each candidate row with a link, in a dialog with start and end
+  in IST (same inputs as Edit dates). Super Admin only, like every other route here.
+- `PUT /api/custom-assessments/candidates/{key}/dates`, body
+  `{expectedRevision, startDate, endDate, reason}` (`extra="forbid"`, timezone required,
+  end after start and in the future, both inside the assessment's own window).
+- Service flow: re-check PrimeHire status first; refuse submitted interviews (409).
+  For a started, unsubmitted interview, require `confirmRestart: true` and say plainly
+  that PrimeHire resets the attempt (observed on 19 Dec). Then one
+  `PUT /interview/{id}/reschedule` via a new `primehire_api.reschedule_interview`, times
+  through `interview_window()` (IST clock labelled +00:00). No automatic retry: a timeout
+  is "outcome uncertain", stored on the row and shown, and the UI offers Check again.
+- On success update the row's `windowStart`/`windowEnd`, bump a revision (optimistic
+  concurrency), audit `dates_changed` with before/after and reason. Reason required.
+- The candidate keeps the same link and password. The invitation email still shows the old
+  deadline: the row says so, and an optional "Email the new deadline" sends one notice
+  through the encrypted outbox (dedupe key candidate+interview+new end), never automatic.
+- No new collection; candidate rows gain `datesRevision`, `datesChangedAt`,
+  `datesError`. No index change, no migration, no new environment variable.
+- Tests: service (submitted refused, started needs confirm, outside window, conflict,
+  timeout uncertain, IST payload), authz matrix + org isolation, UI dialog tests,
+  browser test step. Docs in CUSTOM_ASSESSMENTS.md.
+
+Conflicts and risks:
+- PrimeHire has no documented reschedule contract beyond the endpoint; behaviour seen on
+  19 Dec: 206 "Interview has been rescheduled", started attempts reset, and the interview
+  shows "creating the interview" for a few minutes afterwards.
+- Candidate Management assignments stay locked after link generation (unchanged).
+- Extending all unfinished candidates when an assessment's dates change is a separate
+  follow-up, not part of this change.
+
+Approved by the user and built 2026-12-21. One change from the plan: there is no "Check again"
+button, because PrimeHire's status reply has no deadline to compare. An unconfirmed change keeps the
+old dates in the list, shows a message, and asks for the dates to be saved again (setting the same
+window twice is safe). Resending a failed invitation now uses the current dates.
